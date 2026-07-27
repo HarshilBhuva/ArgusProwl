@@ -1,0 +1,132 @@
+"""Configuration manager.
+
+Centralized thread-safe access point for application configuration.
+"""
+
+import threading
+from pathlib import Path
+from typing import Any
+
+from app.config.config_loader import ConfigLoader
+from app.config.config_validator import ConfigValidator
+from app.models.configuration import (
+    AppConfiguration,
+    EventsConfig,
+    LoggingConfig,
+    StorageConfig,
+)
+
+
+class ConfigManager:
+    """Manager class for loading, validating, and accessing configuration."""
+
+    _instance: "ConfigManager | None" = None
+    _lock: threading.Lock = threading.Lock()
+
+    def __init__(
+        self,
+        loader: ConfigLoader | None = None,
+        validator: ConfigValidator | None = None,
+    ) -> None:
+        """Initialize ConfigManager.
+
+        Args:
+            loader: Loader instance (defaults to ConfigLoader).
+            validator: Validator instance (defaults to ConfigValidator).
+        """
+        self._loader = loader or ConfigLoader()
+        self._validator = validator or ConfigValidator()
+        self._config: AppConfiguration | None = None
+        self._raw_config: dict[str, Any] = {}
+
+    @classmethod
+    def get_instance(cls) -> "ConfigManager":
+        """Get or create singleton instance of ConfigManager.
+
+        Returns:
+            The singleton ConfigManager instance.
+        """
+        if cls._instance is None:
+            with cls._lock:
+                if cls._instance is None:
+                    cls._instance = cls()
+        return cls._instance
+
+    @classmethod
+    def reset_instance(cls) -> None:
+        """Reset the singleton instance (primarily for testing)."""
+        with cls._lock:
+            cls._instance = None
+
+    def load(self, yaml_path: str | Path | None = None) -> AppConfiguration:
+        """Load, validate, and construct typed AppConfiguration.
+
+        Args:
+            yaml_path: Optional path to YAML config file.
+
+        Returns:
+            Populated :class:`AppConfiguration` dataclass.
+        """
+        raw = self._loader.load_config(yaml_path)
+        self._validator.validate(raw)
+        self._raw_config = raw
+
+        logging_data = raw.get("logging", {})
+        storage_data = raw.get("storage", {})
+        events_data = raw.get("events", {})
+
+        logging_cfg = LoggingConfig(
+            level=logging_data.get("level", "INFO"),
+            console_enabled=logging_data.get("console_enabled", True),
+            file_enabled=logging_data.get("file_enabled", True),
+            json_enabled=logging_data.get("json_enabled", False),
+            log_file=logging_data.get("log_file", "logs/threat_hunter.log"),
+            json_log_file=logging_data.get("json_log_file", "logs/threat_hunter.json"),
+            max_bytes=logging_data.get("max_bytes", 10485760),
+            backup_count=logging_data.get("backup_count", 5),
+            colored_console=logging_data.get("colored_console", True),
+        )
+
+        storage_cfg = StorageConfig(
+            backend=storage_data.get("backend", "filesystem"),
+            base_path=storage_data.get("base_path", "data"),
+        )
+
+        events_cfg = EventsConfig(
+            queue_size=events_data.get("queue_size", 1000),
+            async_dispatch=events_data.get("async_dispatch", False),
+        )
+
+        self._config = AppConfiguration(
+            app_name=raw.get("app_name", "Threat Hunter"),
+            debug=raw.get("debug", False),
+            environment=raw.get("environment", "production"),
+            logging=logging_cfg,
+            storage=storage_cfg,
+            events=events_cfg,
+        )
+
+        return self._config
+
+    @property
+    def config(self) -> AppConfiguration:
+        """Get loaded configuration.
+
+        Returns:
+            The loaded :class:`AppConfiguration`.
+
+        Raises:
+            RuntimeError: If configuration has not been loaded yet.
+        """
+        if self._config is None:
+            raise RuntimeError("Configuration has not been loaded. Call load() first.")
+        return self._config
+
+    @property
+    def is_loaded(self) -> bool:
+        """Return True if configuration is loaded."""
+        return self._config is not None
+
+    def get_raw(self) -> dict[str, Any]:
+        """Return raw loaded configuration dictionary."""
+        return self._raw_config.copy()

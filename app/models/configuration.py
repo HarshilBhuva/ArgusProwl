@@ -1,0 +1,80 @@
+"""Application configuration data model.
+
+Provides a typed representation of the application's runtime configuration.
+"""
+
+from dataclasses import dataclass, field
+
+
+@dataclass(slots=True)
+class LoggingConfig:
+    """Logging subsystem configuration.
+
+    Attributes:
+        level: Minimum log level (e.g. ``"DEBUG"``, ``"INFO"``).
+        console_enabled: Whether to log to stdout.
+        file_enabled: Whether to log to a rotating file.
+        json_enabled: Whether to write JSON-structured log files.
+        log_file: Path to the plain-text log file.
+        json_log_file: Path to the JSON log file.
+        max_bytes: Maximum size of a single log file before rotation.
+        backup_count: Number of rotated log files to retain.
+        colored_console: Whether console output uses ANSI colours.
+    """
+
+    level: str = "INFO"
+    console_enabled: bool = True
+    file_enabled: bool = True
+    json_enabled: bool = False
+    log_file: str = "logs/threat_hunter.log"
+    json_log_file: str = "logs/threat_hunter.json"
+    max_bytes: int = 10 * 1024 * 1024
+    backup_count: int = 5
+    colored_console: bool = True
+
+
+@dataclass(slots=True)
+class StorageConfig:
+    """Storage subsystem configuration.
+
+    Attributes:
+        backend: Storage backend type (e.g. ``"filesystem"``, ``"sqlite"``).
+        base_path: Root directory for file-based storage.
+    """
+
+    backend: str = "filesystem"
+    base_path: str = "data"
+
+
+@dataclass(slots=True)
+class EventsConfig:
+    """Event bus configuration.
+
+    Attributes:
+        queue_size: Maximum pending events in the internal queue.
+        async_dispatch: Whether event dispatch is asynchronous.
+    """
+
+    queue_size: int = 1000
+    async_dispatch: bool = False
+
+
+@dataclass(slots=True)
+class AppConfiguration:
+    """Top-level application configuration container.
+
+    Attributes:
+        app_name: Human-readable application name.
+        debug: Whether debug mode is enabled.
+        environment: Deployment environment label.
+        logging: Logging subsystem config.
+        storage: Storage subsystem config.
+        events: Event bus config.
+    """
+
+    app_name: str = "Threat Hunter"
+    debug: bool = False
+    environment: str = "production"
+    logging: LoggingConfig = field(default_factory=LoggingConfig)
+    storage: StorageConfig = field(default_factory=StorageConfig)
+    events: EventsConfig = field(default_factory=EventsConfig)
