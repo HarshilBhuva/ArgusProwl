@@ -12,9 +12,11 @@ from app.config.config_validator import ConfigValidator
 from app.models.configuration import (
     AppConfiguration,
     EventsConfig,
+    IngestionConfig,
     LoggingConfig,
     StorageConfig,
 )
+
 
 
 class ConfigManager:
@@ -97,6 +99,13 @@ class ConfigManager:
             async_dispatch=events_data.get("async_dispatch", False),
         )
 
+        ingestion_data = raw.get("ingestion", {})
+        ingestion_cfg = IngestionConfig(
+            zeek_log_path=ingestion_data.get("zeek_log_path", "data/conn.log"),
+            poll_interval=float(ingestion_data.get("poll_interval", 0.5)),
+            batch_size=int(ingestion_data.get("batch_size", 100)),
+        )
+
         self._config = AppConfiguration(
             app_name=raw.get("app_name", "Threat Hunter"),
             debug=raw.get("debug", False),
@@ -104,6 +113,7 @@ class ConfigManager:
             logging=logging_cfg,
             storage=storage_cfg,
             events=events_cfg,
+            ingestion=ingestion_cfg,
         )
 
         return self._config

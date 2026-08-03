@@ -60,6 +60,21 @@ class EventsConfig:
 
 
 @dataclass(slots=True)
+class IngestionConfig:
+    """Ingestion subsystem configuration.
+
+    Attributes:
+        zeek_log_path: Path to the Zeek log file (e.g. conn.log).
+        poll_interval: Tailing sleep duration in seconds when waiting for new log data.
+        batch_size: Number of records to read per batch iteration.
+    """
+
+    zeek_log_path: str = "data/conn.log"
+    poll_interval: float = 0.5
+    batch_size: int = 100
+
+
+@dataclass(slots=True)
 class AppConfiguration:
     """Top-level application configuration container.
 
@@ -70,6 +85,7 @@ class AppConfiguration:
         logging: Logging subsystem config.
         storage: Storage subsystem config.
         events: Event bus config.
+        ingestion: Ingestion subsystem config.
     """
 
     app_name: str = "Threat Hunter"
@@ -78,3 +94,5 @@ class AppConfiguration:
     logging: LoggingConfig = field(default_factory=LoggingConfig)
     storage: StorageConfig = field(default_factory=StorageConfig)
     events: EventsConfig = field(default_factory=EventsConfig)
+    ingestion: IngestionConfig = field(default_factory=IngestionConfig)
+

@@ -1,12 +1,11 @@
 """Tests for HealthService and Application."""
-
+import sys
 from pathlib import Path
-
+sys.path.append(str(Path(__file__).parent.parent))
 from app.config.config_manager import ConfigManager
 from app.core.application import Application
 from app.models.system_status import HealthStatus
 from app.services.health_service import HealthService
-
 
 def test_health_service_unloaded():
     hs = HealthService()

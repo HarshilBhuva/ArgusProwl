@@ -23,3 +23,5 @@ class LogName:
     PLUGIN: str = "threat_hunter.plugin"
     STORAGE: str = "threat_hunter.storage"
     ALERT: str = "threat_hunter.alert"
+    INGESTION: str = "threat_hunter.ingestion"
+

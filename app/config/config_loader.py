@@ -60,6 +60,11 @@ class ConfigLoader:
                 "queue_size": 1000,
                 "async_dispatch": False,
             },
+            "ingestion": {
+                "zeek_log_path": "data/conn.log",
+                "poll_interval": 0.5,
+                "batch_size": 100,
+            },
         }
 
     def load_from_yaml(self, path: str | Path) -> dict[str, Any]:
