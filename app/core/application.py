@@ -7,6 +7,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from app.config.config_manager import ConfigManager
+from app.detection.detection_manager import DetectionManager
+from app.detection.rule_loader import RuleLoader
 from app.constants.log_names import LogName
 from app.dependency_injection.container import ServiceContainer
 from app.events.event_base import EventType, InternalEvent
@@ -114,6 +116,10 @@ class Application:
         # Singleton services
         self._container.register_singleton(ConfigManager, ConfigManager.get_instance)
         self._container.register_singleton(EventBus, self._event_bus)
+        self._container.register_singleton(
+            DetectionManager,
+            lambda: RuleLoader().build_detection_manager(),
+        )
 
         # Health service
         start_time = self._start_time

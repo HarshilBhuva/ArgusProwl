@@ -6,7 +6,7 @@ Orchestrates log replay through the production detection pipeline.
 from typing import Any
 
 from app.detection.detection_manager import DetectionManager
-from app.detection.detector_registry import DetectorRegistry
+from app.detection.rule_loader import RuleLoader
 from app.feature_engineering.feature_extractor import FeatureExtractor
 from app.logging.logger_factory import LoggerFactory
 from app.models.alert import Alert
@@ -42,7 +42,7 @@ class ReplayEngine:
         """
         self._reader = ReplayReader(log_path)
         self._feature_extractor = feature_extractor or FeatureExtractor()
-        self._detection_manager = detection_manager or DetectionManager()
+        self._detection_manager = detection_manager or RuleLoader().build_detection_manager()
 
         self._logger = LoggerFactory.get_logger("replay")
         self._events_processed = 0
