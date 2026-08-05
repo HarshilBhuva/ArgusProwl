@@ -1,0 +1,292 @@
+"""Decision engine implementation.
+
+Orchestrates alert creation from detection results, providing deduplication,
+correlation, severity normalization, and suppression logic.
+"""
+
+import hashlib
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from app.constants.severity import Severity
+from app.models.alert import Alert
+from app.models.detection_result import DetectionResult
+
+
+class DecisionEngine:
+    """Decision engine for creating and managing security alerts.
+
+    Transforms DetectionResults into final Alert objects, applying
+    business logic for deduplication, correlation, severity normalization,
+    and suppression.
+
+    Attributes:
+        cooldown_seconds: Minimum seconds between duplicate alerts.
+        max_correlated_alerts: Maximum alerts to correlate together.
+    """
+
+    def __init__(
+        self,
+        cooldown_seconds: int = 300,  # 5 minutes
+        max_correlated_alerts: int = 10,
+    ) -> None:
+        """Initialize decision engine.
+
+        Args:
+            cooldown_seconds: Cooldown period for duplicate suppression.
+            max_correlated_alerts: Maximum alerts in a correlation group.
+        """
+        self._cooldown_seconds = cooldown_seconds
+        self._max_correlated_alerts = max_correlated_alerts
+
+        # State tracking
+        self._alert_history: dict[str, datetime] = {}  # alert_key -> last_alert_time
+        self._correlation_groups: dict[str, list[Alert]] = {}  # correlation_key -> alerts
+        self._total_alerts_created = 0
+        self._total_alerts_suppressed = 0
+
+    def process_detection_result(self, detection_result: DetectionResult) -> Alert | None:
+        """Process a detection result and create an alert if warranted.
+
+        Args:
+            detection_result: DetectionResult from a detector.
+
+        Returns:
+            Alert if detection should generate an alert, None if suppressed.
+        """
+        if not detection_result.matched:
+            return None
+
+        # Generate alert key for deduplication
+        alert_key = self._generate_alert_key(detection_result)
+
+        # Check cooldown
+        if self._is_in_cooldown(alert_key):
+            self._total_alerts_suppressed += 1
+            return None
+
+        # Normalize severity
+        normalized_severity = self._normalize_severity(
+            detection_result.severity,
+            detection_result.confidence,
+        )
+
+        # Enrich evidence
+        enriched_evidence = self._enrich_evidence(detection_result.evidence)
+
+        # Create alert
+        alert = Alert(
+            title=self._generate_title(detection_result),
+            description=detection_result.description,
+            severity=normalized_severity,
+            source=detection_result.rule_id,
+            tags=self._generate_tags(detection_result),
+            metadata={
+                "rule_id": detection_result.rule_id,
+                "event_id": str(detection_result.event_id),
+                "result_id": str(detection_result.result_id),
+                "confidence": detection_result.confidence,
+                "evidence": enriched_evidence,
+            },
+        )
+
+        # Update cooldown tracking
+        self._alert_history[alert_key] = datetime.now(UTC)
+        self._total_alerts_created += 1
+
+        # Add to correlation group
+        self._add_to_correlation_group(alert, detection_result)
+
+        return alert
+
+    def process_batch(self, detection_results: list[DetectionResult]) -> list[Alert]:
+        """Process a batch of detection results.
+
+        Args:
+            detection_results: List of DetectionResults to process.
+
+        Returns:
+            List of Alerts created (suppressed alerts excluded).
+        """
+        alerts = []
+        for result in detection_results:
+            alert = self.process_detection_result(result)
+            if alert is not None:
+                alerts.append(alert)
+        return alerts
+
+    def _generate_alert_key(self, detection_result: DetectionResult) -> str:
+        """Generate a unique key for alert deduplication.
+
+        Args:
+            detection_result: DetectionResult to generate key for.
+
+        Returns:
+            String key for deduplication.
+        """
+        # Combine rule_id and source IP for deduplication
+        # Extract src_ip from evidence if available
+        src_ip = detection_result.evidence.get("src_ip", "unknown")
+        key_data = f"{detection_result.rule_id}:{src_ip}"
+        return hashlib.sha256(key_data.encode()).hexdigest()[:16]
+
+    def _is_in_cooldown(self, alert_key: str) -> bool:
+        """Check if an alert key is currently in cooldown period.
+
+        Args:
+            alert_key: Alert key to check.
+
+        Returns:
+            True if in cooldown period, False otherwise.
+        """
+        if alert_key not in self._alert_history:
+            return False
+
+        last_alert_time = self._alert_history[alert_key]
+        cooldown_delta = timedelta(seconds=self._cooldown_seconds)
+        return datetime.now(UTC) - last_alert_time < cooldown_delta
+
+    def _normalize_severity(self, severity: Severity, confidence: float) -> Severity:
+        """Normalize severity based on confidence and other factors.
+
+        Args:
+            severity: Original severity from detection result.
+            confidence: Confidence score from detection result.
+
+        Returns:
+            Normalized Severity level.
+        """
+        # Downgrade severity if confidence is low
+        if confidence < 0.3:
+            return Severity.LOW
+        elif confidence < 0.6 and severity in (Severity.HIGH, Severity.CRITICAL):
+            return Severity.MEDIUM
+
+        return severity
+
+    def _enrich_evidence(self, evidence: dict[str, object]) -> dict[str, object]:
+        """Enrich evidence with additional context.
+
+        Args:
+            evidence: Original evidence dictionary.
+
+        Returns:
+            Enriched evidence dictionary.
+        """
+        enriched = evidence.copy() if evidence else {}
+        enriched["decision_engine_version"] = "1.0"
+        enriched["processed_at"] = datetime.now(UTC).isoformat()
+        return enriched
+
+    def _generate_title(self, detection_result: DetectionResult) -> str:
+        """Generate alert title from detection result.
+
+        Args:
+            detection_result: DetectionResult to generate title from.
+
+        Returns:
+            Alert title string.
+        """
+        rule_id = detection_result.rule_id
+        description = detection_result.description
+
+        # Extract source IP from description if present
+        # Format: "Rule detected from X.X.X.X: ..."
+        if " from " in description and ":" in description:
+            parts = description.split(" from ", 1)
+            if len(parts) > 1:
+                ip_part = parts[1].split(":", 1)[0].strip()
+                return f"{rule_id.replace('_', ' ').title()} - {ip_part}"
+
+        return rule_id.replace("_", " ").title()
+
+    def _generate_tags(self, detection_result: DetectionResult) -> tuple[str, ...]:
+        """Generate tags for alert from detection result.
+
+        Args:
+            detection_result: DetectionResult to generate tags from.
+
+        Returns:
+            Tuple of tag strings.
+        """
+        tags = [detection_result.rule_id, "threat_detection"]
+
+        # Add severity-based tag
+        severity_tag = f"severity_{detection_result.severity.name.lower()}"
+        tags.append(severity_tag)
+
+        # Add confidence-based tag
+        if detection_result.confidence >= 0.8:
+            tags.append("high_confidence")
+        elif detection_result.confidence >= 0.5:
+            tags.append("medium_confidence")
+
+        return tuple(tags)
+
+    def _add_to_correlation_group(self, alert: Alert, detection_result: DetectionResult) -> None:
+        """Add alert to correlation group.
+
+        Args:
+            alert: Alert to add.
+            detection_result: Associated detection result.
+        """
+        # Use source IP as correlation key
+        src_ip = detection_result.evidence.get("src_ip", "unknown")
+        correlation_key = f"src_ip:{src_ip}"
+
+        if correlation_key not in self._correlation_groups:
+            self._correlation_groups[correlation_key] = []
+
+        group = self._correlation_groups[correlation_key]
+        group.append(alert)
+
+        # Enforce max size
+        if len(group) > self._max_correlated_alerts:
+            group.pop(0)
+
+    def get_correlated_alerts(self, src_ip: str) -> list[Alert]:
+        """Get all alerts correlated to a source IP.
+
+        Args:
+            src_ip: Source IP address.
+
+        Returns:
+            List of correlated alerts.
+        """
+        correlation_key = f"src_ip:{src_ip}"
+        return self._correlation_groups.get(correlation_key, []).copy()
+
+    def get_statistics(self) -> dict[str, Any]:
+        """Get decision engine statistics.
+
+        Returns:
+            Dictionary containing decision engine statistics.
+        """
+        return {
+            "total_alerts_created": self._total_alerts_created,
+            "total_alerts_suppressed": self._total_alerts_suppressed,
+            "active_cooldowns": len(self._alert_history),
+            "correlation_groups": len(self._correlation_groups),
+            "suppression_rate": (
+                self._total_alerts_suppressed / (self._total_alerts_created + self._total_alerts_suppressed)
+                if (self._total_alerts_created + self._total_alerts_suppressed) > 0
+                else 0.0
+            ),
+        }
+
+    def clear_cooldowns(self) -> None:
+        """Clear all cooldown tracking."""
+        self._alert_history.clear()
+
+    def clear_correlations(self) -> None:
+        """Clear all correlation groups."""
+        self._correlation_groups.clear()
+
+    def __repr__(self) -> str:
+        """String representation."""
+        return (
+            f"DecisionEngine("
+            f"alerts_created={self._total_alerts_created}, "
+            f"alerts_suppressed={self._total_alerts_suppressed}, "
+            f"cooldowns={len(self._alert_history)})"
+        )

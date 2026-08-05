@@ -64,3 +64,129 @@ Threat Hunter is designed following **Clean Architecture** principles. The core 
 
 9. **Services & Core (`app/services/`, `app/core/`)**:
    - System diagnostics (`HealthService`) and application lifecycle orchestration (`Application`).
+
+10. **Feature Engineering (`app/feature_engineering/`)**:
+    - Sliding window aggregation, statistical calculations, and feature vector generation.
+    - Transforms raw ConnectionEvents into FeatureVectors suitable for detection.
+
+11. **Detection (`app/detection/`)**:
+    - Detector registry, detection manager, and concrete detector implementations.
+    - Plugin-based architecture for easy extension with new detection rules.
+
+12. **Decision Engine (`app/decision_engine/`)**:
+    - Alert creation, deduplication, correlation, severity normalization, and suppression.
+    - Only component authorized to create final Alert objects.
+
+13. **Alerting (`app/alerting/`)**:
+    - Alert manager and pluggable alert providers (console, JSON, email, Slack, etc.).
+    - Supports multiple output destinations without modifying core logic.
+
+14. **Metrics (`app/metrics/`)**:
+    - Lightweight, thread-safe metrics collection (Counters, Gauges, Histograms).
+    - Provides observability into system performance and operational health.
+
+15. **Replay (`app/replay/`)**:
+    - Log replay engine for testing and debugging detection pipelines.
+    - Reuses production ingestion and detection components.
+
+## Data Flow
+
+The complete detection pipeline flows as follows:
+
+```
+Zeek Log Source (app/services/zeek_log_source.py)
+    ↓
+Parser (app/services/zeek_conn_log_parser.py)
+    ↓
+ConnectionEvent (app/models/connection_event.py)
+    ↓
+EventBus (app/events/event_bus.py)
+    ↓
+FeatureExtractor (app/feature_engineering/feature_extractor.py)
+    ↓ [SlidingWindow aggregation]
+FeatureVector (app/feature_engineering/feature_vector.py)
+    ↓
+DetectorRegistry (app/detection/detector_registry.py)
+    ↓
+Detectors (app/detection/detectors/*.py)
+    ↓
+DetectionResult (app/models/detection_result.py)
+    ↓
+DecisionEngine (app/decision_engine/decision_engine.py)
+    ↓ [Deduplication, Correlation, Severity Normalization]
+Alert (app/models/alert.py)
+    ↓
+AlertManager (app/alerting/alert_manager.py)
+    ↓
+AlertProviders (app/alerting/*_provider.py)
+    ↓
+Console / JSON / Future Providers
+```
+
+## Component Interactions
+
+### 1. Ingestion → Feature Engineering
+- `ZeekIngestionService` parses raw log lines into `ConnectionEvent` objects
+- Events are published to `EventBus`
+- `FeatureExtractor` subscribes to events and maintains per-source-IP `SlidingWindow` instances
+- Windows aggregate events and produce `FeatureVector` objects
+
+### 2. Feature Engineering → Detection
+- `DetectionManager` receives `FeatureVector` objects
+- Dispatches to all enabled detectors via `DetectorRegistry`
+- Each detector evaluates the feature vector independently
+- Returns `DetectionResult` objects
+
+### 3. Detection → Decision Engine
+- `DecisionEngine` processes `DetectionResult` objects
+- Applies deduplication (cooldown-based)
+- Normalizes severity based on confidence
+- Enriches evidence with metadata
+- Creates final `Alert` objects
+
+### 4. Decision Engine → Alerting
+- `AlertManager` receives `Alert` objects
+- Dispatches to all registered `AlertProvider` instances
+- Each provider delivers alerts through its channel (console, JSON, etc.)
+
+## Extension Points
+
+### Adding New Detectors
+1. Create detector class inheriting from `BaseDetector`
+2. Implement `detect()` method
+3. Register with `DetectorRegistry`
+4. Create YAML rule file in `rules/`
+
+### Adding New Alert Providers
+1. Implement `AlertProvider` interface
+2. Register with `AlertManager`
+3. Provider is automatically used for all alerts
+
+### Adding New Metrics
+1. Register metric with `MetricsCollector`
+2. Instrument code using counters, gauges, or histograms
+3. Metrics are automatically collected and reportable
+
+## Dependency Graph
+
+```
+app/core/application.py
+    ├── app/config/
+    ├── app/logging/
+    ├── app/events/
+    ├── app/dependency_injection/
+    └── [Phase 2 Components]
+        ├── app/feature_engineering/
+        │   └── app/models/connection_event.py
+        ├── app/detection/
+        │   ├── app/feature_engineering/
+        │   └── app/models/
+        ├── app/decision_engine/
+        │   └── app/models/alert.py
+        ├── app/alerting/
+        │   └── app/models/alert.py
+        ├── app/metrics/
+        └── app/replay/
+            ├── app/feature_engineering/
+            ├── app/detection/
+            └── app/services/

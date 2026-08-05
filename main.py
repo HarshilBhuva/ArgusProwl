@@ -63,6 +63,21 @@ def create_parser() -> argparse.ArgumentParser:
         help="Path to YAML configuration file.",
     )
 
+    # 'replay' subcommand
+    replay_parser = subparsers.add_parser(
+        "replay", help="Replay Zeek log file through detection pipeline."
+    )
+    replay_parser.add_argument(
+        "log_file",
+        type=str,
+        help="Path to Zeek log file to replay.",
+    )
+    replay_parser.add_argument(
+        "--config",
+        type=str,
+        help="Path to YAML configuration file.",
+    )
+
     return parser
 
 
@@ -101,6 +116,29 @@ def main() -> int:
             print(f"\n[+] Threat Hunter v{app.__version__} initialized.")
             print(f"[+] Environment: {application.config.environment}")
             print("[+] Phase 1 Infrastructure active. Press Ctrl+C to stop.\n")
+
+        elif command == "replay":
+            from app.replay.replay_engine import ReplayEngine
+
+            print(f"\n[+] Starting replay of: {args.log_file}")
+            replay_engine = ReplayEngine(log_path=args.log_file)
+            stats = replay_engine.get_statistics()
+
+            print(f"[+] Log file: {stats['reader']['log_path']}")
+            print(f"[+] File size: {stats['reader']['file_size_bytes']} bytes")
+            print("[+] Processing events through detection pipeline...\n")
+
+            # Run replay with simple console output
+            def on_detection(result):
+                if result.matched:
+                    print(f"[!] {result.description}")
+
+            alerts = replay_engine.run_with_callbacks(on_detection=on_detection)
+
+            print(f"\n[+] Replay complete.")
+            print(f"[+] Events processed: {replay_engine.events_processed}")
+            print(f"[+] Detections found: {replay_engine.alerts_generated}")
+            print(f"[+] Alerts generated: {len(alerts)}\n")
 
         application.shutdown()
         return ExitCode.SUCCESS
