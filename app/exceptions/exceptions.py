@@ -81,3 +81,11 @@ class EventError(ThreatHunterError):
 
     Examples: subscriber raised, event queue full.
     """
+
+
+class DependencyError(ConfigurationError):
+    """Raised when a service cannot be registered or resolved."""
+
+
+class LifecycleError(ThreatHunterError):
+    """Raised when application startup or shutdown cannot complete safely."""

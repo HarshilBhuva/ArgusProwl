@@ -42,7 +42,7 @@ Threat Hunter is designed following **Clean Architecture** principles. The core 
    - Zero-dependency base layer containing application path resolvers, log names, exit codes, severity enums, and exception hierarchy.
 
 2. **Models (`app/models/`)**:
-   - Pure, validated data containers (dataclasses) representing domain entities: `Alert`, `Event`, `DetectionResult`, `SystemStatus`, and `AppConfiguration`.
+   - Pure, validated data containers (dataclasses) representing domain entities: `Alert`, `Event`, `NormalizedEvent`, `DetectionResult`, `Incident`, `SystemStatus`, and `AppConfiguration`.
 
 3. **Interfaces (`app/interfaces/`)**:
    - Strict Abstract Base Classes (`ABC`) defining contract rules for all future pipeline components (Parsers, Detectors, Rule Engines, Alert Providers, Reporters, Storage, and Plugins).
@@ -89,6 +89,13 @@ Threat Hunter is designed following **Clean Architecture** principles. The core 
     - Log replay engine for testing and debugging detection pipelines.
     - Reuses production ingestion and detection components.
 
+16. **Storage adapters (`app/storage/`)**:
+    - Repositories depend only on the `Storage` contract. `SQLiteAdapter` is the local Phase 1 implementation; PostgreSQL, ClickHouse, and Redis adapters are intentionally documented skeletons.
+    - This boundary prevents business logic from acquiring database-specific imports and lets deployment topology change without rewriting use cases.
+
+17. **Plugins (`app/plugins/`)**:
+    - The instance-scoped registry and safe loader define a future plugin boundary. Phase 1 discovers no code and performs no dynamic imports.
+
 ## Data Flow
 
 The complete detection pipeline flows as follows:
@@ -122,6 +129,26 @@ AlertProviders (app/alerting/*_provider.py)
     ↓
 Console / JSON / Future Providers
 ```
+
+### Canonical future ingestion flow
+
+```
+Collector → Parser → NormalizedEvent → Feature Engineering → Detection
+```
+
+`NormalizedEvent` is the stable boundary after parsing. It carries schema version, UUID identity, UTC timestamp, common host/network/process fields, raw source data, tags, metadata, and extensible attributes. Zeek-specific models remain compatible with the current pipeline; future collectors target this canonical model rather than making detectors vendor-aware.
+
+### Storage adapter purpose
+
+SQLite is appropriate for a single-node foundation with transactional local persistence. PostgreSQL is reserved for shared transactional deployments, ClickHouse for high-volume analytical event storage, and Redis for ephemeral low-latency/cache workloads. Each conforms to `Storage`; repositories never name an adapter, preserving dependency inversion.
+
+### Plugin lifecycle
+
+A trusted future host will discover manifests, validate them, construct plugin objects, call `initialize()`, then `register()`. Shutdown calls `shutdown()`; `health()` reports readiness. The Phase 1 loader accepts only explicitly supplied `BasePlugin` objects and otherwise returns an empty set, avoiding untrusted code execution.
+
+### Incident before correlation
+
+`Incident` exists now as the UUID-backed, schema-versioned investigation aggregate for alert references and analyst metadata. It contains no grouping or correlation logic: defining the durable domain contract early means the future correlation engine can be added without a persistence or API migration.
 
 ## Component Interactions
 

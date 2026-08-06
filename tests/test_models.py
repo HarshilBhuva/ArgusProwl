@@ -21,6 +21,7 @@ def test_alert_model():
     assert isinstance(alert.alert_id, UUID)
     assert alert.title == "Suspicious Process"
     assert alert.severity == Severity.HIGH
+    assert alert.schema_version == 1
 
 
 def test_alert_validation():
@@ -43,6 +44,8 @@ def test_detection_result_model():
     )
     assert res.matched is True
     assert res.confidence == 0.95
+    assert isinstance(res.detection_id, UUID)
+    assert res.schema_version == 1
 
 
 def test_detection_result_validation():

@@ -53,12 +53,15 @@ class ConfigLoader:
                 "colored_console": True,
             },
             "storage": {
-                "backend": "filesystem",
+                "backend": "sqlite",
                 "base_path": str(ProjectPath.DATA_DIR),
+                "database_path": str(ProjectPath.DATA_DIR / "threat_hunter.db"),
             },
             "events": {
                 "queue_size": 1000,
                 "async_dispatch": False,
+                "worker_count": 1,
+                "shutdown_timeout_seconds": 5.0,
             },
             "ingestion": {
                 "zeek_log_path": "data/conn.log",

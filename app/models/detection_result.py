@@ -36,6 +36,7 @@ class DetectionResult:
     result_id: UUID = field(default_factory=uuid4)
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     evidence: dict[str, object] = field(default_factory=dict)
+    schema_version: int = 1
 
     def __post_init__(self) -> None:
         """Validate constraints."""
@@ -45,3 +46,10 @@ class DetectionResult:
             raise ValueError(
                 f"Confidence must be between 0.0 and 1.0, got {self.confidence}"
             )
+        if self.schema_version < 1:
+            raise ValueError("DetectionResult schema_version must be positive.")
+
+    @property
+    def detection_id(self) -> UUID:
+        """Canonical identity name; ``result_id`` remains for compatibility."""
+        return self.result_id

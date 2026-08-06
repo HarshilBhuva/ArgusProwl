@@ -1,44 +1,89 @@
-# Byte-compiled
+# Python
 __pycache__/
 *.py[cod]
+*.pyo
+*.pyd
 *$py.class
 
-# Virtual environments
+# Virtual envs
 .venv/
 venv/
 env/
+
+# Testing
+.pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Type checking
+.mypy_cache/
+.ruff_cache/
+.pyre/
+.pytype/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Build
+build/
+dist/
+.eggs/
+*.egg-info/
+pip-wheel-metadata/
 
 # IDE
 .vscode/
 .idea/
 *.swp
 *.swo
+*~
+*.bak
+*.orig
 
-# Distribution
-dist/
-build/
-*.egg-info/
+# Environment
+.env
+.env.*
+!.env.example
 
-# Logs and data (keep dirs, ignore contents)
-logs/*.log
-logs/*.json
-data/*
-!data/.gitkeep
+# Secrets
+*.pem
+*.key
+*.crt
+*.pfx
+*.p12
+secrets/
+
+# Databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Logs
+logs/*
 !logs/.gitkeep
 
 # Reports
 reports/*
 !reports/.gitkeep
 
+# Data
+data/*
+!data/.gitkeep
+
+# Runtime
+*.pid
+*.lock
+*.tmp
+*.temp
+
 # OS
 .DS_Store
 Thumbs.db
+Desktop.ini
 
-# Environment
-.env
-.env.local
+# Project helpers
+project.txt
 
-# Coverage
-htmlcov/
-.coverage
-coverage.xml
+# Internal documentation
+docs-internal/

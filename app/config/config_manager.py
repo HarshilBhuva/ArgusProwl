@@ -4,6 +4,7 @@ Centralized thread-safe access point for application configuration.
 """
 
 import threading
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -40,6 +41,9 @@ class ConfigManager:
         self._validator = validator or ConfigValidator()
         self._config: AppConfiguration | None = None
         self._raw_config: dict[str, Any] = {}
+        self._source_path: Path | None = None
+        self._source_mtime_ns: int | None = None
+        self._reload_listeners: list[Callable[[AppConfiguration], None]] = []
 
     @classmethod
     def get_instance(cls) -> "ConfigManager":
@@ -90,13 +94,16 @@ class ConfigManager:
         )
 
         storage_cfg = StorageConfig(
-            backend=storage_data.get("backend", "filesystem"),
+            backend=storage_data.get("backend", "sqlite"),
             base_path=storage_data.get("base_path", "data"),
+            database_path=storage_data.get("database_path", "data/threat_hunter.db"),
         )
 
         events_cfg = EventsConfig(
             queue_size=events_data.get("queue_size", 1000),
             async_dispatch=events_data.get("async_dispatch", False),
+            worker_count=events_data.get("worker_count", 1),
+            shutdown_timeout_seconds=float(events_data.get("shutdown_timeout_seconds", 5.0)),
         )
 
         ingestion_data = raw.get("ingestion", {})
@@ -116,7 +123,35 @@ class ConfigManager:
             ingestion=ingestion_cfg,
         )
 
+        if yaml_path is not None:
+            self._source_path = Path(yaml_path)
+            self._source_mtime_ns = self._source_path.stat().st_mtime_ns
+
         return self._config
+
+    def add_reload_listener(self, listener: Callable[[AppConfiguration], None]) -> None:
+        """Register a callback for a future file-watcher or SIGHUP adapter.
+
+        Callbacks run only after parsing and validation succeed, so consumers
+        never observe a partial configuration.
+        """
+        self._reload_listeners.append(listener)
+
+    def reload_if_changed(self) -> bool:
+        """Reload the configured YAML file when its modification time changes.
+
+        This is deliberately polling-only: deployment-specific watchers are an
+        outer adapter and do not belong in the configuration domain service.
+        """
+        if self._source_path is None or not self._source_path.exists():
+            return False
+        current_mtime = self._source_path.stat().st_mtime_ns
+        if current_mtime == self._source_mtime_ns:
+            return False
+        config = self.load(self._source_path)
+        for listener in tuple(self._reload_listeners):
+            listener(config)
+        return True
 
     @property
     def config(self) -> AppConfiguration:

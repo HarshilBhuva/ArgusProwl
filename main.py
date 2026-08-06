@@ -11,6 +11,7 @@ import sys
 import app
 from app.constants.exit_codes import ExitCode
 from app.constants.paths import ProjectPath
+from app.config.config_manager import ConfigManager
 from app.core.application import Application
 from app.exceptions.exceptions import ThreatHunterError
 
@@ -45,8 +46,8 @@ def create_parser() -> argparse.ArgumentParser:
 
     subparsers = parser.add_subparsers(dest="command", help="Subcommands")
 
-    # 'run' subcommand (default when no subcommand specified)
-    run_parser = subparsers.add_parser("run", help="Start Threat Hunter application.")
+    # ``run`` remains an alias for backward compatibility; ``start`` is canonical.
+    run_parser = subparsers.add_parser("start", aliases=["run"], help="Start Threat Hunter application.")
     run_parser.add_argument(
         "--config",
         type=str,
@@ -72,6 +73,8 @@ def create_parser() -> argparse.ArgumentParser:
         type=str,
         help="Path to Zeek log file to replay.",
     )
+
+    subparsers.add_parser("validate-config", help="Load and validate configuration, then exit.")
     replay_parser.add_argument(
         "--config",
         type=str,
@@ -94,9 +97,15 @@ def main() -> int:
     config_path = getattr(args, "config", None) or str(ProjectPath.DEFAULT_CONFIG_FILE)
 
     # Command execution logic
-    command = args.command or "run"
+    command = args.command or "start"
+    application: Application | None = None
 
     try:
+        if command == "validate-config":
+            ConfigManager().load(config_path)
+            print(f"Configuration valid: {config_path}")
+            return ExitCode.SUCCESS
+
         application = Application(config_path=config_path)
         application.startup()
 
@@ -112,7 +121,7 @@ def main() -> int:
                 print(f"  [{symbol}] {comp.name:<15}: {comp.status:<10} - {comp.message}")
             print("===================================\n")
 
-        elif command == "run":
+        elif command in {"start", "run"}:
             print(f"\n[+] Threat Hunter v{app.__version__} initialized.")
             print(f"[+] Environment: {application.config.environment}")
             print("[+] Phase 1 Infrastructure active. Press Ctrl+C to stop.\n")
@@ -140,7 +149,6 @@ def main() -> int:
             print(f"[+] Detections found: {replay_engine.alerts_generated}")
             print(f"[+] Alerts generated: {len(alerts)}\n")
 
-        application.shutdown()
         return ExitCode.SUCCESS
 
     except ThreatHunterError as exc:
@@ -152,6 +160,9 @@ def main() -> int:
     except Exception as exc:
         print(f"[!] Unexpected error: {exc}", file=sys.stderr)
         return ExitCode.GENERAL_ERROR
+    finally:
+        if application is not None:
+            application.shutdown()
 
 
 if __name__ == "__main__":

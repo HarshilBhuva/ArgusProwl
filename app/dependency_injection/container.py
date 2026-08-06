@@ -8,7 +8,7 @@ from collections.abc import Callable
 from typing import Any, TypeVar
 
 from app.constants.log_names import LogName
-from app.exceptions.exceptions import ConfigurationError
+from app.exceptions.exceptions import DependencyError
 from app.logging.logger_factory import LoggerFactory
 
 T = TypeVar("T")
@@ -115,7 +115,7 @@ class ServiceContainer:
         with self._container_lock:
             reg = self._registrations.get(service_type)
             if reg is None:
-                raise ConfigurationError(
+                raise DependencyError(
                     f"Service '{service_type.__name__}' is not registered in DI container.",
                     details={"service_type": service_type.__name__},
                 )
@@ -133,6 +133,17 @@ class ServiceContainer:
             return service_type in self._registrations
 
     def clear(self) -> None:
-        """Clear all registered services."""
+        """Close owned singleton resources, then clear registrations.
+
+        ``close`` is deliberately duck-typed so adapters can own database pools,
+        queues, or HTTP clients without coupling the container to them.
+        """
         with self._container_lock:
+            for registration in reversed(list(self._registrations.values())):
+                close = getattr(registration.instance, "close", None)
+                if callable(close):
+                    try:
+                        close()
+                    except Exception as exc:  # shutdown must continue
+                        self._logger.warning("Error closing service: %s", exc)
             self._registrations.clear()

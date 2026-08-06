@@ -4,9 +4,12 @@ Provides centralized collection and reporting of application metrics.
 """
 
 import time
+import threading
+from collections.abc import Callable
 from typing import Any
 
 from app.metrics.metrics import Counter, Gauge, Histogram, Metric
+from app.models.metrics_snapshot import MetricsSnapshot
 
 
 class MetricsCollector:
@@ -22,6 +25,32 @@ class MetricsCollector:
         """Initialize metrics collector."""
         self._metrics: dict[str, Metric] = {}
         self._start_time = time.time()
+        self._lock = threading.RLock()
+        self._resource_hooks: dict[str, Callable[[], float]] = {}
+
+    def register_resource_hook(self, name: str, sampler: Callable[[], float]) -> None:
+        """Register a lightweight pull sampler (CPU, memory, queue depth, etc.).
+
+        Platform-specific monitoring libraries remain outside the foundation;
+        exporters can invoke these hooks at their own cadence.
+        """
+        with self._lock:
+            if name in self._resource_hooks:
+                raise ValueError(f"Resource hook '{name}' already registered.")
+            self._resource_hooks[name] = sampler
+
+    def collect_resource_metrics(self) -> dict[str, float]:
+        """Execute registered resource samplers with per-hook fault isolation."""
+        with self._lock:
+            hooks = dict(self._resource_hooks)
+        values: dict[str, float] = {}
+        for name, sampler in hooks.items():
+            try:
+                values[name] = float(sampler())
+            except Exception:
+                # Monitoring must not impact the data path.
+                continue
+        return values
 
     def register_counter(self, name: str, description: str = "") -> Counter:
         """Register a counter metric.
@@ -33,12 +62,12 @@ class MetricsCollector:
         Returns:
             Counter instance.
         """
-        if name in self._metrics:
-            raise ValueError(f"Metric '{name}' already registered.")
-
-        counter = Counter(name, description)
-        self._metrics[name] = counter
-        return counter
+        with self._lock:
+            if name in self._metrics:
+                raise ValueError(f"Metric '{name}' already registered.")
+            counter = Counter(name, description)
+            self._metrics[name] = counter
+            return counter
 
     def register_gauge(self, name: str, description: str = "") -> Gauge:
         """Register a gauge metric.
@@ -50,12 +79,12 @@ class MetricsCollector:
         Returns:
             Gauge instance.
         """
-        if name in self._metrics:
-            raise ValueError(f"Metric '{name}' already registered.")
-
-        gauge = Gauge(name, description)
-        self._metrics[name] = gauge
-        return gauge
+        with self._lock:
+            if name in self._metrics:
+                raise ValueError(f"Metric '{name}' already registered.")
+            gauge = Gauge(name, description)
+            self._metrics[name] = gauge
+            return gauge
 
     def register_histogram(
         self, name: str, description: str = "", buckets: list[float] | None = None
@@ -70,12 +99,12 @@ class MetricsCollector:
         Returns:
             Histogram instance.
         """
-        if name in self._metrics:
-            raise ValueError(f"Metric '{name}' already registered.")
-
-        histogram = Histogram(name, description, buckets)
-        self._metrics[name] = histogram
-        return histogram
+        with self._lock:
+            if name in self._metrics:
+                raise ValueError(f"Metric '{name}' already registered.")
+            histogram = Histogram(name, description, buckets)
+            self._metrics[name] = histogram
+            return histogram
 
     def get_counter(self, name: str) -> Counter:
         """Get a counter metric by name.
@@ -199,6 +228,10 @@ class MetricsCollector:
             "metrics": self.get_all_metrics(),
         }
 
+    def snapshot(self) -> MetricsSnapshot:
+        """Return a typed snapshot suitable for API/export adapters."""
+        return MetricsSnapshot(uptime_seconds=time.time() - self._start_time, metrics=self.get_all_metrics())
+
     def reset_all(self) -> None:
         """Reset all metrics to initial state."""
         for metric in self._metrics.values():
@@ -206,7 +239,9 @@ class MetricsCollector:
 
     def clear(self) -> None:
         """Remove all registered metrics."""
-        self._metrics.clear()
+        with self._lock:
+            self._metrics.clear()
+            self._resource_hooks.clear()
 
     @property
     def metric_count(self) -> int:

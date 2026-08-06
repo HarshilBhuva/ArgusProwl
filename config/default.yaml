@@ -15,9 +15,12 @@ logging:
   colored_console: true
 
 storage:
-  backend: "filesystem"
+  backend: "sqlite"
   base_path: "data"
+  database_path: "data/threat_hunter.db"
 
 events:
   queue_size: 1000
   async_dispatch: false
+  worker_count: 1
+  shutdown_timeout_seconds: 5.0

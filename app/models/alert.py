@@ -33,6 +33,7 @@ class Alert:
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     tags: tuple[str, ...] = ()
     metadata: dict[str, object] = field(default_factory=dict)
+    schema_version: int = 1
 
     def __post_init__(self) -> None:
         """Validate required fields after construction."""
@@ -40,3 +41,5 @@ class Alert:
             raise ValueError("Alert title must not be empty.")
         if not self.source.strip():
             raise ValueError("Alert source must not be empty.")
+        if self.schema_version < 1:
+            raise ValueError("Alert schema_version must be positive.")

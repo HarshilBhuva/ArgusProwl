@@ -13,7 +13,7 @@ class ConfigValidator:
     """Validates raw configuration dictionaries before instantiation of models."""
 
     VALID_LOG_LEVELS: ClassVar[set[str]] = {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}
-    VALID_STORAGE_BACKENDS: ClassVar[set[str]] = {"filesystem", "sqlite", "memory"}
+    VALID_STORAGE_BACKENDS: ClassVar[set[str]] = {"sqlite", "memory", "postgresql", "redis", "clickhouse", "filesystem"}
 
     def validate(self, config: dict[str, Any]) -> None:
         """Validate a configuration dictionary.
@@ -103,6 +103,8 @@ class ConfigValidator:
                 "storage.base_path must be a non-empty string.",
                 details={"base_path": base_path},
             )
+        if backend.lower() == "sqlite" and not is_non_empty_string(storage_cfg.get("database_path")):
+            raise ValidationError("storage.database_path must be a non-empty string for sqlite.")
 
     def _validate_events_section(self, events_cfg: Any) -> None:
         if not isinstance(events_cfg, dict):
@@ -121,3 +123,5 @@ class ConfigValidator:
                 "events.async_dispatch must be a boolean.",
                 details={"async_dispatch": async_dispatch},
             )
+        if not isinstance(events_cfg.get("worker_count", 1), int) or events_cfg.get("worker_count", 1) <= 0:
+            raise ValidationError("events.worker_count must be a positive integer.")

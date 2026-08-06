@@ -13,13 +13,17 @@ from app.config.config_manager import ConfigManager
 from app.events.event_bus import EventBus
 from app.logging.logger_factory import LoggerFactory
 from app.models.system_status import ComponentHealth, HealthStatus, SystemStatus
+from app.interfaces.storage import Storage
 
 
 class HealthService:
     """Service to evaluate and aggregate platform component health."""
 
-    def __init__(self, start_time: datetime | None = None) -> None:
+    def __init__(self, start_time: datetime | None = None, config_manager: ConfigManager | None = None, event_bus: EventBus | None = None, storage: Storage | None = None) -> None:
         self._start_time = start_time or datetime.now(UTC)
+        self._config_manager = config_manager
+        self._event_bus = event_bus
+        self._storage = storage
 
     def check_health(self) -> SystemStatus:
         """Run all subsystem health checks and return aggregated SystemStatus.
@@ -55,7 +59,7 @@ class HealthService:
         )
 
     def _check_config(self) -> ComponentHealth:
-        cm = ConfigManager.get_instance()
+        cm = self._config_manager or ConfigManager.get_instance()
         if cm.is_loaded:
             return ComponentHealth(
                 name="config",
@@ -82,7 +86,7 @@ class HealthService:
         )
 
     def _check_events(self) -> ComponentHealth:
-        eb = EventBus.get_instance()
+        eb = self._event_bus or EventBus.get_instance()
         if eb is not None:
             return ComponentHealth(
                 name="events",

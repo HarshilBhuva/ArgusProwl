@@ -1,46 +1,26 @@
-"""Abstract base class contracts for future Threat Hunter modules."""
+"""Contracts consumed by use cases and implemented by infrastructure adapters.
 
-# Lazy imports to avoid circular dependencies
+They are lazy-exported because event subscribers and the event bus reference
+each other at type boundaries during application import.
+"""
+
 __all__ = [
-    "AlertProvider",
-    "Detector",
-    "EventSubscriber",
-    "LogSource",
-    "Parser",
-    "Plugin",
-    "Reporter",
-    "RuleEngine",
-    "Storage",
+    "AlertProvider", "Collector", "CorrelationEngine", "Detector", "EnrichmentProvider",
+    "EventSubscriber", "LogSource", "Parser", "Plugin", "Reporter", "RuleEngine", "Storage",
 ]
 
 
 def __getattr__(name: str) -> type:
-    """Lazy import of interface classes to avoid circular dependencies."""
-    if name == "AlertProvider":
-        from app.interfaces.alert_provider import AlertProvider
-        return AlertProvider
-    elif name == "Detector":
-        from app.interfaces.detector import Detector
-        return Detector
-    elif name == "EventSubscriber":
-        from app.interfaces.event_subscriber import EventSubscriber
-        return EventSubscriber
-    elif name == "LogSource":
-        from app.interfaces.log_source import LogSource
-        return LogSource
-    elif name == "Parser":
-        from app.interfaces.parser import Parser
-        return Parser
-    elif name == "Plugin":
-        from app.interfaces.plugin import Plugin
-        return Plugin
-    elif name == "Reporter":
-        from app.interfaces.reporter import Reporter
-        return Reporter
-    elif name == "RuleEngine":
-        from app.interfaces.rule_engine import RuleEngine
-        return RuleEngine
-    elif name == "Storage":
-        from app.interfaces.storage import Storage
-        return Storage
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    modules = {
+        "AlertProvider": "alert_provider", "Collector": "collector",
+        "CorrelationEngine": "correlation_engine", "Detector": "detector",
+        "EnrichmentProvider": "enrichment_provider", "EventSubscriber": "event_subscriber",
+        "LogSource": "log_source", "Parser": "parser", "Plugin": "plugin",
+        "Reporter": "reporter", "RuleEngine": "rule_engine", "Storage": "storage",
+    }
+    try:
+        module_name = modules[name]
+    except KeyError as exc:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}") from exc
+    module = __import__(f"app.interfaces.{module_name}", fromlist=[name])
+    return getattr(module, name)

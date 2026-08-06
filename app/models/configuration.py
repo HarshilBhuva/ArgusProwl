@@ -42,8 +42,9 @@ class StorageConfig:
         base_path: Root directory for file-based storage.
     """
 
-    backend: str = "filesystem"
+    backend: str = "sqlite"
     base_path: str = "data"
+    database_path: str = "data/threat_hunter.db"
 
 
 @dataclass(slots=True)
@@ -57,6 +58,8 @@ class EventsConfig:
 
     queue_size: int = 1000
     async_dispatch: bool = False
+    worker_count: int = 1
+    shutdown_timeout_seconds: float = 5.0
 
 
 @dataclass(slots=True)
@@ -96,3 +99,7 @@ class AppConfiguration:
     events: EventsConfig = field(default_factory=EventsConfig)
     ingestion: IngestionConfig = field(default_factory=IngestionConfig)
 
+
+# Short public name used by external plugin authors; keep the explicit name in
+# internal code to distinguish application settings from plugin settings.
+Configuration = AppConfiguration

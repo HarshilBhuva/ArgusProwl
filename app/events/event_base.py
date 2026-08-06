@@ -36,6 +36,7 @@ class InternalEvent:
     event_type: str | EventType
     source: str
     payload: dict[str, Any] = field(default_factory=dict)
+    priority: int = 100
     event_id: UUID = field(default_factory=uuid4)
     timestamp: datetime = field(default_factory=lambda: datetime.now(UTC))
 
@@ -48,3 +49,5 @@ class InternalEvent:
 
         if not isinstance(self.source, str) or not self.source.strip():
             raise ValueError("source must be a non-empty string.")
+        if self.priority < 0:
+            raise ValueError("priority must be non-negative.")
