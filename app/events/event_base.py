@@ -19,6 +19,13 @@ class EventType(StrEnum):
     HEALTH_CHECK = "health.check"
     SERVICE_REGISTERED = "service.registered"
     ERROR_OCCURRED = "error.occurred"
+    COLLECTOR_REGISTERED = "collector.registered"
+    COLLECTOR_STARTED = "collector.started"
+    COLLECTOR_STOPPED = "collector.stopped"
+    COLLECTOR_PAUSED = "collector.paused"
+    COLLECTOR_RESUMED = "collector.resumed"
+    COLLECTOR_FAILED = "collector.failed"
+    COLLECTOR_HEALTH_CHANGED = "collector.health_changed"
 
 
 @dataclass(frozen=True, slots=True)

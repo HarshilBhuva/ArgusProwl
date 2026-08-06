@@ -89,3 +89,31 @@ class DependencyError(ConfigurationError):
 
 class LifecycleError(ThreatHunterError):
     """Raised when application startup or shutdown cannot complete safely."""
+
+
+class CollectorError(ThreatHunterError):
+    """Base exception for all collector framework failures.
+
+    Examples: collector registration conflict, lifecycle transition failure.
+    """
+
+
+class CollectorInitializationError(CollectorError):
+    """Raised when a collector's initialize() method fails.
+
+    Examples: missing required configuration key, resource unavailable at startup.
+    """
+
+
+class CollectorStartError(CollectorError):
+    """Raised when a collector's start() method fails.
+
+    Examples: network socket bind error, file handle unavailable.
+    """
+
+
+class CollectorStateError(CollectorError):
+    """Raised when an invalid lifecycle state transition is attempted.
+
+    Examples: calling pause() on a STOPPED collector, calling start() while RUNNING.
+    """

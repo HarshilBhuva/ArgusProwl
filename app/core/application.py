@@ -9,6 +9,8 @@ from pathlib import Path
 
 from app.config.config_manager import ConfigManager
 from app.constants.log_names import LogName
+from app.collectors.manager import CollectorManager
+from app.collectors.registry import CollectorRegistry
 from app.dependency_injection.container import ServiceContainer
 from app.detection.detection_manager import DetectionManager
 from app.detection.rule_loader import RuleLoader
@@ -60,6 +62,12 @@ class Application:
             return
         assert self._event_bus is not None
         try:
+            # Gracefully stop all collectors before tearing down the event bus.
+            try:
+                collector_manager = self._container.resolve(CollectorManager)
+                collector_manager.stop_all()
+            except Exception:
+                pass  # Manager not registered yet or already down – proceed.
             self._event_bus.publish(InternalEvent(EventType.SYSTEM_SHUTDOWN, "application", {"uptime_seconds": self.uptime_seconds}))
         finally:
             self._running = False
@@ -75,7 +83,8 @@ class Application:
         assert self._config is not None and self._event_bus is not None
         self._container.register_singleton(ConfigManager, self._config_manager)
         self._container.register_singleton(EventBus, self._event_bus)
-        self._container.register_singleton(MetricsCollector, lambda: MetricsCollector())
+        metrics = MetricsCollector()
+        self._container.register_singleton(MetricsCollector, metrics)
         # Existing detection wiring remains intact; normalized events are a
         # future boundary and deliberately do not alter Phase 1 detectors.
         self._container.register_singleton(
@@ -83,6 +92,17 @@ class Application:
         )
         self._container.register_singleton(Storage, lambda: SQLiteAdapter(self._config.storage.database_path))
         self._container.register_singleton(HealthService, lambda: HealthService(self._start_time, self._config_manager, self._event_bus, self._container.resolve(Storage)))
+        # Phase 2.1: Collector framework – registered after health so the
+        # HealthService can optionally query it via the container.
+        registry = CollectorRegistry()
+        self._container.register_singleton(
+            CollectorManager,
+            lambda: CollectorManager(
+                registry=registry,
+                event_bus=self._event_bus,
+                metrics_collector=metrics,
+            ),
+        )
 
     def health_check(self) -> SystemStatus:
         if not self._running:

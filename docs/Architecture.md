@@ -194,6 +194,111 @@ A trusted future host will discover manifests, validate them, construct plugin o
 2. Instrument code using counters, gauges, or histograms
 3. Metrics are automatically collected and reportable
 
+### Adding a New Collector (Phase 2.1 framework)
+
+1. Sub-class `BaseCollector` from `app/collectors/base_collector.py`
+2. Declare a `name` property returning the unique collector identifier
+3. Implement only the `_do_*` template hooks you need:
+   - `_do_initialize(config)` — open config, validate settings
+   - `_do_start()` — open file handles, bind sockets, start threads
+   - `_do_stop()` — release resources, join threads
+   - `_do_pause()` — suspend reads without closing connections (optional)
+   - `_do_resume()` — re-enable reads (optional)
+   - `_do_collect()` — `yield` raw `Event` objects
+4. Register the type with `CollectorFactory.register_type("my_source", MyCollector)`
+5. Use `CollectorManager.add_collector(factory.create("my_source", config))`
+   or register directly via `CollectorRegistry`
+
+The framework handles all state transitions, locking, metrics, EventBus publishing,
+and error recording automatically.
+
+---
+
+## Collector Framework (Phase 2.1)
+
+### Overview
+
+`app/collectors/` is the generic infrastructure layer that all concrete
+collectors (Zeek, Sysmon, Windows Event Logs, Suricata, Linux Audit, CloudTrail,
+Kafka, S3, …) inherit from. **No source-specific logic lives here.**
+
+### Architecture Position
+
+```
+ CollectorManager  ──manages──►  CollectorRegistry
+        │                               │
+        │                      BaseCollector (1..N)
+        │                               │
+        ▼                               ▼
+    EventBus               Template hooks (_do_*)
+    MetricsCollector       └── implemented by concrete collectors
+    HealthService
+```
+
+### CollectorState Lifecycle
+
+All state transitions are validated against a data-driven allowlist. Any
+transition not in the table raises `CollectorStateError` before touching I/O.
+
+```
+  UNINITIALIZED
+       │ initialize()
+       ▼
+  INITIALIZING ──► STOPPED ──start()──► STARTING ──► RUNNING
+       │                                                 │  │
+       ▼ (on error)                            pause()   │  │ stop()
+    FAILED ◄──────────────────────── any state           │  ▼
+       │                                           PAUSING  STOPPING
+       │ stop()                                      │         │
+       ▼                                        PAUSED         ▼
+    STOPPED                                      │  │       STOPPED
+                                         resume()│  │stop()
+                                                 ▼  ▼
+                                             RESUMING  STOPPING
+                                                 │       │
+                                                 ▼       ▼
+                                              RUNNING  STOPPED
+```
+
+### Component Responsibilities
+
+| Class | Responsibility |
+|---|---|
+| `CollectorState` | `StrEnum` with `valid_transitions` map; JSON-serializable |
+| `CollectorMetrics` | Per-collector thread-safe Counter/Gauge/Histogram wrapper |
+| `CollectorMetricsSnapshot` | Immutable frozen dataclass for health reporting |
+| `BaseCollector` | Abstract lifecycle base; all plumbing (locking, events, metrics) |
+| `CollectorRegistry` | Thread-safe `name → BaseCollector` store; no lifecycle logic |
+| `CollectorFactory` | Type-based and instance-based constructor/initializer |
+| `CollectorManager` | Bulk `start_all / stop_all / pause_all / resume_all`; failure isolation |
+| `CollectorHealth` | Frozen health snapshot consumed by `HealthService` |
+
+### Failure Isolation Guarantee
+
+`CollectorManager` wraps every per-collector call in its own `try/except`.
+A collector that raises during `start_all()` or `stop_all()`:
+- transitions itself to `FAILED` (recorded in metrics and error_message)
+- publishes a `COLLECTOR_FAILED` event to the EventBus
+- is captured in the returned `{name: Exception | None}` result dict
+- **never prevents other collectors from completing their operation**
+
+### Integration Points
+
+- **EventBus**: Lifecycle events (`COLLECTOR_STARTED`, `COLLECTOR_STOPPED`,
+  `COLLECTOR_PAUSED`, `COLLECTOR_RESUMED`, `COLLECTOR_FAILED`,
+  `COLLECTOR_REGISTERED`, `COLLECTOR_HEALTH_CHANGED`) are published on every
+  state transition. EventBus errors are silently swallowed.
+- **MetricsCollector**: Manager-level gauges track running/failed/total counts.
+  Each collector owns its own `CollectorMetrics` instance.
+- **HealthService**: When a `CollectorManager` is injected, `_check_collectors()`
+  produces one `ComponentHealth` per collector. FAILED → UNHEALTHY, PAUSED →
+  DEGRADED, RUNNING → HEALTHY. Absent manager = silent skip (backward-compatible).
+- **ServiceContainer**: `CollectorManager` is registered as a singleton in
+  `Application._register_services()`. Shutdown calls `stop_all()` before
+  tearing down the EventBus.
+
+---
+
 ## Dependency Graph
 
 ```
@@ -203,6 +308,11 @@ app/core/application.py
     ├── app/events/
     ├── app/dependency_injection/
     └── [Phase 2 Components]
+        ├── app/collectors/               ← Phase 2.1
+        │   ├── app/interfaces/collector.py
+        │   ├── app/metrics/
+        │   ├── app/events/
+        │   └── app/models/collector_health.py
         ├── app/feature_engineering/
         │   └── app/models/connection_event.py
         ├── app/detection/

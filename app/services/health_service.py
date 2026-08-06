@@ -19,11 +19,19 @@ from app.interfaces.storage import Storage
 class HealthService:
     """Service to evaluate and aggregate platform component health."""
 
-    def __init__(self, start_time: datetime | None = None, config_manager: ConfigManager | None = None, event_bus: EventBus | None = None, storage: Storage | None = None) -> None:
+    def __init__(
+        self,
+        start_time: datetime | None = None,
+        config_manager: ConfigManager | None = None,
+        event_bus: EventBus | None = None,
+        storage: Storage | None = None,
+        collector_manager: object | None = None,
+    ) -> None:
         self._start_time = start_time or datetime.now(UTC)
         self._config_manager = config_manager
         self._event_bus = event_bus
         self._storage = storage
+        self._collector_manager = collector_manager  # CollectorManager | None (optional)
 
     def check_health(self) -> SystemStatus:
         """Run all subsystem health checks and return aggregated SystemStatus.
@@ -37,6 +45,10 @@ class HealthService:
         components.append(self._check_logging())
         components.append(self._check_events())
         components.append(self._check_disk())
+
+        # Collector health is optional – silently skipped when no manager is wired.
+        collector_components = self._check_collectors()
+        components.extend(collector_components)
 
         # Determine overall system health
         statuses = {c.status for c in components}
@@ -120,3 +132,47 @@ class HealthService:
                 status=HealthStatus.DEGRADED,
                 message=f"Disk check error: {exc}",
             )
+
+    def _check_collectors(self) -> list[ComponentHealth]:
+        """Aggregate per-collector health into ComponentHealth entries.
+
+        Returns an empty list when no :class:`CollectorManager` is wired,
+        preserving backward compatibility with Phase 1 deployments.
+
+        Returns:
+            Zero or more :class:`ComponentHealth` instances, one per collector.
+        """
+        if self._collector_manager is None:
+            return []
+
+        try:
+            from app.collectors.state import CollectorState  # lazy import avoids circular issues
+
+            health_map = self._collector_manager.health_all()  # type: ignore[union-attr]
+            result: list[ComponentHealth] = []
+            for name, ch in health_map.items():
+                if ch.state == CollectorState.FAILED:
+                    status = HealthStatus.UNHEALTHY
+                elif ch.state == CollectorState.PAUSED:
+                    status = HealthStatus.DEGRADED
+                elif ch.state == CollectorState.RUNNING:
+                    status = HealthStatus.HEALTHY
+                else:
+                    status = HealthStatus.DEGRADED
+
+                result.append(
+                    ComponentHealth(
+                        name=f"collector.{name}",
+                        status=status,
+                        message=ch.error_message or f"State: {ch.state}",
+                    )
+                )
+            return result
+        except Exception as exc:
+            return [
+                ComponentHealth(
+                    name="collectors",
+                    status=HealthStatus.DEGRADED,
+                    message=f"Collector health check error: {exc}",
+                )
+            ]

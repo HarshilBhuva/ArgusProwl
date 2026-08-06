@@ -24,4 +24,6 @@ class LogName:
     STORAGE: str = "threat_hunter.storage"
     ALERT: str = "threat_hunter.alert"
     INGESTION: str = "threat_hunter.ingestion"
+    COLLECTOR: str = "threat_hunter.collector"
+    COLLECTOR_MANAGER: str = "threat_hunter.collector.manager"
 
