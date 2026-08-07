@@ -8,14 +8,14 @@ from collections import defaultdict
 from datetime import datetime
 from typing import Any
 
-from app.models.connection_event import ConnectionEvent
+from app.models.normalized_event import NormalizedEvent
 
 
-def aggregate_connection_features(events: list[ConnectionEvent]) -> dict[str, Any]:
+def aggregate_connection_features(events: list[NormalizedEvent]) -> dict[str, Any]:
     """Aggregate connection-level features from a list of events.
 
     Args:
-        events: List of ConnectionEvents to aggregate.
+        events: List of NormalizedEvents to aggregate.
 
     Returns:
         Dictionary containing aggregated features.
@@ -52,33 +52,38 @@ def aggregate_connection_features(events: list[ConnectionEvent]) -> dict[str, An
 
     for event in events:
         # Collect unique values
-        if event.dst_port > 0:
+        if event.dst_port and event.dst_port > 0:
             dst_ports.add(event.dst_port)
             port_counts[event.dst_port] += 1
 
         if event.dst_ip:
             dst_ips.add(event.dst_ip)
 
-        if event.src_port > 0:
+        if event.src_port and event.src_port > 0:
             src_ports.add(event.src_port)
 
         # Count failed connections
-        if event.conn_state in ("REJ", "S0", "S1", "S2", "S3", "SF"):
+        conn_state = event.attributes.get("conn_state", "")
+        if conn_state in ("REJ", "S0", "S1", "S2", "S3", "SF"):
             failed_connections += 1
 
         # Count SYN packets (history contains 'S' for SYN)
-        if "S" in event.history:
+        history = event.attributes.get("history", "")
+        if "S" in history:
             syn_count += 1
 
         # Collect durations and bytes
-        if event.duration > 0:
-            durations.append(event.duration)
+        duration = event.attributes.get("duration", 0.0)
+        if duration > 0:
+            durations.append(duration)
 
-        if event.orig_bytes > 0:
-            orig_bytes_list.append(event.orig_bytes)
+        orig_bytes = event.attributes.get("orig_bytes", 0)
+        if orig_bytes > 0:
+            orig_bytes_list.append(orig_bytes)
 
-        if event.resp_bytes > 0:
-            resp_bytes_list.append(event.resp_bytes)
+        resp_bytes = event.attributes.get("resp_bytes", 0)
+        if resp_bytes > 0:
+            resp_bytes_list.append(resp_bytes)
 
     # Calculate statistics
     avg_duration = sum(durations) / len(durations) if durations else 0.0

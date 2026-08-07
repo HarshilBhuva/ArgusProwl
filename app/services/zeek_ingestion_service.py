@@ -1,7 +1,7 @@
 """Zeek log ingestion coordinator service.
 
 Manages background thread execution for tailing Zeek logs, parsing records,
-and publishing parsed ConnectionEvent instances to the EventBus.
+and publishing parsed NormalizedEvent instances to the EventBus.
 """
 
 import threading
@@ -13,7 +13,7 @@ from app.exceptions.exceptions import ParserError, StorageError
 from app.interfaces.log_source import LogSource
 from app.interfaces.parser import Parser
 from app.logging.logger_factory import LoggerFactory
-from app.models.connection_event import ConnectionEvent
+from app.models.normalized_event import NormalizedEvent
 
 
 class ZeekIngestionService:
@@ -29,7 +29,7 @@ class ZeekIngestionService:
 
         Args:
             log_source: Data source providing raw log streams.
-            parser: Log parser to convert raw lines to ConnectionEvent.
+            parser: Log parser to convert raw lines to NormalizedEvent.
             event_bus: Event bus instance for dispatching parsed events.
         """
         self._log_source = log_source
@@ -78,18 +78,18 @@ class ZeekIngestionService:
 
         self._logger.info("ZeekIngestionService stopped.")
 
-    def process_line(self, raw_line: str) -> ConnectionEvent | None:
+    def process_line(self, raw_line: str) -> NormalizedEvent | None:
         """Process a single raw log line synchronously (useful for testing or batch mode).
 
         Args:
             raw_line: Unparsed log line.
 
         Returns:
-            Populated :class:`ConnectionEvent` if parsed successfully, else None.
+            Populated :class:`NormalizedEvent` if parsed successfully, else None.
         """
         try:
             event = self._parser.parse(raw_line)
-            if isinstance(event, ConnectionEvent):
+            if isinstance(event, NormalizedEvent):
                 self._event_bus.publish(event)
                 with self._lock:
                     self._events_processed += 1

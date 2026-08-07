@@ -8,14 +8,14 @@ from typing import Any, Iterator
 
 from app.constants.log_names import LogName
 from app.logging.logger_factory import LoggerFactory
-from app.models.connection_event import ConnectionEvent
+from app.models.normalized_event import NormalizedEvent
 from app.services.zeek_conn_log_parser import ZeekConnLogParser
 
 
 class ReplayReader:
     """Reads Zeek log files for replay.
 
-    Parses log files and yields ConnectionEvents for processing
+    Parses log files and yields NormalizedEvents for processing
     through the detection pipeline.
 
     Attributes:
@@ -39,11 +39,11 @@ class ReplayReader:
         self._parser = ZeekConnLogParser()
         self._logger = LoggerFactory.get_logger(LogName.INGESTION)
 
-    def read_events(self) -> Iterator[ConnectionEvent]:
+    def read_events(self) -> Iterator[NormalizedEvent]:
         """Read and parse events from log file.
 
         Yields:
-            ConnectionEvent instances parsed from log file.
+            NormalizedEvent instances parsed from log file.
         """
         line_count = 0
         parse_errors = 0
@@ -57,7 +57,7 @@ class ReplayReader:
                 line_count += 1
                 try:
                     event = self._parser.parse(line)
-                    if isinstance(event, ConnectionEvent):
+                    if isinstance(event, NormalizedEvent):
                         yield event
                 except Exception as exc:
                     parse_errors += 1

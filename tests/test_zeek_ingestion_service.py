@@ -6,7 +6,7 @@ from pathlib import Path
 from app.events.event_base import InternalEvent
 from app.events.event_bus import EventBus
 from app.interfaces.event_subscriber import EventSubscriber
-from app.models.connection_event import ConnectionEvent
+from app.models.normalized_event import NormalizedEvent
 from app.services.zeek_conn_log_parser import ZeekConnLogParser
 from app.services.zeek_ingestion_service import ZeekIngestionService
 from app.services.zeek_log_source import ZeekLogSource
@@ -48,8 +48,8 @@ def test_ingestion_service_process_line() -> None:
     assert event is not None
     assert len(subscriber.received_events) == 1
     rec = subscriber.received_events[0]
-    assert isinstance(rec, ConnectionEvent)
-    assert rec.uid == "C1234"
+    assert isinstance(rec, NormalizedEvent)
+    assert rec.attributes["uid"] == "C1234"
     assert service.metrics["events_processed"] == 1
 
     # Test processing invalid line
@@ -96,7 +96,7 @@ def test_ingestion_service_background_thread(tmp_path: Path) -> None:
     assert len(subscriber.received_events) >= 2
     rec1 = subscriber.received_events[0]
     rec2 = subscriber.received_events[1]
-    assert isinstance(rec1, ConnectionEvent)
-    assert isinstance(rec2, ConnectionEvent)
-    assert rec1.uid == "C101"
-    assert rec2.uid == "C102"
+    assert isinstance(rec1, NormalizedEvent)
+    assert isinstance(rec2, NormalizedEvent)
+    assert rec1.attributes["uid"] == "C101"
+    assert rec2.attributes["uid"] == "C102"

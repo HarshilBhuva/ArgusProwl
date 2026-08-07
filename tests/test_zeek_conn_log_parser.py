@@ -5,7 +5,7 @@ from datetime import datetime
 import pytest
 
 from app.exceptions.exceptions import ParserError
-from app.models.connection_event import ConnectionEvent
+from app.models.normalized_event import NormalizedEvent
 from app.services.zeek_conn_log_parser import ZeekConnLogParser
 
 
@@ -23,7 +23,7 @@ def test_parser_can_parse() -> None:
 
 
 def test_parser_valid_record() -> None:
-    """Test parsing a valid Zeek conn.log line into ConnectionEvent."""
+    """Test parsing a valid Zeek conn.log line into NormalizedEvent."""
     parser = ZeekConnLogParser()
 
     raw_line = (
@@ -33,23 +33,23 @@ def test_parser_valid_record() -> None:
 
     event = parser.parse(raw_line)
 
-    assert isinstance(event, ConnectionEvent)
-    assert event.source == "zeek.conn"
+    assert isinstance(event, NormalizedEvent)
+    assert event.source_type == "zeek"
     assert event.event_type == "connection"
-    assert event.uid == "C123456789"
     assert event.src_ip == "192.168.1.50"
     assert event.src_port == 54321
     assert event.dst_ip == "93.184.216.34"
     assert event.dst_port == 80
-    assert event.proto == "tcp"
-    assert event.service == "http"
-    assert event.duration == 2.50
-    assert event.orig_bytes == 512
-    assert event.resp_bytes == 2048
-    assert event.conn_state == "SF"
-    assert event.history == "ShADda"
-    assert event.orig_pkts == 10
-    assert event.resp_pkts == 8
+    assert event.protocol == "tcp"
+    assert event.attributes["uid"] == "C123456789"
+    assert event.attributes["service"] == "http"
+    assert event.attributes["duration"] == 2.50
+    assert event.attributes["orig_bytes"] == 512
+    assert event.attributes["resp_bytes"] == 2048
+    assert event.attributes["conn_state"] == "SF"
+    assert event.attributes["history"] == "ShADda"
+    assert event.attributes["orig_pkts"] == 10
+    assert event.attributes["resp_pkts"] == 8
     assert isinstance(event.timestamp, datetime)
 
 
@@ -64,9 +64,9 @@ def test_parser_null_fields_with_hyphen() -> None:
 
     event = parser.parse(raw_line)
 
-    assert event.duration == 0.0
-    assert event.orig_bytes == 0
-    assert event.resp_bytes == 0
+    assert event.attributes["duration"] == 0.0
+    assert event.attributes["orig_bytes"] == 0
+    assert event.attributes["resp_bytes"] == 0
 
 
 def test_parser_header_comments_and_malformed() -> None:
@@ -94,6 +94,6 @@ def test_parser_dynamic_schema_update() -> None:
     raw_line = "1590000000.000\tC888\t1.1.1.1\t100\t2.2.2.2\t200\tudp"
     event = parser.parse(raw_line)
 
-    assert event.uid == "C888"
+    assert event.attributes["uid"] == "C888"
     assert event.src_ip == "1.1.1.1"
     assert event.dst_ip == "2.2.2.2"

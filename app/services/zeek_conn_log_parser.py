@@ -8,7 +8,7 @@ from typing import Any
 
 from app.exceptions.exceptions import ParserError
 from app.interfaces.parser import Parser
-from app.models.connection_event import ConnectionEvent
+from app.models.normalized_event import NormalizedEvent
 
 DEFAULT_ZEEK_CONN_FIELDS: list[str] = [
     "ts",
@@ -38,7 +38,7 @@ DEFAULT_ZEEK_CONN_FIELDS: list[str] = [
 class ZeekConnLogParser(Parser):
     """Parser implementation for Zeek connection logs (conn.log).
 
-    Converts tab-separated values into populated :class:`ConnectionEvent` objects.
+    Converts tab-separated values into populated :class:`NormalizedEvent` objects.
     """
 
     def __init__(self, fields: list[str] | None = None) -> None:
@@ -71,14 +71,14 @@ class ZeekConnLogParser(Parser):
         parts = line.split("\t")
         return len(parts) >= 5
 
-    def parse(self, raw_data: str) -> ConnectionEvent:
-        """Parse a raw Zeek conn.log TSV line into a ConnectionEvent object.
+    def parse(self, raw_data: str) -> NormalizedEvent:
+        """Parse a raw Zeek conn.log TSV line into a NormalizedEvent object.
 
         Args:
             raw_data: Unparsed TSV log line.
 
         Returns:
-            Populated :class:`ConnectionEvent`.
+            Populated :class:`NormalizedEvent`.
 
         Raises:
             ParserError: If parsing fails due to invalid format or unparseable fields.
@@ -151,26 +151,27 @@ class ZeekConnLogParser(Parser):
                 "resp_pkts": resp_pkts,
             }
 
-            return ConnectionEvent(
-                source="zeek.conn",
+            return NormalizedEvent(
+                source_type="zeek",
                 event_type="connection",
-                raw_data=line,
+                raw_event=line,
                 timestamp=event_ts,
-                parsed_data=parsed_dict,
-                uid=uid,
-                src_ip=src_ip,
-                src_port=src_port,
-                dst_ip=dst_ip,
-                dst_port=dst_port,
-                proto=proto,
-                service=service,
-                duration=duration,
-                orig_bytes=orig_bytes,
-                resp_bytes=resp_bytes,
-                conn_state=conn_state,
-                history=history,
-                orig_pkts=orig_pkts,
-                resp_pkts=resp_pkts,
+                src_ip=src_ip if src_ip and src_ip != "-" else None,
+                src_port=src_port if src_port > 0 else None,
+                dst_ip=dst_ip if dst_ip and dst_ip != "-" else None,
+                dst_port=dst_port if dst_port > 0 else None,
+                protocol=proto if proto and proto != "-" else None,
+                attributes={
+                    "uid": uid,
+                    "service": service,
+                    "duration": duration,
+                    "orig_bytes": orig_bytes,
+                    "resp_bytes": resp_bytes,
+                    "conn_state": conn_state,
+                    "history": history,
+                    "orig_pkts": orig_pkts,
+                    "resp_pkts": resp_pkts,
+                }
             )
 
         except (ValueError, TypeError) as exc:

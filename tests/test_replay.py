@@ -48,7 +48,7 @@ class TestReplayReader:
         events = list(reader.read_events())
 
         assert len(events) == 3
-        assert all(e.uid in ["C1", "C2", "C3"] for e in events)
+        assert all(e.attributes["uid"] in ["C1", "C2", "C3"] for e in events)
 
     def test_file_not_found(self, tmp_path: Path) -> None:
         """Test error handling for missing file."""
@@ -84,7 +84,7 @@ class TestReplayEngine:
         callback_events = []
         
         def on_event(event):
-            callback_events.append(("event", event.uid))
+            callback_events.append(("event", event.attributes["uid"]))
 
         alerts = engine.run_with_callbacks(on_event=on_event)
 
