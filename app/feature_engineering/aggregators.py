@@ -8,10 +8,24 @@ from collections import defaultdict
 from datetime import datetime
 from typing import Any
 
+from app.models.connection_event import ConnectionEvent
 from app.models.normalized_event import NormalizedEvent
 
+ConnectionLike = ConnectionEvent | NormalizedEvent
 
-def aggregate_connection_features(events: list[NormalizedEvent]) -> dict[str, Any]:
+
+def _field(event: ConnectionLike, name: str, default: Any = None) -> Any:
+    """Read a connection field from either legacy or normalized telemetry.
+
+    The replay path now emits ``NormalizedEvent`` while the feature pipeline
+    must remain compatible with persisted ``ConnectionEvent`` records.
+    """
+    if isinstance(event, NormalizedEvent):
+        return event.attributes.get(name, default)
+    return getattr(event, name, default)
+
+
+def aggregate_connection_features(events: list[ConnectionLike]) -> dict[str, Any]:
     """Aggregate connection-level features from a list of events.
 
     Args:
@@ -63,25 +77,25 @@ def aggregate_connection_features(events: list[NormalizedEvent]) -> dict[str, An
             src_ports.add(event.src_port)
 
         # Count failed connections
-        conn_state = event.attributes.get("conn_state", "")
+        conn_state = _field(event, "conn_state", "")
         if conn_state in ("REJ", "S0", "S1", "S2", "S3", "SF"):
             failed_connections += 1
 
         # Count SYN packets (history contains 'S' for SYN)
-        history = event.attributes.get("history", "")
+        history = _field(event, "history", "")
         if "S" in history:
             syn_count += 1
 
         # Collect durations and bytes
-        duration = event.attributes.get("duration", 0.0)
+        duration = _field(event, "duration", 0.0)
         if duration > 0:
             durations.append(duration)
 
-        orig_bytes = event.attributes.get("orig_bytes", 0)
+        orig_bytes = _field(event, "orig_bytes", 0)
         if orig_bytes > 0:
             orig_bytes_list.append(orig_bytes)
 
-        resp_bytes = event.attributes.get("resp_bytes", 0)
+        resp_bytes = _field(event, "resp_bytes", 0)
         if resp_bytes > 0:
             resp_bytes_list.append(resp_bytes)
 
@@ -94,7 +108,7 @@ def aggregate_connection_features(events: list[NormalizedEvent]) -> dict[str, An
     if len(durations) >= 2:
         mean_duration = avg_duration
         variance = sum((d - mean_duration) ** 2 for d in durations) / len(durations)
-        std_duration = variance ** 0.5
+        std_duration = variance**0.5
     else:
         std_duration = 0.0
 
@@ -109,7 +123,11 @@ def aggregate_connection_features(events: list[NormalizedEvent]) -> dict[str, An
     bytes_rate = (total_bytes_sent + total_bytes_received) / time_span if time_span > 0 else 0.0
 
     # Port concentration (how focused is the traffic on specific ports)
-    port_concentration = max(port_counts.values()) / connection_count if (connection_count > 0 and port_counts) else 0.0
+    port_concentration = (
+        max(port_counts.values()) / connection_count
+        if (connection_count > 0 and port_counts)
+        else 0.0
+    )
 
     # Behavioral flags
     is_multi_port = len(dst_ports) > 1
@@ -124,15 +142,17 @@ def aggregate_connection_features(events: list[NormalizedEvent]) -> dict[str, An
         "dst_ip": reference_event.dst_ip,
         "src_port": reference_event.src_port,
         "dst_port": reference_event.dst_port,
-        "proto": reference_event.proto,
-
+        "proto": (
+            reference_event.protocol
+            if isinstance(reference_event, NormalizedEvent)
+            else reference_event.proto
+        ),
         # Aggregated counts
         "connection_count": connection_count,
         "unique_dst_ports": len(dst_ports),
         "unique_dst_ips": len(dst_ips),
         "failed_connections": failed_connections,
         "syn_count": syn_count,
-
         # Statistical features
         "avg_duration": avg_duration,
         "max_duration": max_duration,
@@ -141,17 +161,14 @@ def aggregate_connection_features(events: list[NormalizedEvent]) -> dict[str, An
         "total_bytes_sent": total_bytes_sent,
         "total_bytes_received": total_bytes_received,
         "avg_bytes_per_connection": avg_bytes_per_connection,
-
         # Behavioral features
         "connection_rate": connection_rate,
         "bytes_rate": bytes_rate,
         "port_concentration": port_concentration,
         "is_multi_port": is_multi_port,
         "is_multi_dst": is_multi_dst,
-
         # Temporal features
         "time_since_first_connection": time_since_first,
-
         # Metadata
         "unique_src_ports": len(src_ports),
         "dst_ports_list": list(dst_ports),
