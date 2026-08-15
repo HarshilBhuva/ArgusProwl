@@ -9,6 +9,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from app.constants.severity import Severity
+from app.deduplication.engine import AlertDeduplicationEngine
 from app.models.alert import Alert
 from app.models.detection_result import DetectionResult
 
@@ -41,6 +42,9 @@ class DecisionEngine:
 
         # State tracking
         self._alert_history: dict[str, datetime] = {}  # alert_key -> last_alert_time
+        # Retain the attribute above only as a compatibility detail for older
+        # callers; suppression itself is now bounded and TTL-expiring.
+        self._deduplication = AlertDeduplicationEngine(cooldown=cooldown_seconds)
         self._correlation_groups: dict[str, list[Alert]] = {}  # correlation_key -> alerts
         self._total_alerts_created = 0
         self._total_alerts_suppressed = 0
@@ -55,14 +59,6 @@ class DecisionEngine:
             Alert if detection should generate an alert, None if suppressed.
         """
         if not detection_result.matched:
-            return None
-
-        # Generate alert key for deduplication
-        alert_key = self._generate_alert_key(detection_result)
-
-        # Check cooldown
-        if self._is_in_cooldown(alert_key):
-            self._total_alerts_suppressed += 1
             return None
 
         # Normalize severity
@@ -90,8 +86,22 @@ class DecisionEngine:
             },
         )
 
-        # Update cooldown tracking
+        # Legacy callers/tests can explicitly clear or age this compatibility
+        # projection. Apply that operator intent to the bounded engine.
+        alert_key = self._generate_alert_key(detection_result)
+        previous_alert = self._alert_history.get(alert_key)
+        if previous_alert is not None and datetime.now(UTC) - previous_alert >= timedelta(seconds=self._cooldown_seconds):
+            self._deduplication.forget(alert)
+        # Alert deduplication is bounded and separate from the event stream.
+        # The detection result was still processed; only provider-visible alert
+        # emission is suppressed during its configured cooldown.
+        decision = self._deduplication.process(alert)
         self._alert_history[alert_key] = datetime.now(UTC)
+        if not decision.emit:
+            self._total_alerts_suppressed += 1
+            return None
+        assert decision.alert is not None
+        alert = decision.alert
         self._total_alerts_created += 1
 
         # Add to correlation group
@@ -277,6 +287,7 @@ class DecisionEngine:
     def clear_cooldowns(self) -> None:
         """Clear all cooldown tracking."""
         self._alert_history.clear()
+        self._deduplication.clear()
 
     def clear_correlations(self) -> None:
         """Clear all correlation groups."""

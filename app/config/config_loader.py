@@ -68,6 +68,12 @@ class ConfigLoader:
                 "poll_interval": 0.5,
                 "batch_size": 100,
             },
+            "reliability": {
+                "buffer": {"max_size": 1000, "overflow_policy": "drop_newest"},
+                "retry": {"max_attempts": 3, "initial_delay": 0.1, "max_delay": 5.0, "jitter": False},
+                "dead_letter": {"max_size": 1000, "enabled": True},
+                "deduplication": {"enabled": True, "default_cooldown": 300.0, "max_fingerprints": 10000},
+            },
         }
 
     def load_from_yaml(self, path: str | Path) -> dict[str, Any]:

@@ -14,6 +14,7 @@ from app.models.configuration import (
     AppConfiguration,
     EventsConfig,
     IngestionConfig,
+    ReliabilityConfig, BufferConfig, RetryConfig, DeadLetterConfig, DeduplicationConfig,
     LoggingConfig,
     StorageConfig,
 )
@@ -112,6 +113,17 @@ class ConfigManager:
             poll_interval=float(ingestion_data.get("poll_interval", 0.5)),
             batch_size=int(ingestion_data.get("batch_size", 100)),
         )
+        reliability_data = raw.get("reliability", {})
+        buffer_data = reliability_data.get("buffer", {})
+        retry_data = reliability_data.get("retry", {})
+        dead_letter_data = reliability_data.get("dead_letter", {})
+        deduplication_data = reliability_data.get("deduplication", {})
+        reliability_cfg = ReliabilityConfig(
+            buffer=BufferConfig(max_size=buffer_data.get("max_size", 1000), overflow_policy=buffer_data.get("overflow_policy", "drop_newest")),
+            retry=RetryConfig(max_attempts=retry_data.get("max_attempts", 3), initial_delay=retry_data.get("initial_delay", 0.1), max_delay=retry_data.get("max_delay", 5.0), jitter=retry_data.get("jitter", False)),
+            dead_letter=DeadLetterConfig(max_size=dead_letter_data.get("max_size", 1000), enabled=dead_letter_data.get("enabled", True)),
+            deduplication=DeduplicationConfig(enabled=deduplication_data.get("enabled", True), default_cooldown=deduplication_data.get("default_cooldown", 300.0), max_fingerprints=deduplication_data.get("max_fingerprints", 10000)),
+        )
 
         self._config = AppConfiguration(
             app_name=raw.get("app_name", "Threat Hunter"),
@@ -121,6 +133,7 @@ class ConfigManager:
             storage=storage_cfg,
             events=events_cfg,
             ingestion=ingestion_cfg,
+            reliability=reliability_cfg,
         )
 
         if yaml_path is not None:

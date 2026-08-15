@@ -78,6 +78,41 @@ class IngestionConfig:
 
 
 @dataclass(slots=True)
+class BufferConfig:
+    max_size: int = 1000
+    overflow_policy: str = "drop_newest"
+
+
+@dataclass(slots=True)
+class RetryConfig:
+    max_attempts: int = 3
+    initial_delay: float = 0.1
+    max_delay: float = 5.0
+    jitter: bool = False
+
+
+@dataclass(slots=True)
+class DeadLetterConfig:
+    max_size: int = 1000
+    enabled: bool = True
+
+
+@dataclass(slots=True)
+class DeduplicationConfig:
+    enabled: bool = True
+    default_cooldown: float = 300.0
+    max_fingerprints: int = 10_000
+
+
+@dataclass(slots=True)
+class ReliabilityConfig:
+    buffer: BufferConfig = field(default_factory=BufferConfig)
+    retry: RetryConfig = field(default_factory=RetryConfig)
+    dead_letter: DeadLetterConfig = field(default_factory=DeadLetterConfig)
+    deduplication: DeduplicationConfig = field(default_factory=DeduplicationConfig)
+
+
+@dataclass(slots=True)
 class AppConfiguration:
     """Top-level application configuration container.
 
@@ -98,6 +133,7 @@ class AppConfiguration:
     storage: StorageConfig = field(default_factory=StorageConfig)
     events: EventsConfig = field(default_factory=EventsConfig)
     ingestion: IngestionConfig = field(default_factory=IngestionConfig)
+    reliability: ReliabilityConfig = field(default_factory=ReliabilityConfig)
 
 
 # Short public name used by external plugin authors; keep the explicit name in

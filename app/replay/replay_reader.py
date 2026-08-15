@@ -9,7 +9,7 @@ from typing import Any, Iterator
 from app.constants.log_names import LogName
 from app.logging.logger_factory import LoggerFactory
 from app.models.normalized_event import NormalizedEvent
-from app.services.zeek_conn_log_parser import ZeekConnLogParser
+from app.collectors.zeek.parser import ZeekConnLogParser
 
 
 class ReplayReader:

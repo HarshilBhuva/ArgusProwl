@@ -6,7 +6,7 @@ import pytest
 
 from app.exceptions.exceptions import ParserError
 from app.models.normalized_event import NormalizedEvent
-from app.services.zeek_conn_log_parser import ZeekConnLogParser
+from app.collectors.zeek.parser import ZeekConnLogParser
 
 
 def test_parser_can_parse() -> None:

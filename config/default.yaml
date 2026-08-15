@@ -24,3 +24,20 @@ events:
   async_dispatch: false
   worker_count: 1
   shutdown_timeout_seconds: 5.0
+
+reliability:
+  buffer:
+    max_size: 1000
+    overflow_policy: "drop_newest"
+  retry:
+    max_attempts: 3
+    initial_delay: 0.1
+    max_delay: 5.0
+    jitter: false
+  dead_letter:
+    max_size: 1000
+    enabled: true
+  deduplication:
+    enabled: true
+    default_cooldown: 300.0
+    max_fingerprints: 10000

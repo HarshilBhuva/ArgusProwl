@@ -20,6 +20,10 @@ from app.exceptions.exceptions import LifecycleError
 from app.interfaces.storage import Storage
 from app.logging.logger_factory import LoggerFactory
 from app.metrics.collector import MetricsCollector
+from app.reliability.buffer import BoundedIngestionBuffer
+from app.reliability.dead_letter import DeadLetterQueue
+from app.reliability.retry import RetryPolicy
+from app.deduplication.engine import AlertDeduplicationEngine
 from app.models.configuration import AppConfiguration
 from app.models.system_status import SystemStatus
 from app.services.health_service import HealthService
@@ -85,6 +89,21 @@ class Application:
         self._container.register_singleton(EventBus, self._event_bus)
         metrics = MetricsCollector()
         self._container.register_singleton(MetricsCollector, metrics)
+        reliability = self._config.reliability
+        self._container.register_singleton(
+            BoundedIngestionBuffer,
+            BoundedIngestionBuffer(reliability.buffer.max_size, reliability.buffer.overflow_policy, metrics),
+        )
+        self._container.register_singleton(
+            DeadLetterQueue, DeadLetterQueue(reliability.dead_letter.max_size, reliability.dead_letter.enabled, metrics),
+        )
+        self._container.register_singleton(
+            RetryPolicy, RetryPolicy(reliability.retry.max_attempts, reliability.retry.initial_delay, reliability.retry.max_delay, reliability.retry.jitter),
+        )
+        self._container.register_singleton(
+            AlertDeduplicationEngine,
+            AlertDeduplicationEngine(cooldown=reliability.deduplication.default_cooldown, max_fingerprints=reliability.deduplication.max_fingerprints, metrics_collector=metrics),
+        )
         # Existing detection wiring remains intact; normalized events are a
         # future boundary and deliberately do not alter Phase 1 detectors.
         self._container.register_singleton(

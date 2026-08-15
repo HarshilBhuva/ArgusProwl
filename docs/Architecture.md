@@ -138,6 +138,20 @@ Collector → Parser → NormalizedEvent → Feature Engineering → Detection
 
 `NormalizedEvent` is the stable boundary after parsing. It carries schema version, UUID identity, UTC timestamp, common host/network/process fields, raw source data, tags, metadata, and extensible attributes. Zeek-specific models remain compatible with the current pipeline; future collectors target this canonical model rather than making detectors vendor-aware.
 
+### Streaming reliability (Phase 2.3)
+
+```
+Collector -> Raw record -> Parser -> NormalizedEvent -> Bounded ingestion buffer
+                                                        -> Detection -> Alert
+                                                                        -> Alert deduplication -> Provider
+```
+
+The ingestion buffer is FIFO, thread-safe, and has O(1) enqueue/dequeue with O(capacity) memory. Its default `drop_newest` policy makes overload explicit: it preserves already accepted ordering, increments drop/rejection metrics, and emits a saturation diagnostic. Sources able to pause safely can select `block`; `drop_oldest` is also explicit. A bounded dead-letter queue receives malformed records with source, collector, safe raw payload, parse error, location, attempts, and metadata. Its overflow is measured and never silent.
+
+Transient ingestion actions use a finite, cancellation-aware exponential retry policy. Permanent failures are not retried. Reliability components close by rejecting new work and waking waiting producers/consumers; they do not wait indefinitely.
+
+**Events are not deduplicated. Alerts are deduplicated.** The alert boundary uses a versioned SHA-256 fingerprint of selected normalized identity fields, not the entire alert payload. The process-local engine atomically updates bounded, TTL-expiring state (`first_seen`, `last_seen`, occurrence count, cooldown and alert ID); matching alerts inside cooldown are suppressed while their occurrence count is retained. The cache is behind `DeduplicationCache`, so an atomic Redis/PostgreSQL implementation can replace the bounded in-memory cache for distributed deployments.
+
 ### Storage adapter purpose
 
 SQLite is appropriate for a single-node foundation with transactional local persistence. PostgreSQL is reserved for shared transactional deployments, ClickHouse for high-volume analytical event storage, and Redis for ephemeral low-latency/cache workloads. Each conforms to `Storage`; repositories never name an adapter, preserving dependency inversion.

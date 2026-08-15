@@ -31,6 +31,7 @@ class ConfigValidator:
         self._validate_logging_section(config.get("logging"))
         self._validate_storage_section(config.get("storage"))
         self._validate_events_section(config.get("events"))
+        self._validate_reliability_section(config.get("reliability", {}))
 
     def _validate_app_section(self, config: dict[str, Any]) -> None:
         app_name = config.get("app_name")
@@ -125,3 +126,25 @@ class ConfigValidator:
             )
         if not isinstance(events_cfg.get("worker_count", 1), int) or events_cfg.get("worker_count", 1) <= 0:
             raise ValidationError("events.worker_count must be a positive integer.")
+
+    def _validate_reliability_section(self, reliability: Any) -> None:
+        if not isinstance(reliability, dict):
+            raise ValidationError("reliability section must be a dictionary.")
+        buffer = reliability.get("buffer", {})
+        retry = reliability.get("retry", {})
+        dead_letter = reliability.get("dead_letter", {})
+        deduplication = reliability.get("deduplication", {})
+        if not isinstance(buffer, dict) or not isinstance(buffer.get("max_size", 1000), int) or buffer.get("max_size", 1000) <= 0:
+            raise ValidationError("reliability.buffer.max_size must be a positive integer.")
+        if buffer.get("overflow_policy", "drop_newest") not in {"block", "drop_newest", "drop_oldest"}:
+            raise ValidationError("reliability.buffer.overflow_policy is invalid.")
+        if not isinstance(retry, dict) or not isinstance(retry.get("max_attempts", 3), int) or retry.get("max_attempts", 3) < 1:
+            raise ValidationError("reliability.retry.max_attempts must be a positive integer.")
+        if not all(isinstance(retry.get(key, default), (int, float)) and retry.get(key, default) >= 0 for key, default in (("initial_delay", .1), ("max_delay", 5.0))):
+            raise ValidationError("reliability retry delays must be non-negative numbers.")
+        if retry.get("max_delay", 5.0) < retry.get("initial_delay", .1) or not isinstance(retry.get("jitter", False), bool):
+            raise ValidationError("reliability retry configuration is invalid.")
+        if not isinstance(dead_letter, dict) or not isinstance(dead_letter.get("max_size", 1000), int) or dead_letter.get("max_size", 1000) <= 0 or not isinstance(dead_letter.get("enabled", True), bool):
+            raise ValidationError("reliability.dead_letter configuration is invalid.")
+        if not isinstance(deduplication, dict) or not isinstance(deduplication.get("enabled", True), bool) or not isinstance(deduplication.get("max_fingerprints", 10000), int) or deduplication.get("max_fingerprints", 10000) <= 0 or not isinstance(deduplication.get("default_cooldown", 300.0), (int, float)) or deduplication.get("default_cooldown", 300.0) < 0:
+            raise ValidationError("reliability.deduplication configuration is invalid.")

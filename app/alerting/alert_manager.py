@@ -7,6 +7,7 @@ from typing import Any
 
 from app.interfaces.alert_provider import AlertProvider
 from app.models.alert import Alert
+from app.deduplication.engine import AlertDeduplicationEngine
 
 
 class AlertManager:
@@ -19,11 +20,12 @@ class AlertManager:
         providers: Dictionary of registered alert providers.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, deduplication_engine: AlertDeduplicationEngine | None = None) -> None:
         """Initialize alert manager."""
         self._providers: dict[str, AlertProvider] = {}
         self._total_alerts_dispatched = 0
         self._total_delivery_failures = 0
+        self._deduplication_engine = deduplication_engine
 
     def register_provider(self, provider: AlertProvider) -> None:
         """Register an alert provider.
@@ -66,6 +68,12 @@ class AlertManager:
         Returns:
             Dictionary mapping provider names to delivery success status.
         """
+        if self._deduplication_engine is not None:
+            decision = self._deduplication_engine.process(alert)
+            if not decision.emit:
+                return {}
+            assert decision.alert is not None
+            alert = decision.alert
         results: dict[str, bool] = {}
 
         for provider_name, provider in self._providers.items():
