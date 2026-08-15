@@ -18,12 +18,13 @@ Example::
 
 from app.collectors.base_collector import BaseCollector
 from app.collectors.factory import CollectorFactory
+from app.collectors.linux_audit import LinuxAuditCollector
 from app.collectors.manager import CollectorManager
 from app.collectors.metrics import CollectorMetrics, CollectorMetricsSnapshot
 from app.collectors.registry import CollectorRegistry
 from app.collectors.state import CollectorState
+from app.collectors.suricata import SuricataCollector
 from app.collectors.sysmon import SysmonCollector
-from app.collectors.linux_audit import LinuxAuditCollector
 from app.collectors.windows_event_log import WindowsEventCollector
 
 __all__ = [
@@ -34,7 +35,8 @@ __all__ = [
     "CollectorMetricsSnapshot",
     "CollectorRegistry",
     "CollectorState",
-    "SysmonCollector",
     "LinuxAuditCollector",
+    "SuricataCollector",
+    "SysmonCollector",
     "WindowsEventCollector",
 ]

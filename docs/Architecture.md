@@ -174,6 +174,13 @@ Audit records are safely tokenized as quoted key/value data and mapped to `Norma
 
 The bounded `AuditRecordAssembler` is record assembly rather than attack correlation: it groups `SYSCALL`, `EXECVE`, `PATH`, `CWD`, and `PROCTITLE` records sharing an audit serial, with O(1) average lookup, a configured timeout, and a strict maximum number of pending groups. Incomplete or capacity-evicted groups are emitted safely. Malformed records use the shared bounded dead-letter queue, while health reports checkpoints, timestamps, pending-group count, rotation/retry counters, and lag without exposing raw audit payloads.
 
+### Suricata collector (Phase 2.7)
+
+`app.collectors.suricata` ingests Suricata EVE JSON records continuously using file tailing (`EveFileSource`) or deterministic replay (`ReplaySuricataEventSource`). It uses atomic inode-and-offset bookmarking (`SuricataBookmarkStore`) for rotation and restart recovery.
+
+EVE event types are dispatched to semantic `NormalizedEvent` mappings (`alert` → `ids_alert`, `flow` → `network_flow`, `dns` → `dns_query`, `http` → `http_transaction`, `tls` → `tls_connection`, `ssh` → `ssh_activity`, `fileinfo` → `file_observation`, unknown → `suricata_unknown`). Canonical network fields, `flow_id`, `community_id`, and event-specific details are preserved in attributes. Suricata IDS alerts are source telemetry and do **not** automatically become platform `Alert` objects or bypass downstream detection. Malformed JSON records are safely routed to the shared dead-letter queue.
+
+
 ### Storage adapter purpose
 
 SQLite is appropriate for a single-node foundation with transactional local persistence. PostgreSQL is reserved for shared transactional deployments, ClickHouse for high-volume analytical event storage, and Redis for ephemeral low-latency/cache workloads. Each conforms to `Storage`; repositories never name an adapter, preserving dependency inversion.
