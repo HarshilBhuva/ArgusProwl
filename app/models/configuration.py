@@ -113,6 +113,16 @@ class ReliabilityConfig:
 
 
 @dataclass(slots=True)
+class SysmonConfig:
+    enabled: bool = False
+    channel: str = "Microsoft-Windows-Sysmon/Operational"
+    bookmark_path: str = "data/sysmon-bookmark.json"
+    batch_size: int = 100
+    polling_interval: float = 1.0
+    supported_event_ids: tuple[int, ...] = (1, 3, 7, 8, 10, 11, 12, 13, 14, 22)
+
+
+@dataclass(slots=True)
 class AppConfiguration:
     """Top-level application configuration container.
 
@@ -134,6 +144,7 @@ class AppConfiguration:
     events: EventsConfig = field(default_factory=EventsConfig)
     ingestion: IngestionConfig = field(default_factory=IngestionConfig)
     reliability: ReliabilityConfig = field(default_factory=ReliabilityConfig)
+    sysmon: SysmonConfig = field(default_factory=SysmonConfig)
 
 
 # Short public name used by external plugin authors; keep the explicit name in

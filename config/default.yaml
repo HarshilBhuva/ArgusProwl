@@ -41,3 +41,11 @@ reliability:
     enabled: true
     default_cooldown: 300.0
     max_fingerprints: 10000
+
+sysmon:
+  enabled: false
+  channel: "Microsoft-Windows-Sysmon/Operational"
+  bookmark_path: "data/sysmon-bookmark.json"
+  batch_size: 100
+  polling_interval: 1.0
+  supported_event_ids: [1, 3, 7, 8, 10, 11, 12, 13, 14, 22]

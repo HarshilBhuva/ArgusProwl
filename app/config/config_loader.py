@@ -74,6 +74,14 @@ class ConfigLoader:
                 "dead_letter": {"max_size": 1000, "enabled": True},
                 "deduplication": {"enabled": True, "default_cooldown": 300.0, "max_fingerprints": 10000},
             },
+            "sysmon": {
+                "enabled": False,
+                "channel": "Microsoft-Windows-Sysmon/Operational",
+                "bookmark_path": "data/sysmon-bookmark.json",
+                "batch_size": 100,
+                "polling_interval": 1.0,
+                "supported_event_ids": [1, 3, 7, 8, 10, 11, 12, 13, 14, 22],
+            },
         }
 
     def load_from_yaml(self, path: str | Path) -> dict[str, Any]:

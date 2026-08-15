@@ -22,6 +22,7 @@ from app.collectors.manager import CollectorManager
 from app.collectors.metrics import CollectorMetrics, CollectorMetricsSnapshot
 from app.collectors.registry import CollectorRegistry
 from app.collectors.state import CollectorState
+from app.collectors.sysmon import SysmonCollector
 
 __all__ = [
     "BaseCollector",
@@ -31,4 +32,5 @@ __all__ = [
     "CollectorMetricsSnapshot",
     "CollectorRegistry",
     "CollectorState",
+    "SysmonCollector",
 ]

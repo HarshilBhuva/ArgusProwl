@@ -152,6 +152,12 @@ Transient ingestion actions use a finite, cancellation-aware exponential retry p
 
 **Events are not deduplicated. Alerts are deduplicated.** The alert boundary uses a versioned SHA-256 fingerprint of selected normalized identity fields, not the entire alert payload. The process-local engine atomically updates bounded, TTL-expiring state (`first_seen`, `last_seen`, occurrence count, cooldown and alert ID); matching alerts inside cooldown are suppressed while their occurrence count is retained. The cache is behind `DeduplicationCache`, so an atomic Redis/PostgreSQL implementation can replace the bounded in-memory cache for distributed deployments.
 
+### Sysmon collector (Phase 2.4)
+
+`app.collectors.sysmon` follows the same collector lifecycle as Zeek while translating Windows Sysmon XML into `NormalizedEvent`. It supports Event IDs 1 (Process Create), 3 (Network Connection), 7 (Image Loaded), 8 (CreateRemoteThread), 10 (Process Access), 11 (File Create), 12 (Registry Create/Delete), 13 (Registry Set), 14 (Registry Rename), and 22 (DNS Query). Unknown IDs are preserved as `sysmon_unknown` with their original ID rather than being discarded.
+
+Production acquisition is deliberately Windows-only and uses the Windows-supplied `wevtutil` command through a shell-free, isolated adapter. No Windows API is faked on Linux. Linux development and CI use `ReplaySysmonEventSource` with exported XML records. The collector persists only an atomic EventRecordID bookmark, resumes after restarts, and clears stale checkpoints before reconnecting to retained log data. Parser failures use the shared bounded dead-letter queue; sensitive XML fields are not emitted in normal logs.
+
 ### Storage adapter purpose
 
 SQLite is appropriate for a single-node foundation with transactional local persistence. PostgreSQL is reserved for shared transactional deployments, ClickHouse for high-volume analytical event storage, and Redis for ephemeral low-latency/cache workloads. Each conforms to `Storage`; repositories never name an adapter, preserving dependency inversion.

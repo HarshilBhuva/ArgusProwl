@@ -32,6 +32,7 @@ class ConfigValidator:
         self._validate_storage_section(config.get("storage"))
         self._validate_events_section(config.get("events"))
         self._validate_reliability_section(config.get("reliability", {}))
+        self._validate_sysmon_section(config.get("sysmon", {}))
 
     def _validate_app_section(self, config: dict[str, Any]) -> None:
         app_name = config.get("app_name")
@@ -148,3 +149,17 @@ class ConfigValidator:
             raise ValidationError("reliability.dead_letter configuration is invalid.")
         if not isinstance(deduplication, dict) or not isinstance(deduplication.get("enabled", True), bool) or not isinstance(deduplication.get("max_fingerprints", 10000), int) or deduplication.get("max_fingerprints", 10000) <= 0 or not isinstance(deduplication.get("default_cooldown", 300.0), (int, float)) or deduplication.get("default_cooldown", 300.0) < 0:
             raise ValidationError("reliability.deduplication configuration is invalid.")
+
+    def _validate_sysmon_section(self, sysmon: Any) -> None:
+        allowed = {1, 3, 7, 8, 10, 11, 12, 13, 14, 22}
+        if not isinstance(sysmon, dict) or not isinstance(sysmon.get("enabled", False), bool):
+            raise ValidationError("sysmon.enabled must be a boolean.")
+        if not is_non_empty_string(sysmon.get("channel", "")) or not is_non_empty_string(sysmon.get("bookmark_path", "")):
+            raise ValidationError("sysmon channel and bookmark_path must be non-empty strings.")
+        if not isinstance(sysmon.get("batch_size", 100), int) or sysmon.get("batch_size", 100) <= 0:
+            raise ValidationError("sysmon.batch_size must be a positive integer.")
+        if not isinstance(sysmon.get("polling_interval", 1.0), (int, float)) or sysmon.get("polling_interval", 1.0) <= 0:
+            raise ValidationError("sysmon.polling_interval must be positive.")
+        ids = sysmon.get("supported_event_ids", [])
+        if not isinstance(ids, list) or not ids or any(not isinstance(event_id, int) or event_id not in allowed for event_id in ids):
+            raise ValidationError("sysmon.supported_event_ids contains unsupported IDs.")

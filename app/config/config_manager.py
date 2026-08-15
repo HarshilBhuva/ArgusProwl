@@ -15,6 +15,7 @@ from app.models.configuration import (
     EventsConfig,
     IngestionConfig,
     ReliabilityConfig, BufferConfig, RetryConfig, DeadLetterConfig, DeduplicationConfig,
+    SysmonConfig,
     LoggingConfig,
     StorageConfig,
 )
@@ -124,6 +125,12 @@ class ConfigManager:
             dead_letter=DeadLetterConfig(max_size=dead_letter_data.get("max_size", 1000), enabled=dead_letter_data.get("enabled", True)),
             deduplication=DeduplicationConfig(enabled=deduplication_data.get("enabled", True), default_cooldown=deduplication_data.get("default_cooldown", 300.0), max_fingerprints=deduplication_data.get("max_fingerprints", 10000)),
         )
+        sysmon_data = raw.get("sysmon", {})
+        sysmon_cfg = SysmonConfig(
+            enabled=sysmon_data.get("enabled", False), channel=sysmon_data.get("channel", "Microsoft-Windows-Sysmon/Operational"),
+            bookmark_path=sysmon_data.get("bookmark_path", "data/sysmon-bookmark.json"), batch_size=sysmon_data.get("batch_size", 100),
+            polling_interval=sysmon_data.get("polling_interval", 1.0), supported_event_ids=tuple(sysmon_data.get("supported_event_ids", (1, 3, 7, 8, 10, 11, 12, 13, 14, 22))),
+        )
 
         self._config = AppConfiguration(
             app_name=raw.get("app_name", "Threat Hunter"),
@@ -134,6 +141,7 @@ class ConfigManager:
             events=events_cfg,
             ingestion=ingestion_cfg,
             reliability=reliability_cfg,
+            sysmon=sysmon_cfg,
         )
 
         if yaml_path is not None:
