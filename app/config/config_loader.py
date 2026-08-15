@@ -70,9 +70,18 @@ class ConfigLoader:
             },
             "reliability": {
                 "buffer": {"max_size": 1000, "overflow_policy": "drop_newest"},
-                "retry": {"max_attempts": 3, "initial_delay": 0.1, "max_delay": 5.0, "jitter": False},
+                "retry": {
+                    "max_attempts": 3,
+                    "initial_delay": 0.1,
+                    "max_delay": 5.0,
+                    "jitter": False,
+                },
                 "dead_letter": {"max_size": 1000, "enabled": True},
-                "deduplication": {"enabled": True, "default_cooldown": 300.0, "max_fingerprints": 10000},
+                "deduplication": {
+                    "enabled": True,
+                    "default_cooldown": 300.0,
+                    "max_fingerprints": 10000,
+                },
             },
             "sysmon": {
                 "enabled": False,
@@ -81,6 +90,37 @@ class ConfigLoader:
                 "batch_size": 100,
                 "polling_interval": 1.0,
                 "supported_event_ids": [1, 3, 7, 8, 10, 11, 12, 13, 14, 22],
+            },
+            "windows_event_log": {
+                "enabled": False,
+                "channels": ["Security"],
+                "bookmark_path": "data/windows-event-bookmarks.json",
+                "batch_size": 100,
+                "polling_interval": 1.0,
+                "event_ids": [4624, 4625, 4648, 4672, 4688, 4697, 4720, 4728, 4732, 4756, 1102],
+            },
+            "linux_audit": {
+                "enabled": False,
+                "path": "/var/log/audit/audit.log",
+                "bookmark_path": "data/linux-audit-bookmark.json",
+                "batch_size": 100,
+                "polling_interval": 1.0,
+                "grouping_timeout": 1.0,
+                "max_pending_groups": 1000,
+                "supported_record_types": [
+                    "SYSCALL",
+                    "EXECVE",
+                    "USER_LOGIN",
+                    "USER_START",
+                    "USER_ACCT",
+                    "USER_CMD",
+                    "USER_ROLE_CHANGE",
+                    "USER_CHAUTHTOK",
+                    "CRED_ACQ",
+                    "CRED_REFR",
+                    "CRED_DISP",
+                    "USER_END",
+                ],
             },
         }
 

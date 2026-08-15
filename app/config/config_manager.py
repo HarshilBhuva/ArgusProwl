@@ -14,12 +14,17 @@ from app.models.configuration import (
     AppConfiguration,
     EventsConfig,
     IngestionConfig,
-    ReliabilityConfig, BufferConfig, RetryConfig, DeadLetterConfig, DeduplicationConfig,
+    ReliabilityConfig,
+    BufferConfig,
+    RetryConfig,
+    DeadLetterConfig,
+    DeduplicationConfig,
     SysmonConfig,
+    WindowsEventLogConfig,
+    LinuxAuditConfig,
     LoggingConfig,
     StorageConfig,
 )
-
 
 
 class ConfigManager:
@@ -120,16 +125,62 @@ class ConfigManager:
         dead_letter_data = reliability_data.get("dead_letter", {})
         deduplication_data = reliability_data.get("deduplication", {})
         reliability_cfg = ReliabilityConfig(
-            buffer=BufferConfig(max_size=buffer_data.get("max_size", 1000), overflow_policy=buffer_data.get("overflow_policy", "drop_newest")),
-            retry=RetryConfig(max_attempts=retry_data.get("max_attempts", 3), initial_delay=retry_data.get("initial_delay", 0.1), max_delay=retry_data.get("max_delay", 5.0), jitter=retry_data.get("jitter", False)),
-            dead_letter=DeadLetterConfig(max_size=dead_letter_data.get("max_size", 1000), enabled=dead_letter_data.get("enabled", True)),
-            deduplication=DeduplicationConfig(enabled=deduplication_data.get("enabled", True), default_cooldown=deduplication_data.get("default_cooldown", 300.0), max_fingerprints=deduplication_data.get("max_fingerprints", 10000)),
+            buffer=BufferConfig(
+                max_size=buffer_data.get("max_size", 1000),
+                overflow_policy=buffer_data.get("overflow_policy", "drop_newest"),
+            ),
+            retry=RetryConfig(
+                max_attempts=retry_data.get("max_attempts", 3),
+                initial_delay=retry_data.get("initial_delay", 0.1),
+                max_delay=retry_data.get("max_delay", 5.0),
+                jitter=retry_data.get("jitter", False),
+            ),
+            dead_letter=DeadLetterConfig(
+                max_size=dead_letter_data.get("max_size", 1000),
+                enabled=dead_letter_data.get("enabled", True),
+            ),
+            deduplication=DeduplicationConfig(
+                enabled=deduplication_data.get("enabled", True),
+                default_cooldown=deduplication_data.get("default_cooldown", 300.0),
+                max_fingerprints=deduplication_data.get("max_fingerprints", 10000),
+            ),
         )
         sysmon_data = raw.get("sysmon", {})
         sysmon_cfg = SysmonConfig(
-            enabled=sysmon_data.get("enabled", False), channel=sysmon_data.get("channel", "Microsoft-Windows-Sysmon/Operational"),
-            bookmark_path=sysmon_data.get("bookmark_path", "data/sysmon-bookmark.json"), batch_size=sysmon_data.get("batch_size", 100),
-            polling_interval=sysmon_data.get("polling_interval", 1.0), supported_event_ids=tuple(sysmon_data.get("supported_event_ids", (1, 3, 7, 8, 10, 11, 12, 13, 14, 22))),
+            enabled=sysmon_data.get("enabled", False),
+            channel=sysmon_data.get("channel", "Microsoft-Windows-Sysmon/Operational"),
+            bookmark_path=sysmon_data.get("bookmark_path", "data/sysmon-bookmark.json"),
+            batch_size=sysmon_data.get("batch_size", 100),
+            polling_interval=sysmon_data.get("polling_interval", 1.0),
+            supported_event_ids=tuple(
+                sysmon_data.get("supported_event_ids", (1, 3, 7, 8, 10, 11, 12, 13, 14, 22))
+            ),
+        )
+        windows_data = raw.get("windows_event_log", {})
+        windows_cfg = WindowsEventLogConfig(
+            enabled=windows_data.get("enabled", False),
+            channels=tuple(windows_data.get("channels", ("Security",))),
+            bookmark_path=windows_data.get("bookmark_path", "data/windows-event-bookmarks.json"),
+            batch_size=windows_data.get("batch_size", 100),
+            polling_interval=windows_data.get("polling_interval", 1.0),
+            event_ids=tuple(
+                windows_data.get(
+                    "event_ids", (4624, 4625, 4648, 4672, 4688, 4697, 4720, 4728, 4732, 4756, 1102)
+                )
+            ),
+        )
+        audit_data = raw.get("linux_audit", {})
+        audit_cfg = LinuxAuditConfig(
+            enabled=audit_data.get("enabled", False),
+            path=audit_data.get("path", "/var/log/audit/audit.log"),
+            bookmark_path=audit_data.get("bookmark_path", "data/linux-audit-bookmark.json"),
+            batch_size=audit_data.get("batch_size", 100),
+            polling_interval=audit_data.get("polling_interval", 1.0),
+            grouping_timeout=audit_data.get("grouping_timeout", 1.0),
+            max_pending_groups=audit_data.get("max_pending_groups", 1000),
+            supported_record_types=tuple(
+                audit_data.get("supported_record_types", LinuxAuditConfig().supported_record_types)
+            ),
         )
 
         self._config = AppConfiguration(
@@ -142,6 +193,8 @@ class ConfigManager:
             ingestion=ingestion_cfg,
             reliability=reliability_cfg,
             sysmon=sysmon_cfg,
+            windows_event_log=windows_cfg,
+            linux_audit=audit_cfg,
         )
 
         if yaml_path is not None:

@@ -158,6 +158,22 @@ Transient ingestion actions use a finite, cancellation-aware exponential retry p
 
 Production acquisition is deliberately Windows-only and uses the Windows-supplied `wevtutil` command through a shell-free, isolated adapter. No Windows API is faked on Linux. Linux development and CI use `ReplaySysmonEventSource` with exported XML records. The collector persists only an atomic EventRecordID bookmark, resumes after restarts, and clears stale checkpoints before reconnecting to retained log data. Parser failures use the shared bounded dead-letter queue; sensitive XML fields are not emitted in normal logs.
 
+### Windows Event Log collector (Phase 2.5)
+
+`app.collectors.windows_event_log` collects standard Windows Event Logs through the same lifecycle, metrics, health, and reliability boundaries as other collectors. One collector supports a validated list of channels (default: `Security`; `System` and `Application` are optional) and persists an atomic per-channel `EventRecordID` checkpoint. Incremental queries request records after that checkpoint; a stale checkpoint is cleared before retrying, so log retention or truncation does not cause full-log reprocessing.
+
+The parser safely converts exported Windows Event XML to `NormalizedEvent` without changing detector contracts. Initial semantic mappings cover Security IDs 4624, 4625, 4648, 4672, 4688, 4697, 4720, 4728, 4732, 4756, and 1102. It maps hostname, subject username, source IP/port, process name, and command line into canonical fields. Channel, provider, and collector context stay in metadata; the original ID (`windows_event_id`) and all other useful event fields remain in attributes. Unknown IDs become `windows_unknown` and are measured rather than discarded.
+
+Production acquisition is Windows-only through the native `wevtutil` utility, invoked with a validated channel and argument list (never a shell). Linux development, CI, and replay use `ReplayWindowsEventSource` with exported XML fixtures; no Windows API is emulated. Parser failures use the existing bounded dead-letter queue, while health exposes state, channel checkpoints, timestamps, and aggregate metrics only—not event payloads. Raw XML is not logged at normal log levels because Security events may contain sensitive authentication and account information.
+
+### Linux Audit collector (Phase 2.6)
+
+`app.collectors.linux_audit` follows the shared collector lifecycle and normalizes auditd records from a configured audit log (default `/var/log/audit/audit.log`). The production file adapter tails incrementally using an atomic inode-and-byte-offset checkpoint, restarts from the saved position, and resets safely after truncation or inode rotation. It does not invoke a shell or execute telemetry. `ReplayLinuxAuditSource` feeds the same raw-record and parser path for Linux development and CI, so tests do not require a running auditd daemon.
+
+Audit records are safely tokenized as quoted key/value data and mapped to `NormalizedEvent`. Supported semantic types are `SYSCALL`, `EXECVE`, `USER_LOGIN`, `USER_START`, `USER_ACCT`, `USER_CMD`, `USER_ROLE_CHANGE`, `USER_CHAUTHTOK`, `CRED_ACQ`, `CRED_REFR`, `CRED_DISP`, and `USER_END`; unknown records are retained as `linux_audit_unknown`. The original record type, audit serial, syscall fields, success/exit data, executable, identity fields, audit key, and original EXECVE arguments stay in attributes/metadata. `EXECVE` arguments are ordered and joined into a display-only command line; they are never interpreted or executed.
+
+The bounded `AuditRecordAssembler` is record assembly rather than attack correlation: it groups `SYSCALL`, `EXECVE`, `PATH`, `CWD`, and `PROCTITLE` records sharing an audit serial, with O(1) average lookup, a configured timeout, and a strict maximum number of pending groups. Incomplete or capacity-evicted groups are emitted safely. Malformed records use the shared bounded dead-letter queue, while health reports checkpoints, timestamps, pending-group count, rotation/retry counters, and lag without exposing raw audit payloads.
+
 ### Storage adapter purpose
 
 SQLite is appropriate for a single-node foundation with transactional local persistence. PostgreSQL is reserved for shared transactional deployments, ClickHouse for high-volume analytical event storage, and Redis for ephemeral low-latency/cache workloads. Each conforms to `Storage`; repositories never name an adapter, preserving dependency inversion.

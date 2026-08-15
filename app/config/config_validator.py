@@ -3,6 +3,8 @@
 Validates configuration dictionaries against constraints and type rules.
 """
 
+import math
+import re
 from typing import Any, ClassVar
 
 from app.exceptions.exceptions import ValidationError
@@ -13,7 +15,14 @@ class ConfigValidator:
     """Validates raw configuration dictionaries before instantiation of models."""
 
     VALID_LOG_LEVELS: ClassVar[set[str]] = {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}
-    VALID_STORAGE_BACKENDS: ClassVar[set[str]] = {"sqlite", "memory", "postgresql", "redis", "clickhouse", "filesystem"}
+    VALID_STORAGE_BACKENDS: ClassVar[set[str]] = {
+        "sqlite",
+        "memory",
+        "postgresql",
+        "redis",
+        "clickhouse",
+        "filesystem",
+    }
 
     def validate(self, config: dict[str, Any]) -> None:
         """Validate a configuration dictionary.
@@ -33,6 +42,8 @@ class ConfigValidator:
         self._validate_events_section(config.get("events"))
         self._validate_reliability_section(config.get("reliability", {}))
         self._validate_sysmon_section(config.get("sysmon", {}))
+        self._validate_windows_event_log_section(config.get("windows_event_log", {}))
+        self._validate_linux_audit_section(config.get("linux_audit", {}))
 
     def _validate_app_section(self, config: dict[str, Any]) -> None:
         app_name = config.get("app_name")
@@ -105,7 +116,9 @@ class ConfigValidator:
                 "storage.base_path must be a non-empty string.",
                 details={"base_path": base_path},
             )
-        if backend.lower() == "sqlite" and not is_non_empty_string(storage_cfg.get("database_path")):
+        if backend.lower() == "sqlite" and not is_non_empty_string(
+            storage_cfg.get("database_path")
+        ):
             raise ValidationError("storage.database_path must be a non-empty string for sqlite.")
 
     def _validate_events_section(self, events_cfg: Any) -> None:
@@ -125,7 +138,10 @@ class ConfigValidator:
                 "events.async_dispatch must be a boolean.",
                 details={"async_dispatch": async_dispatch},
             )
-        if not isinstance(events_cfg.get("worker_count", 1), int) or events_cfg.get("worker_count", 1) <= 0:
+        if (
+            not isinstance(events_cfg.get("worker_count", 1), int)
+            or events_cfg.get("worker_count", 1) <= 0
+        ):
             raise ValidationError("events.worker_count must be a positive integer.")
 
     def _validate_reliability_section(self, reliability: Any) -> None:
@@ -135,31 +151,155 @@ class ConfigValidator:
         retry = reliability.get("retry", {})
         dead_letter = reliability.get("dead_letter", {})
         deduplication = reliability.get("deduplication", {})
-        if not isinstance(buffer, dict) or not isinstance(buffer.get("max_size", 1000), int) or buffer.get("max_size", 1000) <= 0:
+        if (
+            not isinstance(buffer, dict)
+            or not isinstance(buffer.get("max_size", 1000), int)
+            or buffer.get("max_size", 1000) <= 0
+        ):
             raise ValidationError("reliability.buffer.max_size must be a positive integer.")
-        if buffer.get("overflow_policy", "drop_newest") not in {"block", "drop_newest", "drop_oldest"}:
+        if buffer.get("overflow_policy", "drop_newest") not in {
+            "block",
+            "drop_newest",
+            "drop_oldest",
+        }:
             raise ValidationError("reliability.buffer.overflow_policy is invalid.")
-        if not isinstance(retry, dict) or not isinstance(retry.get("max_attempts", 3), int) or retry.get("max_attempts", 3) < 1:
+        if (
+            not isinstance(retry, dict)
+            or not isinstance(retry.get("max_attempts", 3), int)
+            or retry.get("max_attempts", 3) < 1
+        ):
             raise ValidationError("reliability.retry.max_attempts must be a positive integer.")
-        if not all(isinstance(retry.get(key, default), (int, float)) and retry.get(key, default) >= 0 for key, default in (("initial_delay", .1), ("max_delay", 5.0))):
+        if not all(
+            isinstance(retry.get(key, default), (int, float)) and retry.get(key, default) >= 0
+            for key, default in (("initial_delay", 0.1), ("max_delay", 5.0))
+        ):
             raise ValidationError("reliability retry delays must be non-negative numbers.")
-        if retry.get("max_delay", 5.0) < retry.get("initial_delay", .1) or not isinstance(retry.get("jitter", False), bool):
+        if retry.get("max_delay", 5.0) < retry.get("initial_delay", 0.1) or not isinstance(
+            retry.get("jitter", False), bool
+        ):
             raise ValidationError("reliability retry configuration is invalid.")
-        if not isinstance(dead_letter, dict) or not isinstance(dead_letter.get("max_size", 1000), int) or dead_letter.get("max_size", 1000) <= 0 or not isinstance(dead_letter.get("enabled", True), bool):
+        if (
+            not isinstance(dead_letter, dict)
+            or not isinstance(dead_letter.get("max_size", 1000), int)
+            or dead_letter.get("max_size", 1000) <= 0
+            or not isinstance(dead_letter.get("enabled", True), bool)
+        ):
             raise ValidationError("reliability.dead_letter configuration is invalid.")
-        if not isinstance(deduplication, dict) or not isinstance(deduplication.get("enabled", True), bool) or not isinstance(deduplication.get("max_fingerprints", 10000), int) or deduplication.get("max_fingerprints", 10000) <= 0 or not isinstance(deduplication.get("default_cooldown", 300.0), (int, float)) or deduplication.get("default_cooldown", 300.0) < 0:
+        if (
+            not isinstance(deduplication, dict)
+            or not isinstance(deduplication.get("enabled", True), bool)
+            or not isinstance(deduplication.get("max_fingerprints", 10000), int)
+            or deduplication.get("max_fingerprints", 10000) <= 0
+            or not isinstance(deduplication.get("default_cooldown", 300.0), (int, float))
+            or deduplication.get("default_cooldown", 300.0) < 0
+        ):
             raise ValidationError("reliability.deduplication configuration is invalid.")
 
     def _validate_sysmon_section(self, sysmon: Any) -> None:
         allowed = {1, 3, 7, 8, 10, 11, 12, 13, 14, 22}
         if not isinstance(sysmon, dict) or not isinstance(sysmon.get("enabled", False), bool):
             raise ValidationError("sysmon.enabled must be a boolean.")
-        if not is_non_empty_string(sysmon.get("channel", "")) or not is_non_empty_string(sysmon.get("bookmark_path", "")):
+        if not is_non_empty_string(sysmon.get("channel", "")) or not is_non_empty_string(
+            sysmon.get("bookmark_path", "")
+        ):
             raise ValidationError("sysmon channel and bookmark_path must be non-empty strings.")
         if not isinstance(sysmon.get("batch_size", 100), int) or sysmon.get("batch_size", 100) <= 0:
             raise ValidationError("sysmon.batch_size must be a positive integer.")
-        if not isinstance(sysmon.get("polling_interval", 1.0), (int, float)) or sysmon.get("polling_interval", 1.0) <= 0:
+        if (
+            not isinstance(sysmon.get("polling_interval", 1.0), (int, float))
+            or sysmon.get("polling_interval", 1.0) <= 0
+        ):
             raise ValidationError("sysmon.polling_interval must be positive.")
         ids = sysmon.get("supported_event_ids", [])
-        if not isinstance(ids, list) or not ids or any(not isinstance(event_id, int) or event_id not in allowed for event_id in ids):
+        if (
+            not isinstance(ids, list)
+            or not ids
+            or any(not isinstance(event_id, int) or event_id not in allowed for event_id in ids)
+        ):
             raise ValidationError("sysmon.supported_event_ids contains unsupported IDs.")
+
+    def _validate_windows_event_log_section(self, windows: Any) -> None:
+        allowed = {4624, 4625, 4648, 4672, 4688, 4697, 4720, 4728, 4732, 4756, 1102}
+        if not isinstance(windows, dict) or not isinstance(windows.get("enabled", False), bool):
+            raise ValidationError("windows_event_log.enabled must be a boolean.")
+        channels = windows.get("channels", [])
+        channel_pattern = re.compile(r"^[A-Za-z0-9_./ -]+$")
+        if (
+            not isinstance(channels, list)
+            or not channels
+            or len(channels) != len(set(channels))
+            or any(
+                not is_non_empty_string(channel) or not channel_pattern.fullmatch(channel)
+                for channel in channels
+            )
+        ):
+            raise ValidationError("windows_event_log.channels must be unique non-empty strings.")
+        if not is_non_empty_string(windows.get("bookmark_path", "")):
+            raise ValidationError("windows_event_log.bookmark_path must be a non-empty string.")
+        if (
+            not isinstance(windows.get("batch_size", 100), int)
+            or isinstance(windows.get("batch_size", 100), bool)
+            or windows.get("batch_size", 100) <= 0
+        ):
+            raise ValidationError("windows_event_log.batch_size must be a positive integer.")
+        interval = windows.get("polling_interval", 1.0)
+        if (
+            not isinstance(interval, (int, float))
+            or isinstance(interval, bool)
+            or not math.isfinite(interval)
+            or interval <= 0
+        ):
+            raise ValidationError("windows_event_log.polling_interval must be positive.")
+        ids = windows.get("event_ids", [])
+        if (
+            not isinstance(ids, list)
+            or not ids
+            or any(not isinstance(event_id, int) or event_id not in allowed for event_id in ids)
+        ):
+            raise ValidationError("windows_event_log.event_ids contains unsupported IDs.")
+
+    def _validate_linux_audit_section(self, audit: Any) -> None:
+        allowed = {
+            "SYSCALL",
+            "EXECVE",
+            "USER_LOGIN",
+            "USER_START",
+            "USER_ACCT",
+            "USER_CMD",
+            "USER_ROLE_CHANGE",
+            "USER_CHAUTHTOK",
+            "CRED_ACQ",
+            "CRED_REFR",
+            "CRED_DISP",
+            "USER_END",
+        }
+        if not isinstance(audit, dict) or not isinstance(audit.get("enabled", False), bool):
+            raise ValidationError("linux_audit.enabled must be a boolean.")
+        if not is_non_empty_string(audit.get("path", "")) or not is_non_empty_string(
+            audit.get("bookmark_path", "")
+        ):
+            raise ValidationError("linux_audit path and bookmark_path must be non-empty strings.")
+        if any(
+            not isinstance(audit.get(key, default), int)
+            or isinstance(audit.get(key, default), bool)
+            or audit.get(key, default) <= 0
+            for key, default in (("batch_size", 100), ("max_pending_groups", 1000))
+        ):
+            raise ValidationError(
+                "linux_audit batch_size and max_pending_groups must be positive integers."
+            )
+        if any(
+            not isinstance(audit.get(key, default), (int, float))
+            or isinstance(audit.get(key, default), bool)
+            or not math.isfinite(audit.get(key, default))
+            or audit.get(key, default) <= 0
+            for key, default in (("polling_interval", 1.0), ("grouping_timeout", 1.0))
+        ):
+            raise ValidationError("linux_audit intervals must be positive finite numbers.")
+        types = audit.get("supported_record_types", [])
+        if (
+            not isinstance(types, list)
+            or not types
+            or any(not isinstance(value, str) or value not in allowed for value in types)
+        ):
+            raise ValidationError("linux_audit.supported_record_types contains unsupported values.")

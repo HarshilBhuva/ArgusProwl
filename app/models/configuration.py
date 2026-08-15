@@ -123,6 +123,41 @@ class SysmonConfig:
 
 
 @dataclass(slots=True)
+class WindowsEventLogConfig:
+    enabled: bool = False
+    channels: tuple[str, ...] = ("Security",)
+    bookmark_path: str = "data/windows-event-bookmarks.json"
+    batch_size: int = 100
+    polling_interval: float = 1.0
+    event_ids: tuple[int, ...] = (4624, 4625, 4648, 4672, 4688, 4697, 4720, 4728, 4732, 4756, 1102)
+
+
+@dataclass(slots=True)
+class LinuxAuditConfig:
+    enabled: bool = False
+    path: str = "/var/log/audit/audit.log"
+    bookmark_path: str = "data/linux-audit-bookmark.json"
+    batch_size: int = 100
+    polling_interval: float = 1.0
+    grouping_timeout: float = 1.0
+    max_pending_groups: int = 1000
+    supported_record_types: tuple[str, ...] = (
+        "SYSCALL",
+        "EXECVE",
+        "USER_LOGIN",
+        "USER_START",
+        "USER_ACCT",
+        "USER_CMD",
+        "USER_ROLE_CHANGE",
+        "USER_CHAUTHTOK",
+        "CRED_ACQ",
+        "CRED_REFR",
+        "CRED_DISP",
+        "USER_END",
+    )
+
+
+@dataclass(slots=True)
 class AppConfiguration:
     """Top-level application configuration container.
 
@@ -145,6 +180,8 @@ class AppConfiguration:
     ingestion: IngestionConfig = field(default_factory=IngestionConfig)
     reliability: ReliabilityConfig = field(default_factory=ReliabilityConfig)
     sysmon: SysmonConfig = field(default_factory=SysmonConfig)
+    windows_event_log: WindowsEventLogConfig = field(default_factory=WindowsEventLogConfig)
+    linux_audit: LinuxAuditConfig = field(default_factory=LinuxAuditConfig)
 
 
 # Short public name used by external plugin authors; keep the explicit name in

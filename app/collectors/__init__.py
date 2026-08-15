@@ -23,6 +23,8 @@ from app.collectors.metrics import CollectorMetrics, CollectorMetricsSnapshot
 from app.collectors.registry import CollectorRegistry
 from app.collectors.state import CollectorState
 from app.collectors.sysmon import SysmonCollector
+from app.collectors.linux_audit import LinuxAuditCollector
+from app.collectors.windows_event_log import WindowsEventCollector
 
 __all__ = [
     "BaseCollector",
@@ -33,4 +35,6 @@ __all__ = [
     "CollectorRegistry",
     "CollectorState",
     "SysmonCollector",
+    "LinuxAuditCollector",
+    "WindowsEventCollector",
 ]
