@@ -138,6 +138,22 @@ Collector → Parser → NormalizedEvent → Feature Engineering → Detection
 
 `NormalizedEvent` is the stable boundary after parsing. It carries schema version, UUID identity, UTC timestamp, common host/network/process fields, raw source data, tags, metadata, and extensible attributes. Zeek-specific models remain compatible with the current pipeline; future collectors target this canonical model rather than making detectors vendor-aware.
 
+### Normalization Contract (Phase 3.1)
+
+The normalization contract establishes the vocabulary and rules for mapping source telemetry into `NormalizedEvent`.
+
+- **`source_type`**: Answers "Which telemetry source produced the original observation?" (e.g., `zeek`, `suricata`, `sysmon`). It does not imply attack category, detection category, or severity. Canonical values are registered in `SourceType`.
+- **`event_type`**: Answers "What kind of security-relevant observation is this?" (e.g., `network_connection`, `process_create`). It is independent of `source_type`. Canonical values are registered in `EventType`.
+- **Severity Semantics**: `NormalizedEvent.severity` represents the normalized severity assigned to the *source telemetry observation*, not the final severity of a Threat Hunter detection or alert.
+- **Metadata Semantics**: Platform processing context added by Threat Hunter while processing the event (e.g., collector identity, collection timestamp, source channel, bookmark context). It is not a second arbitrary event schema.
+- **Attributes Semantics**: Source-specific information about the original telemetry observation. Canonical fields (like `src_ip`) must not be duplicated in attributes. Source-specific attributes that could collide with generic concepts must be namespaced (e.g., `zeek_uid`, `suricata_signature_id`).
+- **Tags Semantics**: Additional multi-valued classification labels useful for search, filtering, detection, or analyst workflows (e.g., `network`, `authentication`). They do not replace `event_type` or `source_type`.
+- **Canonical Field Promotion Rule**: A field becomes canonical when it represents a meaningful security concept, appears across multiple sources (or is fundamental to cross-source correlation), has stable semantics independent of a vendor, and is likely to be queried frequently.
+- **Event Identity Terminology**:
+  - `event_id`: Threat Hunter's identity for the normalized event.
+  - `source_record_id`: Native identifier supplied by the telemetry source, when available (e.g., Zeek `uid`, Sysmon `EventRecordID`).
+- **Unknown Event Policy**: The contract explicitly supports unknown/unrecognized source events. Unknown telemetry is not discarded merely because it does not fit the current taxonomy (e.g., `suricata_unknown`).
+
 ### Streaming reliability (Phase 2.3)
 
 ```
@@ -370,3 +386,4 @@ app/core/application.py
             ├── app/feature_engineering/
             ├── app/detection/
             └── app/services/
+```
