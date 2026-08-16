@@ -16,6 +16,7 @@ from app.feature_engineering.statistics import (
     calculate_std_dev,
 )
 from app.models.connection_event import ConnectionEvent
+from app.models.normalized_event import NormalizedEvent
 from app.feature_engineering.feature_vector import FeatureVector
 
 
@@ -24,6 +25,9 @@ class FeatureExtractor:
 
     Uses sliding windows to aggregate events and compute features
     suitable for threat detection.
+
+    Accepts both :class:`NormalizedEvent` (canonical) and legacy
+    :class:`ConnectionEvent` instances.
 
     Attributes:
         window_size_seconds: Time window duration for feature extraction.
@@ -45,14 +49,14 @@ class FeatureExtractor:
         self._max_events_per_window = max_events_per_window
         self._windows: dict[str, SlidingWindow] = {}
 
-    def extract(self, event: ConnectionEvent) -> FeatureVector | None:
+    def extract(self, event: ConnectionEvent | NormalizedEvent) -> FeatureVector | None:
         """Extract features from a single event.
 
         Maintains per-source-IP sliding windows and generates
         a FeatureVector when sufficient data is available.
 
         Args:
-            event: ConnectionEvent to extract features from.
+            event: Event to extract features from.
 
         Returns:
             FeatureVector if window has events, else None.
@@ -98,11 +102,11 @@ class FeatureExtractor:
             **main_features,
         )
 
-    def extract_batch(self, events: list[ConnectionEvent]) -> list[FeatureVector]:
+    def extract_batch(self, events: list[ConnectionEvent | NormalizedEvent]) -> list[FeatureVector]:
         """Extract features from a batch of events.
 
         Args:
-            events: List of ConnectionEvents.
+            events: List of events.
 
         Returns:
             List of FeatureVectors (one per event with sufficient context).

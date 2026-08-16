@@ -176,47 +176,48 @@ def aggregate_connection_features(events: list[ConnectionLike]) -> dict[str, Any
     }
 
 
-def aggregate_by_src_ip(events: list[ConnectionEvent]) -> dict[str, list[ConnectionEvent]]:
+def aggregate_by_src_ip(events: list[ConnectionLike]) -> dict[str, list[ConnectionLike]]:
     """Group events by source IP address.
 
     Args:
-        events: List of ConnectionEvents.
+        events: List of events.
 
     Returns:
         Dictionary mapping source IP to list of events.
     """
-    grouped: dict[str, list[ConnectionEvent]] = defaultdict(list)
+    grouped: dict[str, list[ConnectionLike]] = defaultdict(list)
     for event in events:
-        grouped[event.src_ip].append(event)
+        if event.src_ip:
+            grouped[event.src_ip].append(event)
     return dict(grouped)
 
 
-def aggregate_by_dst_port(events: list[ConnectionEvent]) -> dict[int, list[ConnectionEvent]]:
+def aggregate_by_dst_port(events: list[ConnectionLike]) -> dict[int, list[ConnectionLike]]:
     """Group events by destination port.
 
     Args:
-        events: List of ConnectionEvents.
+        events: List of events.
 
     Returns:
         Dictionary mapping destination port to list of events.
     """
-    grouped: dict[int, list[ConnectionEvent]] = defaultdict(list)
+    grouped: dict[int, list[ConnectionLike]] = defaultdict(list)
     for event in events:
-        if event.dst_port > 0:
+        if event.dst_port and event.dst_port > 0:
             grouped[event.dst_port].append(event)
     return dict(grouped)
 
 
-def aggregate_by_dst_ip(events: list[ConnectionEvent]) -> dict[str, list[ConnectionEvent]]:
+def aggregate_by_dst_ip(events: list[ConnectionLike]) -> dict[str, list[ConnectionLike]]:
     """Group events by destination IP address.
 
     Args:
-        events: List of ConnectionEvents.
+        events: List of events.
 
     Returns:
         Dictionary mapping destination IP to list of events.
     """
-    grouped: dict[str, list[ConnectionEvent]] = defaultdict(list)
+    grouped: dict[str, list[ConnectionLike]] = defaultdict(list)
     for event in events:
         if event.dst_ip:
             grouped[event.dst_ip].append(event)

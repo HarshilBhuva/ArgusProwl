@@ -26,6 +26,7 @@ from app.feature_engineering.statistics import (
     calculate_std_dev,
 )
 from app.models.connection_event import ConnectionEvent
+from app.models.normalized_event import NormalizedEvent
 
 
 @pytest.fixture
@@ -52,6 +53,32 @@ def sample_event() -> ConnectionEvent:
 
 
 @pytest.fixture
+def sample_normalized_event() -> NormalizedEvent:
+    """Create a sample NormalizedEvent for testing."""
+    return NormalizedEvent(
+        source_type="zeek",
+        event_type="connection",
+        timestamp=datetime.now(UTC),
+        src_ip="192.168.1.100",
+        src_port=12345,
+        dst_ip="10.0.0.1",
+        dst_port=80,
+        protocol="tcp",
+        attributes={
+            "uid": "C12345",
+            "service": "http",
+            "duration": 1.5,
+            "orig_bytes": 1024,
+            "resp_bytes": 2048,
+            "conn_state": "SF",
+            "history": "ShADadfF",
+            "orig_pkts": 10,
+            "resp_pkts": 8,
+        },
+    )
+
+
+@pytest.fixture
 def sample_events() -> list[ConnectionEvent]:
     """Create multiple sample ConnectionEvents for testing."""
     base_time = datetime.now(UTC)
@@ -74,6 +101,37 @@ def sample_events() -> list[ConnectionEvent]:
             history="ShADadfF",
             orig_pkts=10 + i,
             resp_pkts=8 + i,
+        )
+        events.append(event)
+    return events
+
+
+@pytest.fixture
+def sample_normalized_events() -> list[NormalizedEvent]:
+    """Create multiple sample NormalizedEvents for testing."""
+    base_time = datetime.now(UTC)
+    events = []
+    for i in range(5):
+        event = NormalizedEvent(
+            source_type="zeek",
+            event_type="connection",
+            timestamp=base_time + timedelta(seconds=i),
+            src_ip="192.168.1.100",
+            src_port=12345 + i,
+            dst_ip=f"10.0.0.{i+1}",
+            dst_port=[80, 443, 22, 8080, 3306][i],
+            protocol="tcp",
+            attributes={
+                "uid": f"C{i+1}",
+                "service": ["http", "https", "ssh", "http", "mysql"][i],
+                "duration": 1.0 + i * 0.5,
+                "orig_bytes": 1024 * (i + 1),
+                "resp_bytes": 2048 * (i + 1),
+                "conn_state": "SF",
+                "history": "ShADadfF",
+                "orig_pkts": 10 + i,
+                "resp_pkts": 8 + i,
+            },
         )
         events.append(event)
     return events
@@ -326,10 +384,24 @@ class TestFeatureExtractor:
         assert vector.src_ip == sample_event.src_ip
         assert vector.connection_count == 1
 
+    def test_extract_single_normalized_event(self, sample_normalized_event: NormalizedEvent) -> None:
+        """Test feature extraction from single NormalizedEvent."""
+        extractor = FeatureExtractor(window_size_seconds=60.0)
+        vector = extractor.extract(sample_normalized_event)
+        assert vector is not None
+        assert vector.src_ip == sample_normalized_event.src_ip
+        assert vector.connection_count == 1
+
     def test_extract_batch(self, sample_events: list[ConnectionEvent]) -> None:
         """Test batch feature extraction."""
         extractor = FeatureExtractor(window_size_seconds=3600.0)
         vectors = extractor.extract_batch(sample_events)
+        assert len(vectors) == 5
+
+    def test_extract_batch_normalized(self, sample_normalized_events: list[NormalizedEvent]) -> None:
+        """Test batch feature extraction with NormalizedEvents."""
+        extractor = FeatureExtractor(window_size_seconds=3600.0)
+        vectors = extractor.extract_batch(sample_normalized_events)
         assert len(vectors) == 5
 
     def test_window_per_source_ip(self, sample_event: ConnectionEvent) -> None:
@@ -346,6 +418,28 @@ class TestFeatureExtractor:
             event_id=uuid4(),
             timestamp=datetime.now(UTC),
             uid="C2",
+            src_ip="192.168.1.2",
+        )
+
+        extractor.extract(event1)
+        extractor.extract(event2)
+
+        assert extractor.active_window_count == 2
+
+    def test_window_per_source_ip_normalized(self, sample_normalized_event: NormalizedEvent) -> None:
+        """Test separate windows per source IP with NormalizedEvents."""
+        extractor = FeatureExtractor(window_size_seconds=60.0)
+
+        event1 = NormalizedEvent(
+            source_type="zeek",
+            event_type="connection",
+            timestamp=datetime.now(UTC),
+            src_ip="192.168.1.1",
+        )
+        event2 = NormalizedEvent(
+            source_type="zeek",
+            event_type="connection",
+            timestamp=datetime.now(UTC),
             src_ip="192.168.1.2",
         )
 

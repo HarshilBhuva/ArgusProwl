@@ -3,12 +3,18 @@
 Provides time-based windowing for event aggregation and feature extraction.
 """
 
+from __future__ import annotations
+
 from collections import deque
 from datetime import UTC, datetime, timedelta
 from threading import Lock
 from typing import Any, Callable, TypeVar
 
 from app.models.connection_event import ConnectionEvent
+from app.models.normalized_event import NormalizedEvent
+
+#: Any event type accepted by the sliding window.
+WindowEvent = ConnectionEvent | NormalizedEvent
 
 T = TypeVar("T")
 
@@ -16,8 +22,8 @@ T = TypeVar("T")
 class SlidingWindow:
     """Thread-safe time-based sliding window for event aggregation.
 
-    Maintains a fixed-size time window of events and provides
-    aggregation capabilities for feature extraction.
+    Accepts both :class:`NormalizedEvent` (canonical) and legacy
+    :class:`ConnectionEvent` instances.
 
     Attributes:
         window_size_seconds: Duration of the window in seconds.
@@ -45,16 +51,16 @@ class SlidingWindow:
 
         self._window_size_seconds = window_size_seconds
         self._max_events = max_events
-        self._events: deque[tuple[datetime, ConnectionEvent]] = deque()
+        self._events: deque[tuple[datetime, WindowEvent]] = deque()
         self._lock = Lock()
 
-    def add(self, event: ConnectionEvent) -> None:
+    def add(self, event: WindowEvent) -> None:
         """Add an event to the window.
 
         Thread-safe. Automatically evicts expired events.
 
         Args:
-            event: ConnectionEvent to add.
+            event: Event to add.
         """
         with self._lock:
             event_time = event.timestamp
@@ -67,7 +73,7 @@ class SlidingWindow:
             # Evict expired events
             self._evict_expired(event_time)
 
-    def get_events(self, reference_time: datetime | None = None) -> list[ConnectionEvent]:
+    def get_events(self, reference_time: datetime | None = None) -> list[WindowEvent]:
         """Get all events currently in the window.
 
         Args:
@@ -75,7 +81,7 @@ class SlidingWindow:
                           Defaults to current UTC time.
 
         Returns:
-            List of ConnectionEvents in the window.
+            List of events in the window.
         """
         with self._lock:
             ref_time = reference_time or datetime.now(UTC)
@@ -103,7 +109,7 @@ class SlidingWindow:
 
     def aggregate(
         self,
-        aggregator: Callable[[list[ConnectionEvent]], dict[str, Any]],
+        aggregator: Callable[[list[WindowEvent]], dict[str, Any]],
         reference_time: datetime | None = None,
     ) -> dict[str, Any]:
         """Apply an aggregation function to events in the window.

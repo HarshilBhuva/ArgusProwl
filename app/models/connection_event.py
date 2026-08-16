@@ -12,6 +12,9 @@ from app.models.event import Event
 class ConnectionEvent(Event):
     """Event representing a Zeek network connection record.
 
+    .. deprecated:: 3.3
+       Use :class:`~app.models.normalized_event.NormalizedEvent` instead.
+
     Attributes:
         source: Log source identifier (default: ``"zeek.conn"``).
         event_type: Classification label (default: ``"connection"``).
