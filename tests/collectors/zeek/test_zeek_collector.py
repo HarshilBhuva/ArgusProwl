@@ -125,7 +125,7 @@ def test_collector_publishes_normalized_events_tracks_errors_and_restarts(tmp_pa
     log_file.write_text("malformed\n" + _line("valid"), encoding="utf-8")
     bus = EventBus()
     capture = _Capture()
-    bus.subscribe("connection", capture)
+    bus.subscribe("network_connection", capture)
     collector = ZeekCollector(event_bus=bus)
     collector.initialize(
         {"log_path": str(log_file), "offset_file": str(offset_file), "poll_interval_sec": 0.001}

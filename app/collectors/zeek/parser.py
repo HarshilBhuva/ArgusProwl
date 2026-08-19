@@ -4,6 +4,8 @@
 from datetime import UTC, datetime
 from typing import Any
 
+from app.constants.event_type import EventType
+from app.constants.source_type import SourceType
 from app.exceptions.exceptions import ParserError
 from app.interfaces.parser import Parser
 from app.models.normalized_event import NormalizedEvent
@@ -127,10 +129,12 @@ class ZeekConnLogParser(Parser):
             history = record.get("history", "")
             orig_pkts = self._parse_int(record.get("orig_pkts", "0"))
             resp_pkgs = self._parse_int(record.get("resp_pkts", "0"))
+            # Populate source_record_id from Zeek UID when present
+            source_record_id = uid if uid and uid != "-" else None
 
             return NormalizedEvent(
-                source_type="zeek",
-                event_type="connection",
+                source_type=SourceType.ZEEK,
+                event_type=EventType.NETWORK_CONNECTION,
                 raw_event=line,
                 timestamp=event_ts,
                 src_ip=src_ip if src_ip and src_ip != "-" else None,
@@ -138,6 +142,7 @@ class ZeekConnLogParser(Parser):
                 dst_ip=dst_ip if dst_ip and dst_ip != "-" else None,
                 dst_port=dst_port if dst_port > 0 else None,
                 protocol=proto if proto and proto != "-" else None,
+                source_record_id=source_record_id,
                 attributes={
                     "uid": uid,
                     "service": service,

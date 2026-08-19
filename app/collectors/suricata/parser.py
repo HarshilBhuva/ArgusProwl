@@ -5,18 +5,21 @@ from datetime import UTC, datetime
 from typing import Any
 
 from app.collectors.suricata.events import SuricataRawRecord
+from app.constants.event_type import EventType
+from app.constants.source_type import SourceType
 from app.exceptions.exceptions import ParserError
 from app.interfaces.parser import Parser
 from app.models.normalized_event import NormalizedEvent
 
+# Map raw Suricata EVE event_type to canonical EventType constants.
 EVENT_TYPES = {
-    "alert": "ids_alert",
-    "flow": "network_flow",
-    "dns": "dns_query",
-    "http": "http_transaction",
-    "tls": "tls_connection",
-    "ssh": "ssh_activity",
-    "fileinfo": "file_observation",
+    "alert": EventType.IDS_ALERT,
+    "flow": EventType.NETWORK_FLOW,
+    "dns": EventType.DNS_QUERY,
+    "http": EventType.HTTP_TRANSACTION,
+    "tls": EventType.TLS_CONNECTION,
+    "ssh": EventType.SSH_ACTIVITY,
+    "fileinfo": EventType.FILE_OBSERVATION,
 }
 
 
@@ -115,9 +118,21 @@ class SuricataParser(Parser):
         if record and record.metadata:
             metadata.update(record.metadata)
 
+        # Determine source_record_id where semantics are appropriate.
+        # - flow: use flow_id
+        # - http/dns/tls/ssh/fileinfo: prefer tx_id, else flow_id
+        # - alert: prefer tx_id, else flow_id
+        source_record_id: str | None = None
+        if raw_event_type == "flow":
+            source_record_id = data.get("flow_id")
+        elif raw_event_type in ("http", "dns", "tls", "ssh", "fileinfo"):
+            source_record_id = data.get("tx_id") or data.get("flow_id")
+        elif raw_event_type == "alert":
+            source_record_id = data.get("tx_id") or data.get("flow_id")
+
         try:
             return NormalizedEvent(
-                source_type="suricata",
+                source_type=SourceType.SURICATA,
                 event_type=semantic_event_type,
                 timestamp=timestamp,
                 hostname=hostname,
@@ -129,6 +144,7 @@ class SuricataParser(Parser):
                 raw_event=line,
                 metadata=metadata,
                 attributes=attributes,
+                source_record_id=source_record_id,
             )
         except ValueError as exc:
             raise ParserError(f"NormalizedEvent validation failed for Suricata event: {exc}") from exc

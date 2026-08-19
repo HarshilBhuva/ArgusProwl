@@ -35,7 +35,8 @@ def test_parser_valid_record() -> None:
 
     assert isinstance(event, NormalizedEvent)
     assert event.source_type == "zeek"
-    assert event.event_type == "connection"
+    assert event.event_type == "network_connection"
+    assert event.source_record_id == "C123456789"
     assert event.src_ip == "192.168.1.50"
     assert event.src_port == 54321
     assert event.dst_ip == "93.184.216.34"

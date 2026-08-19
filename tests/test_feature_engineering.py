@@ -57,7 +57,7 @@ def sample_normalized_event() -> NormalizedEvent:
     """Create a sample NormalizedEvent for testing."""
     return NormalizedEvent(
         source_type="zeek",
-        event_type="connection",
+            event_type="network_connection",
         timestamp=datetime.now(UTC),
         src_ip="192.168.1.100",
         src_port=12345,
@@ -114,7 +114,7 @@ def sample_normalized_events() -> list[NormalizedEvent]:
     for i in range(5):
         event = NormalizedEvent(
             source_type="zeek",
-            event_type="connection",
+                event_type="network_connection",
             timestamp=base_time + timedelta(seconds=i),
             src_ip="192.168.1.100",
             src_port=12345 + i,
