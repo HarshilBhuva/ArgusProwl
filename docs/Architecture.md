@@ -172,6 +172,10 @@ Transient ingestion actions use a finite, cancellation-aware exponential retry p
 
 `app.collectors.sysmon` follows the same collector lifecycle as Zeek while translating Windows Sysmon XML into `NormalizedEvent`. It supports Event IDs 1 (Process Create), 3 (Network Connection), 7 (Image Loaded), 8 (CreateRemoteThread), 10 (Process Access), 11 (File Create), 12 (Registry Create/Delete), 13 (Registry Set), 14 (Registry Rename), and 22 (DNS Query). Unknown IDs are preserved as `sysmon_unknown` with their original ID rather than being discarded.
 
+The canonical semantic mapping is aligned to the registry contract: `1 -> process_create`, `3 -> network_connection`, `7 -> image_loaded`, `8 -> remote_thread`, `10 -> process_access`, `11 -> file_create`, `12 -> registry_create`, `13 -> registry_set`, `14 -> registry_rename`, and `22 -> dns_query`. The Sysmon parser promotes only universal concepts into `NormalizedEvent` (`hostname`, `username`, `process_name`, `command_line`, `src_ip`, `dst_ip`, `src_port`, `dst_port`, `protocol`) while leaving vendor-specific fields such as `ProcessGuid`, `EventRecordID`, `ImageLoaded`, `TargetObject`, and query details in `attributes`. `raw_event` preserves the original exported XML.
+
+`source_record_id` is set from the native Sysmon `EventRecordID` when present, because that is the source-native event identity rather than the process or network record identity. If the XML lacks a reliable `EventRecordID`, the collector falls back to the record metadata only when it is genuinely the event identity supplied by the acquisition layer.
+
 Production acquisition is deliberately Windows-only and uses the Windows-supplied `wevtutil` command through a shell-free, isolated adapter. No Windows API is faked on Linux. Linux development and CI use `ReplaySysmonEventSource` with exported XML records. The collector persists only an atomic EventRecordID bookmark, resumes after restarts, and clears stale checkpoints before reconnecting to retained log data. Parser failures use the shared bounded dead-letter queue; sensitive XML fields are not emitted in normal logs.
 
 ### Windows Event Log collector (Phase 2.5)

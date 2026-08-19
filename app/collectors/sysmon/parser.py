@@ -1,14 +1,30 @@
 """Deterministic parser for exported Sysmon Windows Event XML."""
 
+from __future__ import annotations
+
 from datetime import UTC, datetime
+from typing import Any
 from xml.etree import ElementTree as ET
 
 from app.collectors.sysmon.events import SysmonRawRecord
+from app.constants.event_type import EventType
+from app.constants.source_type import SourceType
 from app.exceptions.exceptions import ParserError
 from app.interfaces.parser import Parser
 from app.models.normalized_event import NormalizedEvent
 
-EVENT_TYPES = {1: "process_create", 3: "network_connection", 7: "image_loaded", 8: "remote_thread", 10: "process_access", 11: "file_create", 12: "registry_create", 13: "registry_set", 14: "registry_rename", 22: "dns_query"}
+EVENT_TYPES = {
+    1: EventType.PROCESS_CREATE,
+    3: EventType.NETWORK_CONNECTION,
+    7: EventType.IMAGE_LOAD,
+    8: EventType.REMOTE_THREAD,
+    10: EventType.PROCESS_ACCESS,
+    11: EventType.FILE_CREATE,
+    12: EventType.REGISTRY_CREATE,
+    13: EventType.REGISTRY_SET,
+    14: EventType.REGISTRY_RENAME,
+    22: EventType.DNS_QUERY,
+}
 SUPPORTED_EVENT_IDS = frozenset(EVENT_TYPES)
 _NS = "{http://schemas.microsoft.com/win/2004/08/events/event}"
 
@@ -33,20 +49,42 @@ class SysmonParser(Parser):
             event_id = int(event_id_text)
         except (TypeError, ValueError) as exc:
             raise ParserError("Sysmon XML has invalid EventID") from exc
-        fields = {element.get("Name", ""): self._text(element) or "" for element in root.findall(f"{_NS}EventData/{_NS}Data")}
+        raw_fields = {element.get("Name", ""): self._text(element) or "" for element in root.findall(f"{_NS}EventData/{_NS}Data")}
         hostname = self._text(system.find(f"{_NS}Computer"))
         timestamp = self._timestamp(system.find(f"{_NS}TimeCreated"))
-        record_id = self._integer(self._text(system.find(f"{_NS}EventRecordID"))) or record.record_id
+        native_record_id = self._integer(self._text(system.find(f"{_NS}EventRecordID")))
+        source_record_id = str(native_record_id) if native_record_id is not None else (str(record.record_id) if record.record_id is not None else None)
+        attributes: dict[str, Any] = {**raw_fields, "sysmon_event_id": event_id}
+        if native_record_id is not None or record.record_id is not None:
+            attributes["event_record_id"] = native_record_id if native_record_id is not None else record.record_id
+        if event_id == 1:
+            attributes.pop("Image", None)
+            attributes.pop("CommandLine", None)
+            attributes.pop("User", None)
+        elif event_id in {3, 22}:
+            for key in ("SourceIp", "SourcePort", "DestinationIp", "DestinationPort", "Protocol"):
+                attributes.pop(key, None)
+        elif event_id in {7, 8, 10, 11, 12, 13, 14}:
+            for key in ("Image", "User", "ProcessId", "ProcessGuid", "ParentImage", "ParentCommandLine"):
+                attributes.pop(key, None)
         try:
             return NormalizedEvent(
-                source_type="sysmon", event_type=EVENT_TYPES.get(event_id, "sysmon_unknown"), timestamp=timestamp,
-                hostname=hostname or None, username=self._empty(fields.get("User")),
-                process_name=self._empty(fields.get("Image")), command_line=self._empty(fields.get("CommandLine")),
-                src_ip=self._ip(fields.get("SourceIp")), src_port=self._port(fields.get("SourcePort")),
-                dst_ip=self._ip(fields.get("DestinationIp")), dst_port=self._port(fields.get("DestinationPort")),
-                protocol=self._empty(fields.get("Protocol")), raw_event=record.xml,
+                source_type=SourceType.SYSMON,
+                event_type=EVENT_TYPES.get(event_id, "sysmon_unknown"),
+                timestamp=timestamp,
+                hostname=self._empty(hostname),
+                username=self._empty(raw_fields.get("User")),
+                process_name=self._empty(raw_fields.get("Image")),
+                command_line=self._empty(raw_fields.get("CommandLine")),
+                src_ip=self._ip(raw_fields.get("SourceIp")),
+                src_port=self._port(raw_fields.get("SourcePort")),
+                dst_ip=self._ip(raw_fields.get("DestinationIp")),
+                dst_port=self._port(raw_fields.get("DestinationPort")),
+                protocol=self._empty(raw_fields.get("Protocol")),
+                raw_event=record.xml,
                 metadata={"collector": record.collector, "bookmark": record.bookmark},
-                attributes={**fields, "sysmon_event_id": event_id, "event_record_id": record_id},
+                attributes=attributes,
+                source_record_id=source_record_id,
             )
         except ValueError as exc:
             raise ParserError("Invalid Sysmon event field", {"event_id": event_id}) from exc

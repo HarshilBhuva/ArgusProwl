@@ -7,6 +7,8 @@ from app.collectors.sysmon import (
     ReplaySysmonEventSource, SysmonBookmarkStore, SysmonCollector, SysmonParser,
     SysmonRawRecord,
 )
+from app.constants.event_type import EventType
+from app.constants.source_type import SourceType
 from app.exceptions.exceptions import ParserError
 
 
@@ -20,20 +22,31 @@ def _xml(event_id: int, record_id: int = 1, data: dict[str, str] | None = None) 
 
 
 @pytest.mark.parametrize(("event_id", "event_type"), [
-    (1, "process_create"), (3, "network_connection"), (7, "image_loaded"),
-    (8, "remote_thread"), (10, "process_access"), (11, "file_create"),
-    (12, "registry_create"), (13, "registry_set"), (14, "registry_rename"), (22, "dns_query"),
+    (1, EventType.PROCESS_CREATE), (3, EventType.NETWORK_CONNECTION), (7, EventType.IMAGE_LOAD),
+    (8, EventType.REMOTE_THREAD), (10, EventType.PROCESS_ACCESS), (11, EventType.FILE_CREATE),
+    (12, EventType.REGISTRY_CREATE), (13, EventType.REGISTRY_SET), (14, EventType.REGISTRY_RENAME), (22, EventType.DNS_QUERY),
 ])
 def test_parser_maps_supported_sysmon_events(event_id: int, event_type: str) -> None:
     event = SysmonParser().parse(_xml(event_id, data={
-        "Image": r"C:\\Windows\\cmd.exe", "CommandLine": "cmd /c whoami", "User": "DOMAIN\\alice",
+        "Image": r"C:\Windows\cmd.exe", "CommandLine": "cmd /c whoami", "User": "DOMAIN\\alice",
         "SourceIp": "10.0.0.1", "SourcePort": "1234", "DestinationIp": "10.0.0.2",
         "DestinationPort": "443", "Protocol": "tcp", "Unicode": "Δ",
     }))
-    assert event.source_type == "sysmon" and event.event_type == event_type
+    assert event.source_type == SourceType.SYSMON and event.event_type == event_type
     assert event.hostname == "HOST01" and event.src_ip == "10.0.0.1" and event.dst_port == 443
+    assert event.username == "DOMAIN\\alice" and event.process_name == r"C:\Windows\cmd.exe"
     assert event.attributes["sysmon_event_id"] == event_id and event.attributes["Unicode"] == "Δ"
     assert event.timestamp == datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
+
+
+def test_parser_uses_native_event_record_id_for_source_record_id() -> None:
+    event = SysmonParser().parse(_xml(3, record_id=42, data={"Image": r"C:\Windows\System32\svchost.exe"}))
+    assert event.source_record_id == "42"
+    assert event.attributes["event_record_id"] == 42
+    assert event.attributes["sysmon_event_id"] == 3
+    restored = type(event).from_dict(event.to_dict())
+    assert restored.source_record_id == "42"
+    assert restored.attributes["event_record_id"] == 42
 
 
 def test_parser_handles_unknown_missing_and_malformed_events() -> None:
