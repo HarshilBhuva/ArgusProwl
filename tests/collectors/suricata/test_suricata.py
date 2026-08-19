@@ -378,6 +378,135 @@ def test_suricata_replay_source() -> None:
     replay.close()
 
 
+# 35.13 SOURCE RECORD IDENTITY TESTS
+def test_source_record_id_alert_is_none() -> None:
+    """Suricata alerts have no native record-level identifier."""
+    parser = SuricataParser()
+    event = parser.parse(ALERT_EVE)
+    assert event.source_record_id is None
+    # Original identifiers remain in attributes
+    assert event.attributes["flow_id"] == 123456789
+    assert event.attributes["community_id"] == "1:9/Wp4M1F..."
+
+
+def test_source_record_id_flow_uses_flow_id() -> None:
+    """Flow events use flow_id as source_record_id."""
+    parser = SuricataParser()
+    event = parser.parse(FLOW_EVE)
+    assert event.source_record_id == "987654321"
+
+
+def test_source_record_id_dns_prefers_tx_id() -> None:
+    """DNS events prefer tx_id over flow_id."""
+    parser = SuricataParser()
+    event = parser.parse(DNS_EVE)
+    # DNS_EVE fixture has no tx_id or flow_id, so source_record_id should be None
+    assert event.source_record_id is None
+
+
+def test_source_record_id_http_prefers_tx_id() -> None:
+    """HTTP events prefer tx_id over flow_id."""
+    parser = SuricataParser()
+    event = parser.parse(HTTP_EVE)
+    # HTTP_EVE fixture has no tx_id or flow_id, so source_record_id should be None
+    assert event.source_record_id is None
+
+
+def test_source_record_id_tls_prefers_tx_id() -> None:
+    """TLS events prefer tx_id over flow_id."""
+    parser = SuricataParser()
+    event = parser.parse(TLS_EVE)
+    # TLS_EVE fixture has no tx_id or flow_id, so source_record_id should be None
+    assert event.source_record_id is None
+
+
+def test_source_record_id_ssh_prefers_tx_id() -> None:
+    """SSH events prefer tx_id over flow_id."""
+    parser = SuricataParser()
+    event = parser.parse(SSH_EVE)
+    # SSH_EVE fixture has no tx_id or flow_id, so source_record_id should be None
+    assert event.source_record_id is None
+
+
+def test_source_record_id_fileinfo_prefers_tx_id() -> None:
+    """Fileinfo events prefer tx_id over flow_id."""
+    parser = SuricataParser()
+    event = parser.parse(FILEINFO_EVE)
+    # FILEINFO_EVE has tx_id=1 in nested fileinfo, but top-level tx_id is absent
+    # The parser reads top-level tx_id, so source_record_id should be None
+    assert event.source_record_id is None
+    # The nested tx_id remains in attributes
+    assert event.attributes["fileinfo"]["tx_id"] == 1
+
+
+def test_source_record_id_unknown_is_none() -> None:
+    """Unknown event types have no source_record_id."""
+    parser = SuricataParser()
+    event = parser.parse(UNKNOWN_EVE)
+    assert event.source_record_id is None
+
+
+def test_source_record_id_is_string_and_survives_serialization() -> None:
+    """source_record_id must be a string and survive to_dict/from_dict round-trip."""
+    parser = SuricataParser()
+    event = parser.parse(FLOW_EVE)
+    assert isinstance(event.source_record_id, str)
+    restored = NormalizedEvent.from_dict(event.to_dict())
+    assert restored.source_record_id == event.source_record_id
+
+
+def test_source_record_id_distinct_events_same_flow() -> None:
+    """Events on the same flow with different tx_ids get distinct source_record_ids."""
+    dns_with_tx = json.dumps({
+        "timestamp": "2026-03-15T12:35:00.123+02:00",
+        "event_type": "dns",
+        "src_ip": "192.168.1.100",
+        "src_port": 53535,
+        "dest_ip": "1.1.1.1",
+        "dest_port": 53,
+        "proto": "UDP",
+        "flow_id": 999,
+        "tx_id": 10,
+        "dns": {"type": "query", "rrname": "a.example.com"},
+    })
+    http_with_tx = json.dumps({
+        "timestamp": "2026-03-15T12:35:01.000Z",
+        "event_type": "http",
+        "src_ip": "192.168.1.100",
+        "src_port": 12345,
+        "dest_ip": "93.184.216.34",
+        "dest_port": 80,
+        "proto": "TCP",
+        "flow_id": 999,
+        "tx_id": 20,
+        "http": {"url": "/"},
+    })
+    parser = SuricataParser()
+    dns_event = parser.parse(dns_with_tx)
+    http_event = parser.parse(http_with_tx)
+    assert dns_event.source_record_id == "10"
+    assert http_event.source_record_id == "20"
+    assert dns_event.source_record_id != http_event.source_record_id
+
+
+def test_source_record_id_falls_back_to_flow_id_when_tx_id_missing() -> None:
+    """When tx_id is absent, flow_id is used as fallback for transaction events."""
+    dns_no_tx = json.dumps({
+        "timestamp": "2026-03-15T12:35:00.123+02:00",
+        "event_type": "dns",
+        "src_ip": "192.168.1.100",
+        "src_port": 53535,
+        "dest_ip": "1.1.1.1",
+        "dest_port": 53,
+        "proto": "UDP",
+        "flow_id": 777,
+        "dns": {"type": "query", "rrname": "a.example.com"},
+    })
+    parser = SuricataParser()
+    event = parser.parse(dns_no_tx)
+    assert event.source_record_id == "777"
+
+
 # 35.15 RELIABILITY & COLLECTOR LIFECYCLE
 def test_collector_lifecycle_and_dead_letter(tmp_path: Path) -> None:
     records = [

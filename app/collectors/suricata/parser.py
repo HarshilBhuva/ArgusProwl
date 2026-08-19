@@ -119,16 +119,30 @@ class SuricataParser(Parser):
             metadata.update(record.metadata)
 
         # Determine source_record_id where semantics are appropriate.
-        # - flow: use flow_id
-        # - http/dns/tls/ssh/fileinfo: prefer tx_id, else flow_id
-        # - alert: prefer tx_id, else flow_id
+        # - flow: use flow_id (the flow event IS the flow observation)
+        # - http/dns/tls/ssh/fileinfo: prefer tx_id (transaction-level identity),
+        #   else flow_id (flow-level fallback when transaction ID is absent)
+        # - alert: None (Suricata alerts have no native record-level identifier;
+        #   flow_id identifies the flow, not the specific alert observation)
+        # - unknown: None (no reliable native identity)
         source_record_id: str | None = None
         if raw_event_type == "flow":
-            source_record_id = data.get("flow_id")
+            flow_id = data.get("flow_id")
+            if flow_id is not None:
+                source_record_id = str(flow_id)
         elif raw_event_type in ("http", "dns", "tls", "ssh", "fileinfo"):
-            source_record_id = data.get("tx_id") or data.get("flow_id")
+            tx_id = data.get("tx_id")
+            flow_id = data.get("flow_id")
+            if tx_id is not None:
+                source_record_id = str(tx_id)
+            elif flow_id is not None:
+                source_record_id = str(flow_id)
         elif raw_event_type == "alert":
-            source_record_id = data.get("tx_id") or data.get("flow_id")
+            # Suricata alerts lack a native record-level identifier.
+            # flow_id identifies the flow, not the specific alert.
+            # signature_id/gid identify the rule, not the observation.
+            # Leave source_record_id as None to avoid collision semantics.
+            pass
 
         try:
             return NormalizedEvent(
