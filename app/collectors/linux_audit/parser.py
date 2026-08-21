@@ -5,23 +5,25 @@ import shlex
 from datetime import UTC, datetime
 
 from app.collectors.linux_audit.events import LinuxAuditRawRecord
+from app.constants.event_type import EventType
+from app.constants.source_type import SourceType
 from app.exceptions.exceptions import ParserError
 from app.interfaces.parser import Parser
 from app.models.normalized_event import NormalizedEvent
 
 EVENT_TYPES = {
-    "SYSCALL": "process_execution",
-    "EXECVE": "process_execution",
-    "USER_LOGIN": "authentication",
-    "USER_START": "session_start",
-    "USER_END": "session_end",
-    "USER_ACCT": "account_activity",
-    "USER_CMD": "command_activity",
-    "USER_ROLE_CHANGE": "role_change",
-    "USER_CHAUTHTOK": "credential_activity",
-    "CRED_ACQ": "credential_acquisition",
-    "CRED_REFR": "credential_refresh",
-    "CRED_DISP": "credential_disposal",
+    "SYSCALL": EventType.PROCESS_EXECUTION,
+    "EXECVE": EventType.PROCESS_EXECUTION,
+    "USER_LOGIN": EventType.AUTHENTICATION,
+    "USER_START": EventType.SESSION_START,
+    "USER_END": EventType.SESSION_END,
+    "USER_ACCT": EventType.ACCOUNT_ACTIVITY,
+    "USER_CMD": EventType.COMMAND_ACTIVITY,
+    "USER_ROLE_CHANGE": EventType.ROLE_CHANGE,
+    "USER_CHAUTHTOK": EventType.CREDENTIAL_CHANGE,
+    "CRED_ACQ": EventType.CREDENTIAL_ACQUISITION,
+    "CRED_REFR": EventType.CREDENTIAL_REFRESH,
+    "CRED_DISP": EventType.CREDENTIAL_DISPOSAL,
 }
 _MESSAGE = re.compile(r"msg=audit\((?P<seconds>\d+(?:\.\d+)?):(?P<serial>\d+)\):")
 
@@ -64,17 +66,24 @@ class LinuxAuditParser(Parser):
         command_line = " ".join(arguments[index] for index in sorted(arguments)) or fields.get(
             "cmd"
         )
+        source_record_id = str(serial) if serial is not None else None
+        event_type = self._resolve_event_type(primary, types, fields)
+        raw_payload = records[0].line if len(records) == 1 else [r.line for r in records]
+
         try:
             return NormalizedEvent(
-                source_type="linux_audit",
-                event_type=EVENT_TYPES.get(primary, "linux_audit_unknown"),
+                source_type=SourceType.LINUX_AUDIT,
+                event_type=event_type,
                 timestamp=self._timestamp(records[0].line, records[0].collected_at),
                 hostname=self._empty(fields.get("hostname") or fields.get("node")),
-                username=self._empty(fields.get("acct") or fields.get("uid") or fields.get("auid")),
+                username=self._extract_username(fields),
                 process_name=self._empty(fields.get("exe") or fields.get("comm")),
                 command_line=self._empty(command_line),
-                src_ip=self._ip(fields.get("addr")),
-                raw_event=[record.line for record in records],
+                src_ip=self._ip(fields.get("addr") or fields.get("saddr")),
+                src_port=self._port(fields.get("port") or fields.get("sport")),
+                dst_ip=self._ip(fields.get("dst") or fields.get("daddr")),
+                dst_port=self._port(fields.get("dport")),
+                raw_event=raw_payload,
                 metadata={
                     "collector": records[0].source,
                     "audit_serial": serial,
@@ -88,9 +97,34 @@ class LinuxAuditParser(Parser):
                     "execve_arguments": {str(key): value for key, value in arguments.items()},
                     "audit_key": fields.get("key"),
                 },
+                source_record_id=source_record_id,
             )
         except ValueError as exc:
             raise ParserError("Invalid Linux audit field", {"record_type": primary}) from exc
+
+    _EXEC_SYSCALLS = frozenset({"execve", "execveat", "59", "322", "11"})
+
+    @classmethod
+    def _resolve_event_type(cls, primary: str, types: list[str], fields: dict[str, str]) -> str:
+        if primary == "USER_LOGIN":
+            res = (fields.get("res") or fields.get("result") or "").lower()
+            if res in {"success", "1"}:
+                return EventType.AUTHENTICATION_SUCCESS
+            if res in {"failed", "failure", "0"}:
+                return EventType.AUTHENTICATION_FAILURE
+            return EventType.AUTHENTICATION
+        if "EXECVE" in types:
+            return EventType.PROCESS_EXECUTION
+        if primary == "SYSCALL":
+            syscall_val = (fields.get("syscall") or "").lower().strip()
+            if syscall_val in cls._EXEC_SYSCALLS:
+                return EventType.PROCESS_EXECUTION
+            return "linux_audit_unknown"
+        return EVENT_TYPES.get(primary, "linux_audit_unknown")
+
+    @classmethod
+    def _extract_username(cls, fields: dict[str, str]) -> str | None:
+        return cls._empty(fields.get("acct") or fields.get("user"))
 
     @staticmethod
     def _fields(line: str) -> dict[str, str]:
@@ -127,3 +161,13 @@ class LinuxAuditParser(Parser):
     def _ip(cls, value: str | None) -> str | None:
         value = cls._empty(value)
         return None if value in {None, "localhost", "none"} else value
+
+    @staticmethod
+    def _port(value: str | None) -> int | None:
+        if not value or value in {"-", "?", "0"}:
+            return None
+        try:
+            val = int(value)
+            return val if 0 <= val <= 65535 else None
+        except ValueError:
+            return None
