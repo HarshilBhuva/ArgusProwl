@@ -204,6 +204,51 @@ The bounded `AuditRecordAssembler` is record assembly rather than attack correla
 
 EVE event types are dispatched to semantic `NormalizedEvent` mappings (`alert` → `ids_alert`, `flow` → `network_flow`, `dns` → `dns_query`, `http` → `http_transaction`, `tls` → `tls_connection`, `ssh` → `ssh_activity`, `fileinfo` → `file_observation`, unknown → `suricata_unknown`). Canonical network fields, `flow_id`, `community_id`, and event-specific details are preserved in attributes. Suricata IDS alerts are source telemetry and do **not** automatically become platform `Alert` objects or bypass downstream detection. Malformed JSON records are safely routed to the shared dead-letter queue.
 
+### Phase 3.9 — Cross-Collector Normalization Review
+
+A rigorous cross-collector audit was performed across Zeek, Suricata, Sysmon, Windows Event Log, and Linux Audit to determine which semantics are genuinely shared and which should remain source-specific.
+
+**Normalization Invariants:**
+- `NormalizedEvent` is a semantic contract, not a lowest-common-denominator flattening mechanism.
+- No `UniversalNormalizer` or large conditional tree was introduced. The collector parser remains responsible for interpreting its native schema.
+- Source-specific telemetry remains available in `attributes`.
+- Unknown events are preserved and remain observable.
+- Suricata alerts remain telemetry and do not bypass the Detection Engine.
+
+**Confirmed Common Semantics:**
+- All collectors use canonical `SourceType` and `EventType` constants.
+- All timestamps are UTC-aware `datetime` objects.
+
+**Intentionally Source-Specific Semantics:**
+- **Timestamp parsing:** While semantics are identical (UTC), input formats differ (ISO vs epoch) and implementations are trivial. Kept source-specific.
+- **Network parsing:** Source semantics differ for "empty" values (e.g., `-`, `::`, `0.0.0.0`, `localhost`, `none`). Kept source-specific.
+- **Username handling:** Actor/target semantics differ across sources. Kept source-specific.
+- **Source identity:** Native identity mechanisms differ significantly (e.g., `uid`, `tx_id`, `EventRecordID`, `audit_serial`). Kept source-specific.
+- **Process and Hostname:** Source semantics differ. Kept source-specific.
+
+**Shared Helpers Created:**
+- No shared normalization helper was introduced because the audited semantics are not sufficiently identical.
+
+**Remaining Normalization Debt:**
+- `ConnectionEvent` is still an active runtime dependency for feature engineering and should be migrated to `NormalizedEvent` in a future phase.
+- Tag generation and UID resolution are deferred to later semantic layers.
+
+### Phase 3.10 — Complete Canonical Runtime Migration
+
+The Phase 3 normalization architecture was completed by making `NormalizedEvent` the canonical runtime event contract throughout the downstream feature-engineering and detection pipeline.
+
+**Key Changes:**
+- `ConnectionEvent` was removed as a runtime dependency.
+- Feature engineering and detection now consume `NormalizedEvent` natively.
+- Replay now produces `NormalizedEvent` without conversion.
+- All tests were migrated to use `NormalizedEvent`.
+
+**Final Runtime Contract:**
+- All collectors emit `NormalizedEvent`.
+- Replay emits `NormalizedEvent`.
+- Feature engineering consumes `NormalizedEvent`.
+- Detection consumes `NormalizedEvent`.
+- Detection results are downstream from `NormalizedEvent`.
 
 ### Storage adapter purpose
 

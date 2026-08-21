@@ -10,11 +10,7 @@ from datetime import UTC, datetime, timedelta
 from threading import Lock
 from typing import Any, Callable, TypeVar
 
-from app.models.connection_event import ConnectionEvent
 from app.models.normalized_event import NormalizedEvent
-
-#: Any event type accepted by the sliding window.
-WindowEvent = ConnectionEvent | NormalizedEvent
 
 T = TypeVar("T")
 
@@ -22,8 +18,7 @@ T = TypeVar("T")
 class SlidingWindow:
     """Thread-safe time-based sliding window for event aggregation.
 
-    Accepts both :class:`NormalizedEvent` (canonical) and legacy
-    :class:`ConnectionEvent` instances.
+    Accepts :class:`NormalizedEvent` instances.
 
     Attributes:
         window_size_seconds: Duration of the window in seconds.
@@ -51,10 +46,10 @@ class SlidingWindow:
 
         self._window_size_seconds = window_size_seconds
         self._max_events = max_events
-        self._events: deque[tuple[datetime, WindowEvent]] = deque()
+        self._events: deque[tuple[datetime, NormalizedEvent]] = deque()
         self._lock = Lock()
 
-    def add(self, event: WindowEvent) -> None:
+    def add(self, event: NormalizedEvent) -> None:
         """Add an event to the window.
 
         Thread-safe. Automatically evicts expired events.
@@ -73,7 +68,7 @@ class SlidingWindow:
             # Evict expired events
             self._evict_expired(event_time)
 
-    def get_events(self, reference_time: datetime | None = None) -> list[WindowEvent]:
+    def get_events(self, reference_time: datetime | None = None) -> list[NormalizedEvent]:
         """Get all events currently in the window.
 
         Args:
@@ -109,7 +104,7 @@ class SlidingWindow:
 
     def aggregate(
         self,
-        aggregator: Callable[[list[WindowEvent]], dict[str, Any]],
+        aggregator: Callable[[list[NormalizedEvent]], dict[str, Any]],
         reference_time: datetime | None = None,
     ) -> dict[str, Any]:
         """Apply an aggregation function to events in the window.

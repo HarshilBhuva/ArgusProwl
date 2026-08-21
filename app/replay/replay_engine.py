@@ -94,7 +94,7 @@ class ReplayEngine:
         """Run replay with callback hooks for monitoring.
 
         Args:
-            on_event: Callback for each event (event: ConnectionEvent) -> None.
+            on_event: Callback for each event (event: NormalizedEvent) -> None.
             on_feature_vector: Callback for each feature vector (fv: FeatureVector) -> None.
             on_detection: Callback for each detection (result: DetectionResult) -> None.
             on_alert: Callback for each alert (alert: Alert) -> None.

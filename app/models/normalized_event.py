@@ -41,11 +41,6 @@ class NormalizedEvent:
     schema_version: int = 1
     source_record_id: str | None = None
 
-    @property
-    def event_kind(self) -> str:
-        """Backward-compatible alias for the previous preliminary model."""
-        return self.event_type
-
     def __post_init__(self) -> None:
         if not self.source_type.strip() or not self.event_type.strip():
             raise ValueError("NormalizedEvent source_type and event_type must not be empty.")

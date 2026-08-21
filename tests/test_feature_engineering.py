@@ -25,31 +25,7 @@ from app.feature_engineering.statistics import (
     calculate_rate,
     calculate_std_dev,
 )
-from app.models.connection_event import ConnectionEvent
 from app.models.normalized_event import NormalizedEvent
-
-
-@pytest.fixture
-def sample_event() -> ConnectionEvent:
-    """Create a sample ConnectionEvent for testing."""
-    return ConnectionEvent(
-        event_id=uuid4(),
-        timestamp=datetime.now(UTC),
-        uid="C12345",
-        src_ip="192.168.1.100",
-        src_port=12345,
-        dst_ip="10.0.0.1",
-        dst_port=80,
-        proto="tcp",
-        service="http",
-        duration=1.5,
-        orig_bytes=1024,
-        resp_bytes=2048,
-        conn_state="SF",
-        history="ShADadfF",
-        orig_pkts=10,
-        resp_pkts=8,
-    )
 
 
 @pytest.fixture
@@ -57,7 +33,7 @@ def sample_normalized_event() -> NormalizedEvent:
     """Create a sample NormalizedEvent for testing."""
     return NormalizedEvent(
         source_type="zeek",
-            event_type="network_connection",
+        event_type="network_connection",
         timestamp=datetime.now(UTC),
         src_ip="192.168.1.100",
         src_port=12345,
@@ -79,34 +55,6 @@ def sample_normalized_event() -> NormalizedEvent:
 
 
 @pytest.fixture
-def sample_events() -> list[ConnectionEvent]:
-    """Create multiple sample ConnectionEvents for testing."""
-    base_time = datetime.now(UTC)
-    events = []
-    for i in range(5):
-        event = ConnectionEvent(
-            event_id=uuid4(),
-            timestamp=base_time + timedelta(seconds=i),
-            uid=f"C{i+1}",
-            src_ip="192.168.1.100",
-            src_port=12345 + i,
-            dst_ip=f"10.0.0.{i+1}",
-            dst_port=[80, 443, 22, 8080, 3306][i],
-            proto="tcp",
-            service=["http", "https", "ssh", "http", "mysql"][i],
-            duration=1.0 + i * 0.5,
-            orig_bytes=1024 * (i + 1),
-            resp_bytes=2048 * (i + 1),
-            conn_state="SF",
-            history="ShADadfF",
-            orig_pkts=10 + i,
-            resp_pkts=8 + i,
-        )
-        events.append(event)
-    return events
-
-
-@pytest.fixture
 def sample_normalized_events() -> list[NormalizedEvent]:
     """Create multiple sample NormalizedEvents for testing."""
     base_time = datetime.now(UTC)
@@ -114,7 +62,7 @@ def sample_normalized_events() -> list[NormalizedEvent]:
     for i in range(5):
         event = NormalizedEvent(
             source_type="zeek",
-                event_type="network_connection",
+            event_type="network_connection",
             timestamp=base_time + timedelta(seconds=i),
             src_ip="192.168.1.100",
             src_port=12345 + i,
@@ -239,33 +187,35 @@ class TestSlidingWindow:
         with pytest.raises(ValueError):
             SlidingWindow(window_size_seconds=-5)
 
-    def test_add_and_get_events(self, sample_event: ConnectionEvent) -> None:
+    def test_add_and_get_events(self, sample_normalized_event: NormalizedEvent) -> None:
         """Test adding and retrieving events."""
         window = SlidingWindow(window_size_seconds=60.0)
-        window.add(sample_event)
+        window.add(sample_normalized_event)
         events = window.get_events()
         assert len(events) == 1
-        assert events[0].uid == sample_event.uid
+        assert events[0].attributes["uid"] == sample_normalized_event.attributes["uid"]
 
-    def test_event_eviction(self, sample_event: ConnectionEvent) -> None:
+    def test_event_eviction(self) -> None:
         """Test automatic eviction of expired events."""
         window = SlidingWindow(window_size_seconds=1.0)  # 1 second window
 
         # Add event at time T
-        event1 = ConnectionEvent(
-            event_id=uuid4(),
+        event1 = NormalizedEvent(
+            source_type="zeek",
+            event_type="connection",
             timestamp=datetime.now(UTC),
-            uid="C1",
+            attributes={"uid": "C1"},
             src_ip="192.168.1.1",
         )
         window.add(event1)
 
         # Add event at time T+2 (should evict first)
         time.sleep(0.1)
-        event2 = ConnectionEvent(
-            event_id=uuid4(),
+        event2 = NormalizedEvent(
+            source_type="zeek",
+            event_type="connection",
             timestamp=datetime.now(UTC),
-            uid="C2",
+            attributes={"uid": "C2"},
             src_ip="192.168.1.1",
         )
         window.add(event2)
@@ -273,41 +223,42 @@ class TestSlidingWindow:
         # First event should be evicted
         events = window.get_events()
         assert len(events) == 1
-        assert events[0].uid == "C2"
+        assert events[0].attributes["uid"] == "C2"
 
-    def test_max_events_limit(self, sample_event: ConnectionEvent) -> None:
+    def test_max_events_limit(self) -> None:
         """Test max_events limit enforcement."""
         window = SlidingWindow(window_size_seconds=3600.0, max_events=3)
 
         for i in range(5):
-            event = ConnectionEvent(
-                event_id=uuid4(),
+            event = NormalizedEvent(
+                source_type="zeek",
+                event_type="connection",
                 timestamp=datetime.now(UTC),
-                uid=f"C{i}",
+                attributes={"uid": f"C{i}"},
                 src_ip="192.168.1.1",
             )
             window.add(event)
 
         events = window.get_events()
         assert len(events) == 3
-        assert events[0].uid == "C2"  # First two should be evicted
-        assert events[-1].uid == "C4"
+        assert events[0].attributes["uid"] == "C2"  # First two should be evicted
+        assert events[-1].attributes["uid"] == "C4"
 
-    def test_clear_window(self, sample_event: ConnectionEvent) -> None:
+    def test_clear_window(self, sample_normalized_event: NormalizedEvent) -> None:
         """Test clearing window."""
         window = SlidingWindow(window_size_seconds=60.0)
-        window.add(sample_event)
+        window.add(sample_normalized_event)
         window.clear()
         assert window.is_empty
         assert len(window) == 0
 
-    def test_thread_safety(self, sample_event: ConnectionEvent) -> None:
+    def test_thread_safety(self, sample_normalized_event: NormalizedEvent) -> None:
         """Test thread-safe operations."""
         window = SlidingWindow(window_size_seconds=60.0)
 
         def add_events():
             for _ in range(100):
-                window.add(sample_event)
+                window.add(sample_normalized_event)
 
         threads = [threading.Thread(target=add_events) for _ in range(5)]
         for t in threads:
@@ -318,10 +269,10 @@ class TestSlidingWindow:
         # All events should be present
         assert len(window) == 500
 
-    def test_aggregate(self, sample_events: list[ConnectionEvent]) -> None:
+    def test_aggregate(self, sample_normalized_events: list[NormalizedEvent]) -> None:
         """Test aggregation function."""
         window = SlidingWindow(window_size_seconds=3600.0)
-        for event in sample_events:
+        for event in sample_normalized_events:
             window.add(event)
 
         result = window.aggregate(aggregate_connection_features)
@@ -337,51 +288,51 @@ class TestAggregators:
         result = aggregate_connection_features([])
         assert result == {}
 
-    def test_aggregate_connection_features_single(self, sample_event: ConnectionEvent) -> None:
+    def test_aggregate_connection_features_single(self, sample_normalized_event: NormalizedEvent) -> None:
         """Test aggregation with single event."""
-        result = aggregate_connection_features([sample_event])
+        result = aggregate_connection_features([sample_normalized_event])
         assert result["connection_count"] == 1
         assert result["unique_dst_ports"] == 1
         assert result["unique_dst_ips"] == 1
 
-    def test_aggregate_connection_features_multiple(self, sample_events: list[ConnectionEvent]) -> None:
+    def test_aggregate_connection_features_multiple(self, sample_normalized_events: list[NormalizedEvent]) -> None:
         """Test aggregation with multiple events."""
-        result = aggregate_connection_features(sample_events)
+        result = aggregate_connection_features(sample_normalized_events)
         assert result["connection_count"] == 5
         assert result["unique_dst_ports"] == 5
         assert result["unique_dst_ips"] == 5
         assert result["total_bytes_sent"] > 0
         assert result["connection_rate"] > 0
 
-    def test_aggregate_by_src_ip(self, sample_events: list[ConnectionEvent]) -> None:
+    def test_aggregate_by_src_ip(self, sample_normalized_events: list[NormalizedEvent]) -> None:
         """Test grouping by source IP."""
-        result = aggregate_by_src_ip(sample_events)
+        result = aggregate_by_src_ip(sample_normalized_events)
         assert len(result) == 1
         assert "192.168.1.100" in result
         assert len(result["192.168.1.100"]) == 5
 
-    def test_aggregate_by_dst_port(self, sample_events: list[ConnectionEvent]) -> None:
+    def test_aggregate_by_dst_port(self, sample_normalized_events: list[NormalizedEvent]) -> None:
         """Test grouping by destination port."""
-        result = aggregate_by_dst_port(sample_events)
+        result = aggregate_by_dst_port(sample_normalized_events)
         assert len(result) == 5
         assert 80 in result
         assert 443 in result
 
-    def test_aggregate_by_dst_ip(self, sample_events: list[ConnectionEvent]) -> None:
+    def test_aggregate_by_dst_ip(self, sample_normalized_events: list[NormalizedEvent]) -> None:
         """Test grouping by destination IP."""
-        result = aggregate_by_dst_ip(sample_events)
+        result = aggregate_by_dst_ip(sample_normalized_events)
         assert len(result) == 5
 
 
 class TestFeatureExtractor:
     """Tests for FeatureExtractor class."""
 
-    def test_extract_single_event(self, sample_event: ConnectionEvent) -> None:
+    def test_extract_single_event(self, sample_normalized_event: NormalizedEvent) -> None:
         """Test feature extraction from single event."""
         extractor = FeatureExtractor(window_size_seconds=60.0)
-        vector = extractor.extract(sample_event)
+        vector = extractor.extract(sample_normalized_event)
         assert vector is not None
-        assert vector.src_ip == sample_event.src_ip
+        assert vector.src_ip == sample_normalized_event.src_ip
         assert vector.connection_count == 1
 
     def test_extract_single_normalized_event(self, sample_normalized_event: NormalizedEvent) -> None:
@@ -392,10 +343,10 @@ class TestFeatureExtractor:
         assert vector.src_ip == sample_normalized_event.src_ip
         assert vector.connection_count == 1
 
-    def test_extract_batch(self, sample_events: list[ConnectionEvent]) -> None:
+    def test_extract_batch(self, sample_normalized_events: list[NormalizedEvent]) -> None:
         """Test batch feature extraction."""
         extractor = FeatureExtractor(window_size_seconds=3600.0)
-        vectors = extractor.extract_batch(sample_events)
+        vectors = extractor.extract_batch(sample_normalized_events)
         assert len(vectors) == 5
 
     def test_extract_batch_normalized(self, sample_normalized_events: list[NormalizedEvent]) -> None:
@@ -404,20 +355,22 @@ class TestFeatureExtractor:
         vectors = extractor.extract_batch(sample_normalized_events)
         assert len(vectors) == 5
 
-    def test_window_per_source_ip(self, sample_event: ConnectionEvent) -> None:
+    def test_window_per_source_ip(self) -> None:
         """Test separate windows per source IP."""
         extractor = FeatureExtractor(window_size_seconds=60.0)
 
-        event1 = ConnectionEvent(
-            event_id=uuid4(),
+        event1 = NormalizedEvent(
+            source_type="zeek",
+            event_type="connection",
             timestamp=datetime.now(UTC),
-            uid="C1",
+            attributes={"uid": "C1"},
             src_ip="192.168.1.1",
         )
-        event2 = ConnectionEvent(
-            event_id=uuid4(),
+        event2 = NormalizedEvent(
+            source_type="zeek",
+            event_type="connection",
             timestamp=datetime.now(UTC),
-            uid="C2",
+            attributes={"uid": "C2"},
             src_ip="192.168.1.2",
         )
 
@@ -448,19 +401,19 @@ class TestFeatureExtractor:
 
         assert extractor.active_window_count == 2
 
-    def test_clear_window(self, sample_event: ConnectionEvent) -> None:
+    def test_clear_window(self, sample_normalized_event: NormalizedEvent) -> None:
         """Test clearing specific window."""
         extractor = FeatureExtractor(window_size_seconds=60.0)
-        extractor.extract(sample_event)
+        extractor.extract(sample_normalized_event)
         assert extractor.active_window_count == 1
 
-        extractor.clear_window(sample_event.src_ip)
+        extractor.clear_window(sample_normalized_event.src_ip)
         assert extractor.active_window_count == 0
 
-    def test_clear_all_windows(self, sample_events: list[ConnectionEvent]) -> None:
+    def test_clear_all_windows(self, sample_normalized_events: list[NormalizedEvent]) -> None:
         """Test clearing all windows."""
         extractor = FeatureExtractor(window_size_seconds=3600.0)
-        extractor.extract_batch(sample_events)
+        extractor.extract_batch(sample_normalized_events)
         assert extractor.active_window_count > 0
 
         extractor.clear_all_windows()
@@ -470,11 +423,11 @@ class TestFeatureExtractor:
 class TestFeatureVector:
     """Tests for FeatureVector model."""
 
-    def test_valid_feature_vector(self, sample_event: ConnectionEvent) -> None:
+    def test_valid_feature_vector(self, sample_normalized_event: NormalizedEvent) -> None:
         """Test valid feature vector creation."""
         now = datetime.now(UTC)
         vector = FeatureVector(
-            event_id=sample_event.event_id,
+            event_id=sample_normalized_event.event_id,
             window_start=now,
             window_end=now + timedelta(seconds=60),
             src_ip="192.168.1.1",
@@ -483,46 +436,46 @@ class TestFeatureVector:
         assert vector.connection_count == 10
         assert vector.src_ip == "192.168.1.1"
 
-    def test_invalid_window_times(self, sample_event: ConnectionEvent) -> None:
+    def test_invalid_window_times(self, sample_normalized_event: NormalizedEvent) -> None:
         """Test invalid window times."""
         now = datetime.now(UTC)
         with pytest.raises(ValueError):
             FeatureVector(
-                event_id=sample_event.event_id,
+                event_id=sample_normalized_event.event_id,
                 window_start=now + timedelta(seconds=60),
                 window_end=now,
                 src_ip="192.168.1.1",
             )
 
-    def test_invalid_connection_count(self, sample_event: ConnectionEvent) -> None:
+    def test_invalid_connection_count(self, sample_normalized_event: NormalizedEvent) -> None:
         """Test negative connection count."""
         now = datetime.now(UTC)
         with pytest.raises(ValueError):
             FeatureVector(
-                event_id=sample_event.event_id,
+                event_id=sample_normalized_event.event_id,
                 window_start=now,
                 window_end=now + timedelta(seconds=60),
                 src_ip="192.168.1.1",
                 connection_count=-1,
             )
 
-    def test_invalid_port_concentration(self, sample_event: ConnectionEvent) -> None:
+    def test_invalid_port_concentration(self, sample_normalized_event: NormalizedEvent) -> None:
         """Test invalid port concentration."""
         now = datetime.now(UTC)
         with pytest.raises(ValueError):
             FeatureVector(
-                event_id=sample_event.event_id,
+                event_id=sample_normalized_event.event_id,
                 window_start=now,
                 window_end=now + timedelta(seconds=60),
                 src_ip="192.168.1.1",
                 port_concentration=1.5,
             )
 
-    def test_get_feature(self, sample_event: ConnectionEvent) -> None:
+    def test_get_feature(self, sample_normalized_event: NormalizedEvent) -> None:
         """Test getting custom features."""
         now = datetime.now(UTC)
         vector = FeatureVector(
-            event_id=sample_event.event_id,
+            event_id=sample_normalized_event.event_id,
             window_start=now,
             window_end=now + timedelta(seconds=60),
             src_ip="192.168.1.1",
@@ -531,11 +484,11 @@ class TestFeatureVector:
         assert vector.get_feature("custom_feature") == 42
         assert vector.get_feature("nonexistent", "default") == "default"
 
-    def test_to_dict(self, sample_event: ConnectionEvent) -> None:
+    def test_to_dict(self, sample_normalized_event: NormalizedEvent) -> None:
         """Test conversion to dictionary."""
         now = datetime.now(UTC)
         vector = FeatureVector(
-            event_id=sample_event.event_id,
+            event_id=sample_normalized_event.event_id,
             window_start=now,
             window_end=now + timedelta(seconds=60),
             src_ip="192.168.1.1",

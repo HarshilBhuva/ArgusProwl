@@ -2,7 +2,6 @@
 
 from app.models.alert import Alert
 from app.models.configuration import AppConfiguration, Configuration
-from app.models.connection_event import ConnectionEvent
 from app.models.detection_result import DetectionResult
 from app.models.event import Event
 from app.models.metadata import Metadata
@@ -16,7 +15,6 @@ __all__ = [
     "AppConfiguration",
     "ComponentHealth",
     "Configuration",
-    "ConnectionEvent",
     "DetectionResult",
     "Event",
     "Metadata",
