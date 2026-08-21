@@ -4,22 +4,24 @@ from datetime import UTC, datetime
 from xml.etree import ElementTree as ET
 
 from app.collectors.windows_event_log.events import WindowsEventRawRecord
+from app.constants.event_type import EventType
+from app.constants.source_type import SourceType
 from app.exceptions.exceptions import ParserError
 from app.interfaces.parser import Parser
 from app.models.normalized_event import NormalizedEvent
 
 EVENT_TYPES = {
-    4624: "authentication_success",
-    4625: "authentication_failure",
-    4648: "explicit_credential_logon",
-    4672: "privilege_assignment",
-    4688: "process_create",
-    4697: "service_install",
-    4720: "account_create",
-    4728: "group_membership_change",
-    4732: "group_membership_change",
-    4756: "group_membership_change",
-    1102: "audit_log_cleared",
+    4624: EventType.AUTHENTICATION_SUCCESS,
+    4625: EventType.AUTHENTICATION_FAILURE,
+    4648: EventType.EXPLICIT_CREDENTIAL_LOGON,
+    4672: EventType.PRIVILEGE_ASSIGNMENT,
+    4688: EventType.PROCESS_CREATE,
+    4697: EventType.SERVICE_INSTALL,
+    4720: EventType.ACCOUNT_CREATE,
+    4728: EventType.GROUP_MEMBERSHIP_CHANGE,
+    4732: EventType.GROUP_MEMBERSHIP_CHANGE,
+    4756: EventType.GROUP_MEMBERSHIP_CHANGE,
+    1102: EventType.AUDIT_LOG_CLEARED,
 }
 _NS = "{http://schemas.microsoft.com/win/2004/08/events/event}"
 
@@ -59,17 +61,24 @@ class WindowsEventParser(Parser):
         record_id = (
             self._integer(self._text(system.find(f"{_NS}EventRecordID"))) or record.record_id
         )
+        source_record_id = str(record_id) if record_id is not None else None
         try:
             return NormalizedEvent(
-                source_type="windows_event_log",
+                source_type=SourceType.WINDOWS_EVENT_LOG,
                 event_type=EVENT_TYPES.get(event_id, "windows_unknown"),
                 timestamp=self._timestamp(system.find(f"{_NS}TimeCreated")),
                 hostname=self._empty(self._text(system.find(f"{_NS}Computer"))),
-                username=self._empty(fields.get("SubjectUserName")),
-                process_name=self._empty(fields.get("NewProcessName") or fields.get("ProcessName")),
+                username=self._extract_username(event_id, fields),
+                process_name=self._empty(
+                    fields.get("NewProcessName")
+                    or fields.get("ProcessName")
+                    or fields.get("Image")
+                ),
                 command_line=self._empty(fields.get("CommandLine")),
-                src_ip=self._ip(fields.get("IpAddress")),
-                src_port=self._port(fields.get("IpPort")),
+                src_ip=self._ip(fields.get("IpAddress") or fields.get("SourceAddress")),
+                src_port=self._port(fields.get("IpPort") or fields.get("SourcePort")),
+                dst_ip=self._ip(fields.get("DestinationAddress") or fields.get("DestAddress")),
+                dst_port=self._port(fields.get("DestinationPort") or fields.get("DestPort")),
                 raw_event=record.xml,
                 metadata={
                     **record.metadata,
@@ -78,9 +87,24 @@ class WindowsEventParser(Parser):
                     "collector": record.collector,
                 },
                 attributes={**fields, "windows_event_id": event_id, "event_record_id": record_id},
+                source_record_id=source_record_id,
             )
         except ValueError as exc:
             raise ParserError("Invalid Windows Event Log field", {"event_id": event_id}) from exc
+
+    @classmethod
+    def _extract_username(cls, event_id: int, fields: dict[str, str]) -> str | None:
+        if event_id in {4624, 4625, 4648, 4720, 4728, 4732, 4756}:
+            return cls._empty(
+                fields.get("TargetUserName")
+                or fields.get("SubjectUserName")
+                or fields.get("User")
+            )
+        return cls._empty(
+            fields.get("SubjectUserName")
+            or fields.get("TargetUserName")
+            or fields.get("User")
+        )
 
     @staticmethod
     def _text(element: ET.Element | None) -> str | None:

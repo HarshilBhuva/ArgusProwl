@@ -16,6 +16,8 @@ from app.collectors.windows_event_log import (
 )
 from app.collectors.windows_event_log.config import WindowsEventCollectorConfig
 from app.collectors.windows_event_log.events import StaleWindowsBookmarkError, WindowsEventSource
+from app.constants.event_type import EventType
+from app.constants.source_type import SourceType
 from app.exceptions.exceptions import ParserError
 
 
@@ -32,36 +34,58 @@ def _xml(
 @pytest.mark.parametrize(
     ("event_id", "event_type"),
     [
-        (4624, "authentication_success"),
-        (4625, "authentication_failure"),
-        (4648, "explicit_credential_logon"),
-        (4672, "privilege_assignment"),
-        (4688, "process_create"),
-        (4697, "service_install"),
-        (4720, "account_create"),
-        (4728, "group_membership_change"),
-        (4732, "group_membership_change"),
-        (4756, "group_membership_change"),
-        (1102, "audit_log_cleared"),
+        (4624, EventType.AUTHENTICATION_SUCCESS),
+        (4625, EventType.AUTHENTICATION_FAILURE),
+        (4648, EventType.EXPLICIT_CREDENTIAL_LOGON),
+        (4672, EventType.PRIVILEGE_ASSIGNMENT),
+        (4688, EventType.PROCESS_CREATE),
+        (4697, EventType.SERVICE_INSTALL),
+        (4720, EventType.ACCOUNT_CREATE),
+        (4728, EventType.GROUP_MEMBERSHIP_CHANGE),
+        (4732, EventType.GROUP_MEMBERSHIP_CHANGE),
+        (4756, EventType.GROUP_MEMBERSHIP_CHANGE),
+        (1102, EventType.AUDIT_LOG_CLEARED),
     ],
 )
 def test_parser_maps_supported_event_ids(event_id: int, event_type: str) -> None:
     event = WindowsEventParser().parse(
         WindowsEventRawRecord(
-            _xml(event_id, data={"SubjectUserName": "alice", "Unicode": "Δ"}),
+            _xml(event_id, record_id=20, data={"SubjectUserName": "alice", "Unicode": "Δ"}),
             "Security",
             20,
             metadata={"source": "fixture"},
         )
     )
-    assert event.source_type == "windows_event_log" and event.event_type == event_type
+    assert event.source_type == SourceType.WINDOWS_EVENT_LOG and event.event_type == event_type
     assert event.timestamp == datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
     assert event.hostname == "HOST01" and event.username == "alice"
     assert event.attributes["windows_event_id"] == event_id and event.attributes["Unicode"] == "Δ"
+    assert event.source_record_id == "20"
     assert (
         event.metadata["source"] == "fixture"
         and event.metadata["provider"] == "Microsoft-Windows-Security-Auditing"
     )
+
+
+def test_parser_uses_native_event_record_id_for_source_record_id() -> None:
+    xml_without_record_id = '''<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event">
+ <System><Provider Name="Microsoft-Windows-Security-Auditing"/><EventID>4624</EventID>
+ <TimeCreated SystemTime="2026-01-02T03:04:05.000Z"/>
+ <Channel>Security</Channel><Computer>HOST01</Computer></System><EventData></EventData></Event>'''
+    parser = WindowsEventParser()
+    event_with_id = parser.parse(_xml(4624, record_id=100))
+    assert event_with_id.source_record_id == "100"
+    assert event_with_id.attributes["event_record_id"] == 100
+    assert event_with_id.attributes["windows_event_id"] == 4624
+    assert event_with_id.metadata["channel"] == "Security"
+
+    restored = type(event_with_id).from_dict(event_with_id.to_dict())
+    assert restored.source_record_id == "100"
+    assert restored.attributes["event_record_id"] == 100
+
+    event_without_id = parser.parse(WindowsEventRawRecord(xml_without_record_id, "Security", None))
+    assert event_without_id.source_record_id is None
+    assert event_without_id.attributes.get("event_record_id") is None
 
 
 def test_parser_normalizes_authentication_and_process_fields() -> None:
@@ -82,12 +106,13 @@ def test_parser_normalizes_authentication_and_process_fields() -> None:
         )
     )
     assert (
-        authentication.username == "SYSTEM"
+        authentication.username == "alice"
         and authentication.src_ip == "10.2.3.4"
         and authentication.src_port == 51515
     )
     assert (
         authentication.process_name == "lsass.exe"
+        and authentication.attributes["SubjectUserName"] == "SYSTEM"
         and authentication.attributes["TargetUserName"] == "alice"
     )
     process = parser.parse(
@@ -106,6 +131,28 @@ def test_parser_normalizes_authentication_and_process_fields() -> None:
         process.command_line == "cmd /c whoami"
         and process.attributes["CreatorProcessName"] == r"C:\\Windows\\explorer.exe"
     )
+
+
+def test_username_semantics_for_actor_and_target() -> None:
+    parser = WindowsEventParser()
+    # 4624 Logon: TargetUserName (authenticated user) prioritized over SubjectUserName (requester)
+    auth_event = parser.parse(
+        _xml(4624, data={"SubjectUserName": "SYSTEM", "TargetUserName": "target_user"})
+    )
+    assert auth_event.username == "target_user"
+    assert auth_event.attributes["SubjectUserName"] == "SYSTEM"
+    assert auth_event.attributes["TargetUserName"] == "target_user"
+
+    # 4688 Process Create: SubjectUserName (actor) prioritized
+    process_event = parser.parse(
+        _xml(4688, data={"SubjectUserName": "actor_user", "TargetUserName": "other_user"})
+    )
+    assert process_event.username == "actor_user"
+    assert process_event.attributes["SubjectUserName"] == "actor_user"
+
+    # Missing username fields: username is None
+    no_user_event = parser.parse(_xml(4624, data={}))
+    assert no_user_event.username is None
 
 
 def test_parser_handles_unknown_optional_and_invalid_records() -> None:
