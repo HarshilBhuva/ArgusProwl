@@ -15,6 +15,7 @@ from app.collectors.windows_event_log.events import (
 )
 from app.collectors.windows_event_log.parser import WindowsEventParser
 from app.collectors.windows_event_log.source import WindowsNativeEventSource
+from app.events.event_base import InternalEvent
 from app.exceptions.exceptions import ParserError
 from app.metrics.metrics import Counter, Gauge
 from app.reliability.dead_letter import DeadLetterQueue, DeadLetterRecord
@@ -121,7 +122,7 @@ class WindowsEventCollector(BaseCollector):
                         self._last_event_time = event.timestamp
                         self.windows_lag.set(max(0.0, time.time() - event.timestamp.timestamp()))
                         if self._event_bus is not None:
-                            self._event_bus.publish(event)  # type: ignore[arg-type]
+                            self._event_bus.publish(InternalEvent("NormalizedEvent", self.name, event))
                         if record.record_id is not None:
                             self._bookmarks.save(channel, record.record_id)
                         yield event

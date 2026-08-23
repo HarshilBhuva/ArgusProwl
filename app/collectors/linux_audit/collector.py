@@ -15,6 +15,7 @@ from app.collectors.linux_audit.events import (
 )
 from app.collectors.linux_audit.parser import LinuxAuditParser
 from app.collectors.linux_audit.source import AuditLogFileSource
+from app.events.event_base import InternalEvent
 from app.exceptions.exceptions import ParserError
 from app.metrics.metrics import Counter, Gauge
 from app.reliability.dead_letter import DeadLetterQueue, DeadLetterRecord
@@ -97,7 +98,7 @@ class LinuxAuditCollector(BaseCollector):
             self._last_event_time = event.timestamp
             self.linux_audit_lag.set(max(0.0, time.time() - event.timestamp.timestamp()))
             if self._event_bus is not None:
-                self._event_bus.publish(event)
+                self._event_bus.publish(InternalEvent("NormalizedEvent", self.name, event))
             if timed_out:
                 self.linux_audit_group_timeouts.increment()
             return event

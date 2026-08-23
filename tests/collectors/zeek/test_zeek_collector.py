@@ -10,6 +10,7 @@ from app.collectors.zeek.config import ZeekCollectorConfig
 from app.collectors.zeek.offset import ZeekOffsetStore
 from app.collectors.zeek.tailer import ZeekTailReader
 from app.events.event_bus import EventBus
+from app.events.event_base import InternalEvent
 from app.models.normalized_event import NormalizedEvent
 from app.replay.replay_reader import ReplayReader
 
@@ -27,8 +28,9 @@ class _Capture:
     def __init__(self) -> None:
         self.events: list[NormalizedEvent] = []
 
-    def handle(self, event: NormalizedEvent) -> None:
-        self.events.append(event)
+    def handle(self, event: InternalEvent) -> None:
+        if isinstance(event.payload, NormalizedEvent):
+            self.events.append(event.payload)
 
 
 def test_offset_store(tmp_path: Path) -> None:
@@ -125,7 +127,7 @@ def test_collector_publishes_normalized_events_tracks_errors_and_restarts(tmp_pa
     log_file.write_text("malformed\n" + _line("valid"), encoding="utf-8")
     bus = EventBus()
     capture = _Capture()
-    bus.subscribe("network_connection", capture)
+    bus.subscribe("NormalizedEvent", capture)
     collector = ZeekCollector(event_bus=bus)
     collector.initialize(
         {"log_path": str(log_file), "offset_file": str(offset_file), "poll_interval_sec": 0.001}

@@ -28,6 +28,32 @@ from app.models.configuration import AppConfiguration
 from app.models.system_status import SystemStatus
 from app.services.health_service import HealthService
 from app.storage.sqlite_storage import SQLiteAdapter
+from app.decision_engine.decision_engine import DecisionEngine
+from app.alerting.alert_manager import AlertManager
+from app.feature_engineering.feature_extractor import FeatureExtractor
+from app.models.normalized_event import NormalizedEvent
+from app.models.detection_result import DetectionResult
+from app.models.alert import Alert
+from threading import Thread, Event
+import queue
+import time
+from app.interfaces.event_subscriber import EventSubscriber
+
+
+class _EventBusSubscriber(EventSubscriber):
+    """Subscriber that routes NormalizedEvent objects to the processing queue."""
+
+    def __init__(self, callback: callable) -> None:
+        self._callback = callback
+
+    def handle(self, event: InternalEvent) -> None:
+        """Handle an event from the EventBus."""
+        if isinstance(event.payload, NormalizedEvent):
+            self._callback(event.payload)
+
+    @property
+    def subscriber_name(self) -> str:
+        return "application_processing_queue_subscriber"
 
 
 class Application:
@@ -43,6 +69,9 @@ class Application:
         self._config_manager = ConfigManager()
         self._event_bus: EventBus | None = None
         self._logger = LoggerFactory.get_logger(LogName.CORE)
+        self._processing_thread: Thread | None = None
+        self._shutdown_event = Event()
+        self._event_queue: queue.Queue[NormalizedEvent] = queue.Queue()
 
     def startup(self) -> None:
         if self._running:
@@ -57,6 +86,12 @@ class Application:
             self._running = True
             self._event_bus.publish(InternalEvent(EventType.SYSTEM_STARTUP, "application", {"environment": self._config.environment}))
             self._logger.info("%s started", self._config.app_name)
+            self._start_processing_loop()
+            self._start_collectors()
+
+            # Subscribe to EventBus for NormalizedEvent objects
+            subscriber = _EventBusSubscriber(self._collector_callback)
+            self._event_bus.subscribe("NormalizedEvent", subscriber)
         except Exception as exc:
             self._safe_clear()
             raise LifecycleError("Application startup failed", {"reason": str(exc)}) from exc
@@ -66,6 +101,8 @@ class Application:
             return
         assert self._event_bus is not None
         try:
+            # Signal the processing loop to exit before tearing down dependencies.
+            self._shutdown_event.set()
             # Gracefully stop all collectors before tearing down the event bus.
             try:
                 collector_manager = self._container.resolve(CollectorManager)
@@ -74,6 +111,9 @@ class Application:
                 pass  # Manager not registered yet or already down – proceed.
             self._event_bus.publish(InternalEvent(EventType.SYSTEM_SHUTDOWN, "application", {"uptime_seconds": self.uptime_seconds}))
         finally:
+            # Wait for the processing thread to drain and exit.
+            if self._processing_thread is not None and self._processing_thread.is_alive():
+                self._processing_thread.join(timeout=5.0)
             self._running = False
             self._safe_clear()
             self._logger.info("Application shutdown complete")
@@ -123,6 +163,19 @@ class Application:
             ),
         )
 
+        self._container.register_singleton(
+            FeatureExtractor,
+            lambda: FeatureExtractor(),
+        )
+        self._container.register_singleton(
+            DecisionEngine,
+            lambda: DecisionEngine(),
+        )
+        self._container.register_singleton(
+            AlertManager,
+            lambda: AlertManager(self._container.resolve(AlertDeduplicationEngine)),
+        )
+
     def health_check(self) -> SystemStatus:
         if not self._running:
             raise LifecycleError("Application is not running")
@@ -145,3 +198,57 @@ class Application:
     @property
     def uptime_seconds(self) -> float:
         return (datetime.now(UTC) - self._start_time).total_seconds() if self._start_time else 0.0
+
+    def _start_collectors(self) -> None:
+        """Start all registered collectors and begin event ingestion."""
+        collector_manager = self._container.resolve(CollectorManager)
+        results = collector_manager.start_all()
+        for collector_name, exc in results.items():
+            if exc is not None:
+                self._logger.error("Collector %s failed to start: %s", collector_name, exc)
+
+    def _collector_callback(self, event: NormalizedEvent) -> None:
+        """Callback for collectors to enqueue events for processing."""
+        if not self._shutdown_event.is_set():
+            self._event_queue.put(event)
+
+    def _process_event(self, event: NormalizedEvent) -> None:
+        """Process a single event through the detection pipeline."""
+        try:
+            feature_extractor = self._container.resolve(FeatureExtractor)
+            detection_manager = self._container.resolve(DetectionManager)
+            decision_engine = self._container.resolve(DecisionEngine)
+            alert_manager = self._container.resolve(AlertManager)
+
+            # Feature extraction
+            feature_vector = feature_extractor.extract(event)
+            if feature_vector is None:
+                return
+
+            # Detection
+            detection_results = detection_manager.process_feature_vector(feature_vector)
+            for result in detection_results:
+                # Decision
+                alert = decision_engine.process_detection_result(result)
+                if alert is not None:
+                    alert_manager.send_alert(alert)
+
+        except Exception as exc:
+            self._logger.error("Error processing event: %s", exc, exc_info=True)
+
+    def _processing_loop(self) -> None:
+        """Continuous processing loop for the detection pipeline."""
+        self._logger.info("Starting continuous processing loop")
+        while not self._shutdown_event.is_set():
+            try:
+                event = self._event_queue.get(timeout=0.1)
+                self._process_event(event)
+            except queue.Empty:
+                continue
+            except Exception as exc:
+                self._logger.error("Error in processing loop: %s", exc, exc_info=True)
+
+    def _start_processing_loop(self) -> None:
+        """Start the continuous processing loop in a background thread."""
+        self._processing_thread = Thread(target=self._processing_loop, daemon=True)
+        self._processing_thread.start()

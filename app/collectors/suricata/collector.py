@@ -17,6 +17,7 @@ from app.collectors.suricata.events import (
 )
 from app.collectors.suricata.parser import SuricataParser
 from app.collectors.suricata.source import EveFileSource
+from app.events.event_base import InternalEvent
 from app.exceptions.exceptions import ParserError
 from app.metrics.metrics import Counter, Gauge
 from app.reliability.dead_letter import DeadLetterQueue, DeadLetterRecord
@@ -139,7 +140,7 @@ class SuricataCollector(BaseCollector):
                     self.suricata_lag.set(max(0.0, time.time() - event.timestamp.timestamp()))
 
                     if self._event_bus is not None:
-                        self._event_bus.publish(event)
+                        self._event_bus.publish(InternalEvent("NormalizedEvent", self.name, event))
 
                     if record.inode is not None and record.offset is not None:
                         self._bookmarks.save(record.inode, record.offset)

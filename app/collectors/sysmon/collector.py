@@ -11,6 +11,7 @@ from app.collectors.sysmon.config import SysmonCollectorConfig
 from app.collectors.sysmon.events import StaleBookmarkError, SysmonEventSource, SysmonRawRecord, SysmonSourceError
 from app.collectors.sysmon.parser import SysmonParser
 from app.collectors.sysmon.source import WindowsEventLogSource
+from app.events.event_base import InternalEvent
 from app.exceptions.exceptions import ParserError
 from app.metrics.metrics import Counter, Gauge
 from app.reliability.dead_letter import DeadLetterQueue, DeadLetterRecord
@@ -112,7 +113,7 @@ class SysmonCollector(BaseCollector):
                     self._last_event_time = event.timestamp
                     self.sysmon_lag.set(max(0.0, time.time() - event.timestamp.timestamp()))
                     if self._event_bus is not None:
-                        self._event_bus.publish(event)  # type: ignore[arg-type]
+                        self._event_bus.publish(InternalEvent("NormalizedEvent", self.name, event))
                     if record.record_id is not None:
                         self._bookmarks.save(record.record_id)
                     yield event
