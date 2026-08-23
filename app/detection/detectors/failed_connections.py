@@ -84,13 +84,27 @@ class FailedConnectionsDetector(BaseDetector):
                 f"({failure_ratio*100:.1f}% failure rate)"
             )
 
-            evidence = {
-                "failed_connections": failed_connections,
-                "connection_count": connection_count,
-                "failure_ratio": failure_ratio,
-                "threshold_min_ratio": self._min_failed_ratio,
-                "threshold_min_count": self._min_failed_count,
-            }
+            explanation = (
+                f"High failed connection rate detected. "
+                f"Observed {failed_connections} failed connections "
+                f"({failure_ratio*100:.1f}% failure rate), exceeding thresholds of "
+                f"{self._min_failed_count} failures and {self._min_failed_ratio*100:.1f}% failure ratio."
+            )
+
+            evidence = [
+                {
+                    "field": "failed_connections",
+                    "observed": failed_connections,
+                    "condition": f">= {self._min_failed_count}",
+                    "threshold": self._min_failed_count,
+                },
+                {
+                    "field": "failure_ratio",
+                    "observed": failure_ratio,
+                    "condition": f">= {self._min_failed_ratio}",
+                    "threshold": self._min_failed_ratio,
+                },
+            ]
 
             self._increment_detections()
 
@@ -101,8 +115,26 @@ class FailedConnectionsDetector(BaseDetector):
                 severity=severity,
                 confidence=confidence,
                 description=description,
+                explanation=explanation,
                 evidence=evidence,
+                version=self.version,
             )
+
+        explanation = (
+            f"No abnormal failed connection rate detected. "
+            f"Observed {failed_connections} failed connections "
+            f"({failure_ratio*100:.1f}% failure rate), below thresholds of "
+            f"{self._min_failed_count} failures and {self._min_failed_ratio*100:.1f}% failure ratio."
+        )
+
+        evidence = [
+            {
+                "field": "failed_connections",
+                "observed": failed_connections,
+                "condition": f"< {self._min_failed_count}",
+                "threshold": self._min_failed_count,
+            },
+        ]
 
         return DetectionResult(
             rule_id=self.name,
@@ -111,6 +143,9 @@ class FailedConnectionsDetector(BaseDetector):
             severity=Severity.INFO,
             confidence=0.0,
             description="No abnormal failed connection rate detected",
+            explanation=explanation,
+            evidence=evidence,
+            version=self.version,
         )
 
     def configure(self, config: dict[str, Any]) -> None:

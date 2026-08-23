@@ -81,12 +81,27 @@ class ConnectionFloodDetector(BaseDetector):
                 f"{connection_rate:.1f} conn/sec"
             )
 
-            evidence = {
-                "connection_count": connection_count,
-                "connection_rate": connection_rate,
-                "threshold_min_rate": self._min_connection_rate,
-                "threshold_min_count": self._min_connection_count,
-            }
+            explanation = (
+                f"Connection flood detected due to high connection rate and count. "
+                f"Observed {connection_count} connections at {connection_rate:.1f} conn/sec, "
+                f"exceeding thresholds of {self._min_connection_count} connections "
+                f"and {self._min_connection_rate} conn/sec."
+            )
+
+            evidence = [
+                {
+                    "field": "connection_count",
+                    "observed": connection_count,
+                    "condition": f">= {self._min_connection_count}",
+                    "threshold": self._min_connection_count,
+                },
+                {
+                    "field": "connection_rate",
+                    "observed": connection_rate,
+                    "condition": f">= {self._min_connection_rate}",
+                    "threshold": self._min_connection_rate,
+                },
+            ]
 
             self._increment_detections()
 
@@ -97,8 +112,32 @@ class ConnectionFloodDetector(BaseDetector):
                 severity=severity,
                 confidence=confidence,
                 description=description,
+                explanation=explanation,
                 evidence=evidence,
+                version=self.version,
             )
+
+        explanation = (
+            f"No connection flood detected. "
+            f"Observed {connection_count} connections at {connection_rate:.1f} conn/sec, "
+            f"below thresholds of {self._min_connection_count} connections "
+            f"and {self._min_connection_rate} conn/sec."
+        )
+
+        evidence = [
+            {
+                "field": "connection_count",
+                "observed": connection_count,
+                "condition": f"< {self._min_connection_count}",
+                "threshold": self._min_connection_count,
+            },
+            {
+                "field": "connection_rate",
+                "observed": connection_rate,
+                "condition": f"< {self._min_connection_rate}",
+                "threshold": self._min_connection_rate,
+            },
+        ]
 
         return DetectionResult(
             rule_id=self.name,
@@ -107,6 +146,9 @@ class ConnectionFloodDetector(BaseDetector):
             severity=Severity.INFO,
             confidence=0.0,
             description="No connection flood detected",
+            explanation=explanation,
+            evidence=evidence,
+            version=self.version,
         )
 
     def configure(self, config: dict[str, Any]) -> None:

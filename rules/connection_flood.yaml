@@ -5,6 +5,7 @@ rule_id: connection_flood
 name: "Connection Flood Detection"
 description: "Detects connection flooding and DoS attempts"
 enabled: true
+version: 1
 
 detector: ConnectionFloodDetector
 parameters:

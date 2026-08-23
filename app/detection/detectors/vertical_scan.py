@@ -85,14 +85,33 @@ class VerticalScanDetector(BaseDetector):
                 f"{connection_rate:.1f} conn/sec"
             )
 
-            evidence = {
-                "unique_ports": unique_ports,
-                "connection_rate": connection_rate,
-                "dst_ip": feature_vector.dst_ip,
-                "dst_ports": feature_vector.get_feature("dst_ports_list", []),
-                "threshold_min_ports": self._min_unique_ports,
-                "threshold_min_rate": self._min_connection_rate,
-            }
+            explanation = (
+                f"Vertical scan detected due to multiple ports on a single destination. "
+                f"Observed {unique_ports} unique ports on {feature_vector.dst_ip} at "
+                f"{connection_rate:.1f} conn/sec, exceeding thresholds of "
+                f"{self._min_unique_ports} ports and {self._min_connection_rate} conn/sec."
+            )
+
+            evidence = [
+                {
+                    "field": "unique_dst_ports",
+                    "observed": unique_ports,
+                    "condition": f">= {self._min_unique_ports}",
+                    "threshold": self._min_unique_ports,
+                },
+                {
+                    "field": "unique_dst_ips",
+                    "observed": unique_dst_ips,
+                    "condition": "== 1",
+                    "threshold": 1,
+                },
+                {
+                    "field": "connection_rate",
+                    "observed": connection_rate,
+                    "condition": f">= {self._min_connection_rate}",
+                    "threshold": self._min_connection_rate,
+                },
+            ]
 
             self._increment_detections()
 
@@ -103,8 +122,26 @@ class VerticalScanDetector(BaseDetector):
                 severity=severity,
                 confidence=confidence,
                 description=description,
+                explanation=explanation,
                 evidence=evidence,
+                version=self.version,
             )
+
+        explanation = (
+            f"No vertical scan detected. "
+            f"Observed {unique_ports} unique ports on {feature_vector.dst_ip} at "
+            f"{connection_rate:.1f} conn/sec, below thresholds of "
+            f"{self._min_unique_ports} ports and {self._min_connection_rate} conn/sec."
+        )
+
+        evidence = [
+            {
+                "field": "unique_dst_ports",
+                "observed": unique_ports,
+                "condition": f"< {self._min_unique_ports}",
+                "threshold": self._min_unique_ports,
+            },
+        ]
 
         return DetectionResult(
             rule_id=self.name,
@@ -113,6 +150,9 @@ class VerticalScanDetector(BaseDetector):
             severity=Severity.INFO,
             confidence=0.0,
             description="No vertical scan detected",
+            explanation=explanation,
+            evidence=evidence,
+            version=self.version,
         )
 
     def configure(self, config: dict[str, Any]) -> None:

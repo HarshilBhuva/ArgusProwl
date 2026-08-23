@@ -30,6 +30,8 @@ class BaseDetector(Detector):
         description: str = "",
         enabled: bool = True,
         config: dict[str, Any] | None = None,
+        confidence: float = 0.0,
+        version: int = 1,
     ) -> None:
         """Initialize base detector.
 
@@ -38,11 +40,15 @@ class BaseDetector(Detector):
             description: Detector description.
             enabled: Initial enabled state.
             config: Optional configuration dictionary.
+            confidence: Confidence score in [0.0, 1.0].
+            version: Rule version.
         """
         self._name = name
         self._description = description
         self._enabled = enabled
         self._config = config or {}
+        self._confidence = confidence
+        self._version = version
         self._detections_count = 0
 
     @abstractmethod
@@ -55,6 +61,16 @@ class BaseDetector(Detector):
         Returns:
             DetectionResult describing the outcome.
         """
+
+    @property
+    def confidence(self) -> float:
+        """Return the detector's confidence score."""
+        return self._confidence
+
+    @property
+    def version(self) -> int:
+        """Return the detector's version."""
+        return self._version
 
     def is_enabled(self) -> bool:
         """Return whether this detector is currently active."""

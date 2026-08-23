@@ -5,6 +5,7 @@ rule_id: failed_connections
 name: "Failed Connections Detection"
 description: "Detects high rates of failed connection attempts"
 enabled: true
+version: 1
 
 detector: FailedConnectionsDetector
 parameters:

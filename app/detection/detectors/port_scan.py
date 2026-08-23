@@ -88,13 +88,27 @@ class PortScanDetector(BaseDetector):
                 f"{connection_rate:.1f} conn/sec"
             )
 
-            evidence = {
-                "unique_ports": unique_ports,
-                "connection_rate": connection_rate,
-                "connection_count": connection_count,
-                "threshold_min_ports": self._min_unique_ports,
-                "threshold_min_rate": self._min_connection_rate,
-            }
+            explanation = (
+                f"Port scan detected due to multiple unique ports from a single source. "
+                f"Observed {unique_ports} unique ports at {connection_rate:.1f} conn/sec, "
+                f"exceeding thresholds of {self._min_unique_ports} ports and "
+                f"{self._min_connection_rate} conn/sec."
+            )
+
+            evidence = [
+                {
+                    "field": "unique_dst_ports",
+                    "observed": unique_ports,
+                    "condition": f">= {self._min_unique_ports}",
+                    "threshold": self._min_unique_ports,
+                },
+                {
+                    "field": "connection_rate",
+                    "observed": connection_rate,
+                    "condition": f">= {self._min_connection_rate}",
+                    "threshold": self._min_connection_rate,
+                },
+            ]
 
             self._increment_detections()
 
@@ -105,8 +119,26 @@ class PortScanDetector(BaseDetector):
                 severity=severity,
                 confidence=confidence,
                 description=description,
+                explanation=explanation,
                 evidence=evidence,
+                version=self.version,
             )
+
+        explanation = (
+            f"No port scan detected. "
+            f"Observed {unique_ports} unique ports at {connection_rate:.1f} conn/sec, "
+            f"below thresholds of {self._min_unique_ports} ports and "
+            f"{self._min_connection_rate} conn/sec."
+        )
+
+        evidence = [
+            {
+                "field": "unique_dst_ports",
+                "observed": unique_ports,
+                "condition": f"< {self._min_unique_ports}",
+                "threshold": self._min_unique_ports,
+            },
+        ]
 
         return DetectionResult(
             rule_id=self.name,
@@ -115,6 +147,9 @@ class PortScanDetector(BaseDetector):
             severity=Severity.INFO,
             confidence=0.0,
             description="No port scan detected",
+            explanation=explanation,
+            evidence=evidence,
+            version=self.version,
         )
 
     def configure(self, config: dict[str, Any]) -> None:

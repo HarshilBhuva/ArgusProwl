@@ -33,6 +33,10 @@ class RuleDefinition:
     enabled: bool
     parameters: dict[str, Any]
     path: Path
+    confidence: float = 0.0
+    version: int = 1
+    tactic: str | None = None
+    technique: str | None = None
 
 
 class RuleLoader:
@@ -82,6 +86,11 @@ class RuleLoader:
         detector = data.get("detector")
         enabled = data.get("enabled", True)
         parameters = data.get("parameters", {})
+        confidence = data.get("confidence_threshold", 0.0)
+        version = data.get("version", 1)
+        tactic = data.get("tactic")
+        technique = data.get("technique")
+
         if not isinstance(rule_id, str) or not rule_id:
             raise DetectionError("Rule must contain a non-empty rule_id.", details={"path": str(rule_path)})
         if detector not in self.DETECTORS:
@@ -93,14 +102,30 @@ class RuleLoader:
             raise DetectionError("Rule enabled must be a boolean.", details={"path": str(rule_path)})
         if not isinstance(parameters, dict):
             raise DetectionError("Rule parameters must be a mapping.", details={"path": str(rule_path)})
+        if not isinstance(confidence, (int, float)) or not 0.0 <= confidence <= 1.0:
+            raise DetectionError(
+                "Rule confidence_threshold must be a float in [0.0, 1.0].",
+                details={"path": str(rule_path), "confidence": confidence},
+            )
+        if not isinstance(version, int) or version < 1:
+            raise DetectionError(
+                "Rule version must be a positive integer.",
+                details={"path": str(rule_path), "version": version},
+            )
 
-        return RuleDefinition(rule_id, detector, enabled, parameters, rule_path)
+        return RuleDefinition(rule_id, detector, enabled, parameters, rule_path, confidence, version, tactic, technique)
 
     def create_detector(self, rule: RuleDefinition) -> Detector:
         """Create the detector selected by *rule* with its YAML parameters."""
         detector_class = self.DETECTORS[rule.detector]
         try:
-            detector = detector_class(enabled=rule.enabled, config=rule.parameters, **rule.parameters)
+            detector = detector_class(
+                enabled=rule.enabled,
+                config=rule.parameters,
+                confidence=rule.confidence,
+                version=rule.version,
+                **rule.parameters,
+            )
         except (TypeError, ValueError) as exc:
             raise DetectionError(
                 "Invalid detector parameters.",

@@ -27,11 +27,11 @@ def sample_detection_result() -> DetectionResult:
         severity=Severity.HIGH,
         confidence=0.8,
         description="Port scan detected from 192.168.1.100: 15 unique ports, 2.5 conn/sec",
-        evidence={
-            "src_ip": "192.168.1.100",
-            "unique_ports": 15,
-            "connection_rate": 2.5,
-        },
+        evidence=[
+            {"field": "src_ip", "observed": "192.168.1.100", "condition": "exists"},
+            {"field": "unique_ports", "observed": 15, "condition": ">= 10"},
+            {"field": "connection_rate", "observed": 2.5, "condition": ">= 1.0"},
+        ],
     )
 
 
@@ -45,7 +45,9 @@ def low_confidence_result() -> DetectionResult:
         severity=Severity.HIGH,
         confidence=0.2,
         description="Port scan detected from 192.168.1.100",
-        evidence={"src_ip": "192.168.1.100"},
+        evidence=[
+            {"field": "src_ip", "observed": "192.168.1.100", "condition": "exists"},
+        ],
     )
 
 
@@ -97,8 +99,6 @@ class TestDecisionEngine:
         assert alert1 is not None
 
         # Manually set the last alert time to be outside cooldown
-        src_ip = sample_detection_result.evidence.get("src_ip", "unknown")
-        correlation_key = f"src_ip:{src_ip}"
         alert_key = decision_engine._generate_alert_key(sample_detection_result)
         decision_engine._alert_history[alert_key] = datetime.now(UTC) - timedelta(seconds=120)
 
@@ -132,8 +132,17 @@ class TestDecisionEngine:
 
         evidence = alert.metadata.get("evidence")
         assert evidence is not None
-        assert "decision_engine_version" in evidence
-        assert "processed_at" in evidence
+        # Evidence is a list of structured evidence entries; the last entry is
+        # the decision engine metadata enrichment.
+        assert isinstance(evidence, list)
+        assert any(
+            isinstance(item, dict) and "decision_engine_version" in item
+            for item in evidence
+        )
+        assert any(
+            isinstance(item, dict) and "processed_at" in item
+            for item in evidence
+        )
 
     def test_correlation_groups(
         self, decision_engine: DecisionEngine, sample_detection_result: DetectionResult
@@ -150,7 +159,9 @@ class TestDecisionEngine:
             severity=Severity.MEDIUM,
             confidence=0.7,
             description="Horizontal scan detected from 192.168.1.100",
-            evidence={"src_ip": "192.168.1.100"},
+            evidence=[
+                {"field": "src_ip", "observed": "192.168.1.100", "condition": "exists"},
+            ],
         )
 
         alert2 = decision_engine.process_detection_result(result2)
@@ -200,7 +211,9 @@ class TestDecisionEngine:
                 rule_id="test2",
                 event_id=uuid4(),
                 matched=True,
-                evidence={"src_ip": "10.0.0.1"},
+                evidence=[
+                    {"field": "src_ip", "observed": "10.0.0.1", "condition": "exists"},
+                ],
             ),
         ]
 

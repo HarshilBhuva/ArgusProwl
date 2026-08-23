@@ -154,6 +154,45 @@ The normalization contract establishes the vocabulary and rules for mapping sour
   - `source_record_id`: Native identifier supplied by the telemetry source, when available (e.g., Zeek `uid`, Sysmon `EventRecordID`).
 - **Unknown Event Policy**: The contract explicitly supports unknown/unrecognized source events. Unknown telemetry is not discarded merely because it does not fit the current taxonomy (e.g., `suricata_unknown`).
 
+### Detection Contract — Phase 4.1
+
+Phase 4.1 defines the semantic detection contract without changing the runtime ownership model. The live and replay path remains:
+
+```
+NormalizedEvent → FeatureExtractor → DetectionManager → DetectionResult
+                → DecisionEngine → AlertDeduplicationEngine → AlertManager
+```
+
+`DetectionManager` remains the execution owner. Existing detector classes and the YAML-backed `RuleLoader` remain compatible configuration adapters; no second event bus, scheduler, rule worker, distributed execution layer, or correlation store was introduced.
+
+#### DetectionRule
+
+`app.detection.contract.DetectionRule` is the canonical implementation-independent rule model. Its stable identity is `rule_id` (for example, `TH-NET-C2-001`), which is independent of a process ID, event ID, source record ID, or alert ID. Every rule declares `name`, `description`, positive integer `version`, and `enabled` state. A disabled rule remains loadable, visible, and validatable but must not generate a detection when executed.
+
+Rules carry deterministic detection `severity`, explicit `confidence` in the closed range $[0.0, 1.0]$, classification `tags`, optional MITRE ATT&CK `tactic`, `technique`, and `subtechnique`, optional references, and an optional author/owner. A rule-version change distinguishes edits to conditions, severity, confidence, or declared temporal behavior from an execution-engine implementation change.
+
+`RuleApplicability` limits a rule by canonical `source_types`, `event_types`, `protocols`, hosts, or sensors. It deliberately does not promote vendor fields into `NormalizedEvent`: universal semantics stay canonical, while source-specific data remains addressable as `attributes["QueryName"]` in a condition. Network direction is derived later from canonical endpoint fields and deployment context; it is not added as a `NormalizedEvent` field. This supports inbound attacks, outbound C2/reverse shells/exfiltration, internal lateral movement, and unusual internal connections.
+
+#### Conditions and logical composition
+
+An atomic `Condition` is `{field, operator, value}`. The Phase 4.1 vocabulary is `equals`, `not_equals`, `contains`, `starts_with`, `ends_with`, `regex`, `exists`, `greater_than`, `greater_than_or_equal`, `less_than`, `less_than_or_equal`, `in`, and `not_in`. Rule validation rejects unsupported operators and malformed condition structures deterministically.
+
+Conditions compose structurally with `AND`, `OR`, and `NOT` through `LogicalExpression`; this is not a new expression runtime. `AND` requires every child, `OR` requires at least one child, and `NOT` requires exactly one child. A missing field never silently becomes `false`, zero, or an empty string. Every condition declares `MissingFieldPolicy`; the default `fail_closed` treats a missing field as a non-match, while an explicit policy is required for any other behavior. `exists` tests presence and ignores its `value`.
+
+#### Temporal and stateful semantics
+
+`TemporalSpec` reserves representation for a later stateful engine: `within_seconds`, `min_count`, `group_by`, `ordered`, and an ordered `sequence`. It can describe such intent as five authentication failures from the same `src_ip` in 60 seconds or process creation followed by network activity. Phase 4.1 does **not** implement temporal execution, correlation state storage, a scheduler, or aggregation workers.
+
+#### DetectionResult, evidence, and explainability
+
+`app.models.DetectionResult` remains the single canonical runtime result model and feeds the existing `DecisionEngine`. A result identifies the firing rule, primary `event_id`, optional `contributing_event_ids` for future multi-event rules, UTC creation time, detection severity, normalized confidence, rule version, bounded metadata, structured evidence, and an explanation. It serializes with `to_dict()` and round-trips with `from_dict()`.
+
+Each evidence entry contains `field`, `observed`, and `condition`, with optional event references or expected values. It records enough information to explain a match without embedding unbounded raw telemetry or complete `NormalizedEvent` objects. The `explanation` field supplies the human-readable reason. Source telemetry severity, detection severity, and final alert severity remain separate: no source-specific severity is implicitly treated as a Threat Hunter detection severity.
+
+#### Representation and interoperability decisions
+
+YAML is a serialization/configuration representation consumed by `RuleLoader`; it is not the semantic authority. The same `DetectionRule` contract can later be constructed from YAML, a Sigma importer, or programmatic rules. Sigma is therefore a future interoperability target, not a parser introduced in this phase. YARA remains specialized content matching for file content, memory artifacts, binary artifacts, and malware classification; it is not the event-stream or correlation rule language and is not integrated in Phase 4.1.
+
 ### Streaming reliability (Phase 2.3)
 
 ```

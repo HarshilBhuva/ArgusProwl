@@ -5,6 +5,7 @@ rule_id: long_connection
 name: "Long Connection Detection"
 description: "Detects abnormally long-lived connections"
 enabled: true
+version: 1
 
 detector: LongConnectionDetector
 parameters:

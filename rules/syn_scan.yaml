@@ -5,6 +5,7 @@ rule_id: syn_scan
 name: "SYN Scan Detection"
 description: "Detects SYN scanning attacks with high failure rates"
 enabled: true
+version: 1
 
 detector: SynScanDetector
 parameters:

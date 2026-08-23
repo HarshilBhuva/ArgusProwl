@@ -108,6 +108,29 @@ class LongConnectionDetector(BaseDetector):
 
             self._increment_detections()
 
+            explanation = (
+                f"Long connection detected due to abnormal duration and data transfer. "
+                f"Observed {duration_minutes:.1f} minutes connection duration with "
+                f"{total_mb:.2f} MB transferred, exceeding thresholds of "
+                f"{self._min_duration_seconds/60:.1f} minutes and "
+                f"{self._min_bytes_transferred/(1024*1024):.2f} MB."
+            )
+
+            evidence = [
+                {
+                    "field": "max_duration",
+                    "observed": max_duration,
+                    "condition": f">= {self._min_duration_seconds}",
+                    "threshold": self._min_duration_seconds,
+                },
+                {
+                    "field": "total_bytes",
+                    "observed": total_bytes,
+                    "condition": f">= {self._min_bytes_transferred}",
+                    "threshold": self._min_bytes_transferred,
+                },
+            ]
+
             return DetectionResult(
                 rule_id=self.name,
                 event_id=feature_vector.vector_id,
@@ -115,7 +138,9 @@ class LongConnectionDetector(BaseDetector):
                 severity=severity,
                 confidence=confidence,
                 description=description,
+                explanation=explanation,
                 evidence=evidence,
+                version=self.version,
             )
 
         return DetectionResult(

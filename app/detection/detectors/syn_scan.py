@@ -91,15 +91,33 @@ class SynScanDetector(BaseDetector):
                 f"{failure_ratio*100:.1f}% failure rate"
             )
 
-            evidence = {
-                "syn_count": syn_count,
-                "syn_ratio": syn_ratio,
-                "failed_connections": failed_connections,
-                "failure_ratio": failure_ratio,
-                "connection_count": connection_count,
-                "threshold_min_syn_ratio": self._min_syn_ratio,
-                "threshold_min_syn_count": self._min_syn_count,
-            }
+            explanation = (
+                f"SYN scan detected due to high SYN ratio and failure rate. "
+                f"Observed {syn_count} SYN packets ({syn_ratio*100:.1f}% of connections) "
+                f"with {failure_ratio*100:.1f}% failure rate, exceeding thresholds of "
+                f"{self._min_syn_count} SYN packets and {self._min_syn_ratio*100:.1f}% SYN ratio."
+            )
+
+            evidence = [
+                {
+                    "field": "syn_count",
+                    "observed": syn_count,
+                    "condition": f">= {self._min_syn_count}",
+                    "threshold": self._min_syn_count,
+                },
+                {
+                    "field": "syn_ratio",
+                    "observed": syn_ratio,
+                    "condition": f">= {self._min_syn_ratio}",
+                    "threshold": self._min_syn_ratio,
+                },
+                {
+                    "field": "failure_ratio",
+                    "observed": failure_ratio,
+                    "condition": ">= 0.5",
+                    "threshold": 0.5,
+                },
+            ]
 
             self._increment_detections()
 
@@ -110,8 +128,32 @@ class SynScanDetector(BaseDetector):
                 severity=severity,
                 confidence=confidence,
                 description=description,
+                explanation=explanation,
                 evidence=evidence,
+                version=self.version,
             )
+
+        explanation = (
+            f"No SYN scan detected. "
+            f"Observed {syn_count} SYN packets ({syn_ratio*100:.1f}% of connections) "
+            f"with {failure_ratio*100:.1f}% failure rate, below thresholds of "
+            f"{self._min_syn_count} SYN packets and {self._min_syn_ratio*100:.1f}% SYN ratio."
+        )
+
+        evidence = [
+            {
+                "field": "syn_count",
+                "observed": syn_count,
+                "condition": f"< {self._min_syn_count}",
+                "threshold": self._min_syn_count,
+            },
+            {
+                "field": "syn_ratio",
+                "observed": syn_ratio,
+                "condition": f"< {self._min_syn_ratio}",
+                "threshold": self._min_syn_ratio,
+            },
+        ]
 
         return DetectionResult(
             rule_id=self.name,
@@ -120,6 +162,9 @@ class SynScanDetector(BaseDetector):
             severity=Severity.INFO,
             confidence=0.0,
             description="No SYN scan detected",
+            explanation=explanation,
+            evidence=evidence,
+            version=self.version,
         )
 
     def configure(self, config: dict[str, Any]) -> None:

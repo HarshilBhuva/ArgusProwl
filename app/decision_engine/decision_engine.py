@@ -135,8 +135,15 @@ class DecisionEngine:
             String key for deduplication.
         """
         # Combine rule_id and source IP for deduplication
-        # Extract src_ip from evidence if available
-        src_ip = detection_result.evidence.get("src_ip", "unknown")
+        # Extract src_ip from evidence list if available
+        src_ip = "unknown"
+        for item in detection_result.evidence:
+            if isinstance(item, dict) and item.get("field") in ("src_ip", "source_ip"):
+                src_ip = str(item.get("observed", "unknown"))
+                break
+            if isinstance(item, dict) and "src_ip" in item:
+                src_ip = str(item["src_ip"])
+                break
         key_data = f"{detection_result.rule_id}:{src_ip}"
         return hashlib.sha256(key_data.encode()).hexdigest()[:16]
 
@@ -174,18 +181,21 @@ class DecisionEngine:
 
         return severity
 
-    def _enrich_evidence(self, evidence: dict[str, object]) -> dict[str, object]:
+    def _enrich_evidence(self, evidence: list[dict[str, object]]) -> list[dict[str, object]]:
         """Enrich evidence with additional context.
 
         Args:
-            evidence: Original evidence dictionary.
+            evidence: Original evidence list.
 
         Returns:
-            Enriched evidence dictionary.
+            Enriched evidence list.
         """
-        enriched = evidence.copy() if evidence else {}
-        enriched["decision_engine_version"] = "1.0"
-        enriched["processed_at"] = datetime.now(UTC).isoformat()
+        enriched = list(evidence) if evidence else []
+        enriched.append({
+            "field": "_decision_engine_metadata",
+            "decision_engine_version": "1.0",
+            "processed_at": datetime.now(UTC).isoformat(),
+        })
         return enriched
 
     def _generate_title(self, detection_result: DetectionResult) -> str:
@@ -241,7 +251,13 @@ class DecisionEngine:
             detection_result: Associated detection result.
         """
         # Use source IP as correlation key
-        src_ip = detection_result.evidence.get("src_ip", "unknown")
+        src_ip = "unknown"
+        for item in detection_result.evidence:
+            if not isinstance(item, dict):
+                continue
+            if item.get("field") in ("src_ip", "source_ip") or "src_ip" in item:
+                src_ip = str(item.get("observed", item.get("src_ip", "unknown")))
+                break
         correlation_key = f"src_ip:{src_ip}"
 
         if correlation_key not in self._correlation_groups:

@@ -5,6 +5,7 @@ rule_id: port_scan
 name: "Port Scan Detection"
 description: "Detects port scanning activity from a single source IP"
 enabled: true
+version: 1
 
 detector: PortScanDetector
 parameters:

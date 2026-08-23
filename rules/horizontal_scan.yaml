@@ -5,6 +5,7 @@ rule_id: horizontal_scan
 name: "Horizontal Scan Detection"
 description: "Detects horizontal scanning across multiple destination IPs"
 enabled: true
+version: 1
 
 detector: HorizontalScanDetector
 parameters:

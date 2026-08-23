@@ -84,13 +84,27 @@ class HorizontalScanDetector(BaseDetector):
                 f"{connection_rate:.1f} conn/sec"
             )
 
-            evidence = {
-                "unique_dst_ips": unique_dst_ips,
-                "connection_rate": connection_rate,
-                "dst_port": feature_vector.dst_port,
-                "threshold_min_ips": self._min_unique_dst_ips,
-                "threshold_min_rate": self._min_connection_rate,
-            }
+            explanation = (
+                f"Horizontal scan detected due to multiple destination IPs on the same port. "
+                f"Observed {unique_dst_ips} unique destination IPs at "
+                f"{connection_rate:.1f} conn/sec, exceeding thresholds of "
+                f"{self._min_unique_dst_ips} IPs and {self._min_connection_rate} conn/sec."
+            )
+
+            evidence = [
+                {
+                    "field": "unique_dst_ips",
+                    "observed": unique_dst_ips,
+                    "condition": f">= {self._min_unique_dst_ips}",
+                    "threshold": self._min_unique_dst_ips,
+                },
+                {
+                    "field": "connection_rate",
+                    "observed": connection_rate,
+                    "condition": f">= {self._min_connection_rate}",
+                    "threshold": self._min_connection_rate,
+                },
+            ]
 
             self._increment_detections()
 
@@ -101,8 +115,26 @@ class HorizontalScanDetector(BaseDetector):
                 severity=severity,
                 confidence=confidence,
                 description=description,
+                explanation=explanation,
                 evidence=evidence,
+                version=self.version,
             )
+
+        explanation = (
+            f"No horizontal scan detected. "
+            f"Observed {unique_dst_ips} unique destination IPs at "
+            f"{connection_rate:.1f} conn/sec, below thresholds of "
+            f"{self._min_unique_dst_ips} IPs and {self._min_connection_rate} conn/sec."
+        )
+
+        evidence = [
+            {
+                "field": "unique_dst_ips",
+                "observed": unique_dst_ips,
+                "condition": f"< {self._min_unique_dst_ips}",
+                "threshold": self._min_unique_dst_ips,
+            },
+        ]
 
         return DetectionResult(
             rule_id=self.name,
@@ -111,6 +143,9 @@ class HorizontalScanDetector(BaseDetector):
             severity=Severity.INFO,
             confidence=0.0,
             description="No horizontal scan detected",
+            explanation=explanation,
+            evidence=evidence,
+            version=self.version,
         )
 
     def configure(self, config: dict[str, Any]) -> None:

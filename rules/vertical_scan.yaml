@@ -5,6 +5,7 @@ rule_id: vertical_scan
 name: "Vertical Scan Detection"
 description: "Detects vertical scanning on a single destination IP"
 enabled: true
+version: 1
 
 detector: VerticalScanDetector
 parameters:
