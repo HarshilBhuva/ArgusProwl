@@ -323,6 +323,39 @@ class TestAggregators:
         result = aggregate_by_dst_ip(sample_normalized_events)
         assert len(result) == 5
 
+    def test_conn_state_sf_is_success_not_failure(self) -> None:
+        """SF (normal close) must not be counted as a failed connection."""
+        base = datetime.now(UTC)
+        events = [
+            NormalizedEvent(
+                source_type="zeek",
+                event_type="network_connection",
+                timestamp=base + timedelta(seconds=i),
+                src_ip="192.168.1.100",
+                dst_ip="10.0.0.1",
+                dst_port=80,
+                attributes={"uid": f"SF{i}", "conn_state": "SF"},
+            )
+            for i in range(10)
+        ]
+        result = aggregate_connection_features(events)
+        assert result["connection_count"] == 10
+        assert result["failed_connections"] == 0
+
+    def test_conn_state_oth_is_a_failure(self) -> None:
+        """OTH (partial/unclassifiable) is treated as a failure."""
+        event = NormalizedEvent(
+            source_type="zeek",
+            event_type="network_connection",
+            timestamp=datetime.now(UTC),
+            src_ip="192.168.1.100",
+            dst_ip="10.0.0.1",
+            dst_port=80,
+            attributes={"uid": "OTH1", "conn_state": "OTH"},
+        )
+        result = aggregate_connection_features([event])
+        assert result["failed_connections"] == 1
+
 
 class TestFeatureExtractor:
     """Tests for FeatureExtractor class."""
@@ -418,6 +451,34 @@ class TestFeatureExtractor:
 
         extractor.clear_all_windows()
         assert extractor.active_window_count == 0
+
+    def test_extract_skips_events_without_src_ip(self) -> None:
+        """Events without a source IP must not crash extraction or pool every
+        anonymous observation into a single None-keyed global window.
+        """
+        extractor = FeatureExtractor(window_size_seconds=60.0)
+        anonymous_event = NormalizedEvent(
+            source_type="zeek",
+            event_type="dns_query",
+            timestamp=datetime.now(UTC),
+            src_ip=None,
+            dst_ip="8.8.8.8",
+            dst_port=53,
+            attributes={"uid": "anon1"},
+        )
+        named_event = NormalizedEvent(
+            source_type="zeek",
+            event_type="network_connection",
+            timestamp=datetime.now(UTC),
+            src_ip="192.168.1.100",
+            dst_ip="10.0.0.1",
+            dst_port=80,
+            attributes={"uid": "named1"},
+        )
+        assert extractor.extract(anonymous_event) is None
+        assert extractor.extract(named_event) is not None
+        assert extractor.active_window_count == 1
+        assert None not in extractor.get_active_windows()
 
 
 class TestFeatureVector:

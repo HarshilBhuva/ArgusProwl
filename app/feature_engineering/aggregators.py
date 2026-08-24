@@ -62,9 +62,18 @@ def aggregate_connection_features(events: list[NormalizedEvent]) -> dict[str, An
         if event.src_port and event.src_port > 0:
             src_ports.add(event.src_port)
 
-        # Count failed connections
+        # Count failed connections.  Zeek conn_state semantics:
+        #   SF  - normal close (both FINs observed)        -> success
+        #   S1  - established, no close observed yet       -> still established (not failure)
+        #   S2  - SYN-sent peer close (passive)             -> success in practice
+        #   S3  - SYN-ack sent peer close (active)          -> success in practice
+        #   S0  - SYN-sent, no response                     -> failure
+        #   REJ - rejected (RST seen)                       -> failure
+        #   OTH - partial or unclassifiable                 -> failure
+        # Counting ``SF`` here mis-classified successful TCP teardowns as failures
+        # and inflated ``failed_connections`` for benign traffic.
         conn_state = event.attributes.get("conn_state", "")
-        if conn_state in ("REJ", "S0", "S1", "S2", "S3", "SF"):
+        if conn_state in ("REJ", "S0", "OTH"):
             failed_connections += 1
 
         # Count SYN packets (history contains 'S' for SYN)

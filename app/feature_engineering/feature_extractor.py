@@ -61,6 +61,16 @@ class FeatureExtractor:
         """
         src_ip = event.src_ip
 
+        # Per-source-IP stateful aggregation requires a stable identity.
+        # ``None`` here can occur for telemetry that lacks endpoint information
+        # (DNS queries, ARP events, partial sysmon records), where using ``None``
+        # as a dict key would silently collapse every anonymous observation into a
+        # single global window and distort feature vectors.  Skip such events
+        # here; protocol-specific detectors can still inspect the raw envelope
+        # via ``DetectionRule`` conditions or dedicated detectors.
+        if src_ip is None:
+            return None
+
         # Get or create window for this source IP
         if src_ip not in self._windows:
             self._windows[src_ip] = SlidingWindow(
