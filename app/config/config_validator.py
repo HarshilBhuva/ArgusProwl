@@ -41,6 +41,7 @@ class ConfigValidator:
         self._validate_storage_section(config.get("storage"))
         self._validate_events_section(config.get("events"))
         self._validate_reliability_section(config.get("reliability", {}))
+        self._validate_temporal_section(config.get("temporal", {}))
         self._validate_sysmon_section(config.get("sysmon", {}))
         self._validate_windows_event_log_section(config.get("windows_event_log", {}))
         self._validate_linux_audit_section(config.get("linux_audit", {}))
@@ -186,6 +187,30 @@ class ConfigValidator:
             or deduplication.get("default_cooldown", 300.0) < 0
         ):
             raise ValidationError("reliability.deduplication configuration is invalid.")
+
+    def _validate_temporal_section(self, temporal: Any) -> None:
+        if not isinstance(temporal, dict):
+            raise ValidationError("temporal section must be a dictionary.")
+        if not isinstance(temporal.get("enabled", True), bool):
+            raise ValidationError("temporal.enabled must be a boolean.")
+        max_keys = temporal.get("max_keys", 10000)
+        if not isinstance(max_keys, int) or max_keys <= 0:
+            raise ValidationError("temporal.max_keys must be a positive integer.")
+        max_obs = temporal.get("max_observations_per_key", 1000)
+        if not isinstance(max_obs, int) or max_obs <= 0:
+            raise ValidationError("temporal.max_observations_per_key must be a positive integer.")
+        window = temporal.get("window_duration_seconds", 3600.0)
+        if not isinstance(window, (int, float)) or window <= 0:
+            raise ValidationError("temporal.window_duration_seconds must be positive.")
+        min_obs = temporal.get("min_observations", 10)
+        if not isinstance(min_obs, int) or min_obs < 1:
+            raise ValidationError("temporal.min_observations must be a positive integer.")
+        min_dur = temporal.get("min_duration_seconds", 300.0)
+        if not isinstance(min_dur, (int, float)) or min_dur < 0:
+            raise ValidationError("temporal.min_duration_seconds must be non-negative.")
+        periodicity = temporal.get("periodicity_threshold", 0.7)
+        if not isinstance(periodicity, (int, float)) or not 0.0 <= periodicity <= 1.0:
+            raise ValidationError("temporal.periodicity_threshold must be between 0.0 and 1.0.")
 
     def _validate_sysmon_section(self, sysmon: Any) -> None:
         allowed = {1, 3, 7, 8, 10, 11, 12, 13, 14, 22}

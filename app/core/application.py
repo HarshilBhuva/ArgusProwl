@@ -27,6 +27,8 @@ from app.storage.sqlite_storage import SQLiteAdapter
 from app.decision_engine.decision_engine import DecisionEngine
 from app.alerting.alert_manager import AlertManager
 from app.feature_engineering.feature_extractor import FeatureExtractor
+from app.temporal.engine import TemporalEngine
+from app.detection.detectors.beaconing_detector import BeaconingDetector
 from app.models.normalized_event import NormalizedEvent
 from app.models.detection_result import DetectionResult
 from app.models.alert import Alert
@@ -136,6 +138,16 @@ class Application:
             FeatureExtractor,
             lambda: FeatureExtractor(),
         )
+        # Phase 4.3: Temporal engine for beaconing detection
+        temporal_cfg = self._config.temporal
+        self._container.register_singleton(
+            TemporalEngine,
+            lambda: TemporalEngine(
+                max_keys=temporal_cfg.max_keys,
+                max_observations_per_key=temporal_cfg.max_observations_per_key,
+                window_duration=__import__('datetime').timedelta(seconds=temporal_cfg.window_duration_seconds),
+            ),
+        )
         self._container.register_singleton(
             DecisionEngine,
             lambda: DecisionEngine(),
@@ -148,6 +160,17 @@ class Application:
             AlertManager,
             lambda: AlertManager(self._container.resolve(AlertDeduplicationEngine)),
         )
+        # Phase 4.3: Register beaconing detector if temporal is enabled
+        if temporal_cfg.enabled:
+            self._container.register_singleton(
+                BeaconingDetector,
+                lambda: BeaconingDetector(
+                    temporal_engine=self._container.resolve(TemporalEngine),
+                    min_observations=temporal_cfg.min_observations,
+                    min_duration_seconds=temporal_cfg.min_duration_seconds,
+                    periodicity_threshold=temporal_cfg.periodicity_threshold,
+                ),
+            )
 
     def health_check(self) -> SystemStatus:
         if not self._running:

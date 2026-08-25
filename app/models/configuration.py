@@ -107,6 +107,29 @@ class ReliabilityConfig:
 
 
 @dataclass(slots=True)
+class TemporalConfig:
+    """Temporal detection configuration.
+
+    Attributes:
+        enabled: Whether temporal detection is active.
+        max_keys: Maximum number of (dst_ip, dst_port) keys to track.
+        max_observations_per_key: Maximum observations per key.
+        window_duration_seconds: Time window for analysis.
+        min_observations: Minimum observations for beaconing assessment.
+        min_duration_seconds: Minimum duration for beaconing assessment.
+        periodicity_threshold: Minimum periodicity score to flag.
+    """
+
+    enabled: bool = True
+    max_keys: int = 10000
+    max_observations_per_key: int = 1000
+    window_duration_seconds: float = 3600.0
+    min_observations: int = 10
+    min_duration_seconds: float = 300.0
+    periodicity_threshold: float = 0.7
+
+
+@dataclass(slots=True)
 class SysmonConfig:
     enabled: bool = False
     channel: str = "Microsoft-Windows-Sysmon/Operational"
@@ -173,6 +196,7 @@ class AppConfiguration:
     events: EventsConfig = field(default_factory=EventsConfig)
     ingestion: IngestionConfig = field(default_factory=IngestionConfig)
     reliability: ReliabilityConfig = field(default_factory=ReliabilityConfig)
+    temporal: TemporalConfig = field(default_factory=TemporalConfig)
     sysmon: SysmonConfig = field(default_factory=SysmonConfig)
     windows_event_log: WindowsEventLogConfig = field(default_factory=WindowsEventLogConfig)
     linux_audit: LinuxAuditConfig = field(default_factory=LinuxAuditConfig)

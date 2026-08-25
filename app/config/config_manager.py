@@ -18,6 +18,7 @@ from app.models.configuration import (
     BufferConfig,
     RetryConfig,
     DeduplicationConfig,
+    TemporalConfig,
     SysmonConfig,
     WindowsEventLogConfig,
     LinuxAuditConfig,
@@ -138,6 +139,16 @@ class ConfigManager:
                 default_cooldown=deduplication_data.get("default_cooldown", 300.0),
                 max_fingerprints=deduplication_data.get("max_fingerprints", 10000),
             ),
+        )
+        temporal_data = raw.get("temporal", {})
+        temporal_cfg = TemporalConfig(
+            enabled=temporal_data.get("enabled", True),
+            max_keys=int(temporal_data.get("max_keys", 10000)),
+            max_observations_per_key=int(temporal_data.get("max_observations_per_key", 1000)),
+            window_duration_seconds=float(temporal_data.get("window_duration_seconds", 3600.0)),
+            min_observations=int(temporal_data.get("min_observations", 10)),
+            min_duration_seconds=float(temporal_data.get("min_duration_seconds", 300.0)),
+            periodicity_threshold=float(temporal_data.get("periodicity_threshold", 0.7)),
         )
         sysmon_data = raw.get("sysmon", {})
         sysmon_cfg = SysmonConfig(

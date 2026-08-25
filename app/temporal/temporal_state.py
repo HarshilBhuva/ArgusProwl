@@ -1,0 +1,128 @@
+"""Temporal state model for beaconing detection.
+
+Provides bounded in-memory state tracking for network observations,
+enabling periodicity analysis without persistent storage.
+"""
+
+from __future__ import annotations
+
+from collections import deque
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from threading import Lock
+from typing import Any
+from uuid import UUID
+
+
+@dataclass(frozen=True, slots=True)
+class TemporalObservation:
+    """A single temporal observation of network behavior.
+
+    Attributes:
+        event_id: Unique event identifier.
+        timestamp: UTC timestamp of the observation.
+        dst_ip: Destination IP address.
+        dst_port: Destination port number.
+        src_ip: Source IP address (may be None).
+        process_name: Process name (may be None).
+        protocol: Transport protocol (may be None).
+    """
+
+    event_id: UUID
+    timestamp: datetime
+    dst_ip: str
+    dst_port: int
+    src_ip: str | None = None
+    process_name: str | None = None
+    protocol: str | None = None
+
+
+@dataclass(slots=True)
+class TemporalBucket:
+    """Bounded temporal bucket tracking observations for a single key.
+
+    A key is defined by (dst_ip, dst_port) pair.
+
+    Attributes:
+        key: The (dst_ip, dst_port) tuple identifying this bucket.
+        observations: Bounded deque of observations.
+        max_observations: Maximum observations to retain.
+        window_duration: Time window for analysis.
+        lock: Thread safety lock.
+    """
+
+    key: tuple[str, int]
+    observations: deque[TemporalObservation] = field(default_factory=deque)
+    max_observations: int = 1000
+    window_duration: timedelta = field(default_factory=lambda: timedelta(hours=1))
+    lock: Lock = field(default_factory=Lock, repr=False)
+
+    def add(self, observation: TemporalObservation) -> None:
+        """Add an observation, evicting expired and excess entries.
+
+        Args:
+            observation: The observation to add.
+        """
+        with self.lock:
+            cutoff = observation.timestamp - self.window_duration
+            while self.observations and self.observations[0].timestamp < cutoff:
+                self.observations.popleft()
+            self.observations.append(observation)
+            while len(self.observations) > self.max_observations:
+                self.observations.popleft()
+
+    def get_interval_seconds(self) -> list[float]:
+        """Calculate intervals between consecutive observations in seconds.
+
+        Returns:
+            List of interval durations in seconds.
+        """
+        with self.lock:
+            if len(self.observations) < 2:
+                return []
+            intervals: list[float] = []
+            prev = self.observations[0].timestamp
+            for obs in list(self.observations)[1:]:
+                intervals.append((obs.timestamp - prev).total_seconds())
+                prev = obs.timestamp
+            return intervals
+
+    def get_stats(self) -> dict[str, Any]:
+        """Get statistical summary of observations.
+
+        Returns:
+            Dictionary with statistical metrics.
+        """
+        with self.lock:
+            if not self.observations:
+                return {
+                    "count": 0,
+                    "first_seen": None,
+                    "last_seen": None,
+                    "duration_seconds": 0.0,
+                    "mean_interval": 0.0,
+                    "std_interval": 0.0,
+                    "intervals": [],
+                }
+
+            observations = list(self.observations)
+            first = observations[0].timestamp
+            last = observations[-1].timestamp
+            duration = (last - first).total_seconds()
+            intervals = self.get_interval_seconds()
+
+            from app.feature_engineering.statistics import calculate_mean, calculate_std_dev
+
+            return {
+                "count": len(observations),
+                "first_seen": first.isoformat(),
+                "last_seen": last.isoformat(),
+                "duration_seconds": duration,
+                "mean_interval": calculate_mean(intervals) if intervals else 0.0,
+                "std_interval": calculate_std_dev(intervals) if len(intervals) >= 2 else 0.0,
+                "intervals": intervals[:100],  # Limit for serialization
+            }
+
+    def __len__(self) -> int:
+        with self.lock:
+            return len(self.observations)

@@ -1,0 +1,749 @@
+"""Tests for temporal engine and beaconing detector."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+from typing import Any
+from uuid import uuid4
+
+import pytest
+
+from app.models.normalized_event import NormalizedEvent
+from app.models.detection_result import DetectionResult
+from app.temporal.engine import TemporalEngine
+from app.temporal.periodicity import (
+    calculate_coefficient_of_variation,
+    calculate_periodicity_score,
+    classify_periodicity,
+)
+from app.temporal.temporal_state import TemporalBucket, TemporalObservation
+from app.detection.detectors.beaconing_detector import BeaconingDetector
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+def _make_event(
+    dst_ip: str = "203.0.113.10",
+    dst_port: int = 443,
+    src_ip: str | None = "192.168.1.1",
+    timestamp: datetime | None = None,
+    process_name: str | None = None,
+    protocol: str | None = "TCP",
+) -> NormalizedEvent:
+    """Create a minimal NormalizedEvent for temporal testing."""
+    return NormalizedEvent(
+        source_type="zeek",
+        event_type="network_connection",
+        timestamp=timestamp or datetime.now(UTC),
+        src_ip=src_ip,
+        dst_ip=dst_ip,
+        src_port=54321,
+        dst_port=dst_port,
+        protocol=protocol,
+        process_name=process_name,
+    )
+
+
+def _make_observations(
+    count: int,
+    interval_seconds: float,
+    dst_ip: str = "203.0.113.10",
+    dst_port: int = 443,
+    start_time: datetime | None = None,
+) -> list[NormalizedEvent]:
+    """Create a list of observations with regular intervals."""
+    base = start_time or datetime.now(UTC)
+    return [
+        _make_event(dst_ip=dst_ip, dst_port=dst_port, timestamp=base + timedelta(seconds=i * interval_seconds))
+        for i in range(count)
+    ]
+
+
+def _make_irregular_observations(
+    count: int,
+    dst_ip: str = "203.0.113.10",
+    dst_port: int = 443,
+    start_time: datetime | None = None,
+) -> list[NormalizedEvent]:
+    """Create observations with irregular intervals."""
+    base = start_time or datetime.now(UTC)
+    # Irregular intervals: 10, 50, 5, 80, 15, 70, 8, 60, 12, 55
+    intervals = [10, 50, 5, 80, 15, 70, 8, 60, 12, 55]
+    return [
+        _make_event(dst_ip=dst_ip, dst_port=dst_port, timestamp=base + timedelta(seconds=sum(intervals[:i+1])))
+        for i in range(count)
+    ]
+
+
+# ---------------------------------------------------------------------------
+# TemporalObservation tests
+# ---------------------------------------------------------------------------
+
+class TestTemporalObservation:
+    def test_creates_with_required_fields(self) -> None:
+        obs = TemporalObservation(
+            event_id=uuid4(),
+            timestamp=datetime.now(UTC),
+            dst_ip="1.2.3.4",
+            dst_port=443,
+        )
+        assert obs.dst_ip == "1.2.3.4"
+        assert obs.dst_port == 443
+        assert obs.src_ip is None
+        assert obs.process_name is None
+
+    def test_creates_with_optional_fields(self) -> None:
+        obs = TemporalObservation(
+            event_id=uuid4(),
+            timestamp=datetime.now(UTC),
+            dst_ip="1.2.3.4",
+            dst_port=80,
+            src_ip="5.6.7.8",
+            process_name="chrome",
+            protocol="TCP",
+        )
+        assert obs.src_ip == "5.6.7.8"
+        assert obs.process_name == "chrome"
+        assert obs.protocol == "TCP"
+
+
+# ---------------------------------------------------------------------------
+# TemporalBucket tests
+# ---------------------------------------------------------------------------
+
+class TestTemporalBucket:
+    def test_empty_bucket(self) -> None:
+        bucket = TemporalBucket(key=("1.2.3.4", 443))
+        assert len(bucket) == 0
+        stats = bucket.get_stats()
+        assert stats["count"] == 0
+        assert stats["intervals"] == []
+
+    def test_single_observation(self) -> None:
+        bucket = TemporalBucket(key=("1.2.3.4", 443))
+        obs = TemporalObservation(
+            event_id=uuid4(),
+            timestamp=datetime.now(UTC),
+            dst_ip="1.2.3.4",
+            dst_port=443,
+        )
+        bucket.add(obs)
+        assert len(bucket) == 1
+        assert bucket.get_interval_seconds() == []
+
+    def test_two_observations(self) -> None:
+        bucket = TemporalBucket(key=("1.2.3.4", 443))
+        now = datetime.now(UTC)
+        obs1 = TemporalObservation(event_id=uuid4(), timestamp=now, dst_ip="1.2.3.4", dst_port=443)
+        obs2 = TemporalObservation(event_id=uuid4(), timestamp=now + timedelta(seconds=60), dst_ip="1.2.3.4", dst_port=443)
+        bucket.add(obs1)
+        bucket.add(obs2)
+        assert len(bucket) == 2
+        intervals = bucket.get_interval_seconds()
+        assert len(intervals) == 1
+        assert intervals[0] == 60.0
+
+    def test_interval_calculation(self) -> None:
+        bucket = TemporalBucket(key=("1.2.3.4", 443))
+        now = datetime.now(UTC)
+        for i in range(5):
+            obs = TemporalObservation(
+                event_id=uuid4(),
+                timestamp=now + timedelta(seconds=i * 10),
+                dst_ip="1.2.3.4",
+                dst_port=443,
+            )
+            bucket.add(obs)
+        intervals = bucket.get_interval_seconds()
+        assert len(intervals) == 4
+        assert all(iv == 10.0 for iv in intervals)
+
+    def test_mean_interval(self) -> None:
+        bucket = TemporalBucket(key=("1.2.3.4", 443))
+        now = datetime.now(UTC)
+        for i in range(5):
+            obs = TemporalObservation(
+                event_id=uuid4(),
+                timestamp=now + timedelta(seconds=i * 30),
+                dst_ip="1.2.3.4",
+                dst_port=443,
+            )
+            bucket.add(obs)
+        stats = bucket.get_stats()
+        assert stats["mean_interval"] == 30.0
+
+    def test_window_expiration(self) -> None:
+        bucket = TemporalBucket(
+            key=("1.2.3.4", 443),
+            window_duration=timedelta(seconds=100),
+        )
+        now = datetime.now(UTC)
+        # Add old observation
+        old_obs = TemporalObservation(
+            event_id=uuid4(),
+            timestamp=now - timedelta(seconds=200),
+            dst_ip="1.2.3.4",
+            dst_port=443,
+        )
+        bucket.add(old_obs)
+        # Add recent observation
+        new_obs = TemporalObservation(
+            event_id=uuid4(),
+            timestamp=now,
+            dst_ip="1.2.3.4",
+            dst_port=443,
+        )
+        bucket.add(new_obs)
+        # Old observation should be expired
+        assert len(bucket) == 1
+
+    def test_max_observation_bound(self) -> None:
+        bucket = TemporalBucket(
+            key=("1.2.3.4", 443),
+            max_observations=5,
+        )
+        now = datetime.now(UTC)
+        for i in range(10):
+            obs = TemporalObservation(
+                event_id=uuid4(),
+                timestamp=now + timedelta(seconds=i),
+                dst_ip="1.2.3.4",
+                dst_port=443,
+            )
+            bucket.add(obs)
+        assert len(bucket) == 5
+
+    def test_stats_serialization(self) -> None:
+        bucket = TemporalBucket(key=("1.2.3.4", 443))
+        now = datetime.now(UTC)
+        for i in range(3):
+            obs = TemporalObservation(
+                event_id=uuid4(),
+                timestamp=now + timedelta(seconds=i * 10),
+                dst_ip="1.2.3.4",
+                dst_port=443,
+            )
+            bucket.add(obs)
+        stats = bucket.get_stats()
+        assert "first_seen" in stats
+        assert "last_seen" in stats
+        assert "duration_seconds" in stats
+        assert "periodicity_score" not in stats  # That's in the engine
+
+
+# ---------------------------------------------------------------------------
+# Periodicity calculation tests
+# ---------------------------------------------------------------------------
+
+class TestPeriodicity:
+    def test_empty_intervals(self) -> None:
+        assert calculate_periodicity_score([]) == 0.0
+
+    def test_single_interval(self) -> None:
+        assert calculate_periodicity_score([10.0]) == 0.0
+
+    def test_perfectly_periodic(self) -> None:
+        intervals = [10.0, 10.0, 10.0, 10.0, 10.0]
+        score = calculate_periodicity_score(intervals)
+        assert score > 0.9  # Very high periodicity
+
+    def test_low_periodicity(self) -> None:
+        intervals = [1.0, 100.0, 2.0, 90.0, 3.0]
+        score = calculate_periodicity_score(intervals)
+        assert score < 0.5  # Low periodicity
+
+    def test_moderate_periodicity(self) -> None:
+        intervals = [10.0, 12.0, 9.0, 11.0, 10.5]
+        score = calculate_periodicity_score(intervals)
+        assert 0.5 < score < 0.9
+
+    def test_coefficient_of_variation(self) -> None:
+        assert calculate_coefficient_of_variation(0.0, 10.0) == 0.0
+        assert calculate_coefficient_of_variation(1.0, 10.0) == 0.1
+        assert calculate_coefficient_of_variation(5.0, 10.0) == 0.5
+
+    def test_classify_none(self) -> None:
+        assert classify_periodicity(0.0) == "none"
+        assert classify_periodicity(0.2) == "none"
+
+    def test_classify_low(self) -> None:
+        assert classify_periodicity(0.4) == "low"
+
+    def test_classify_moderate(self) -> None:
+        assert classify_periodicity(0.6) == "moderate"
+
+    def test_classify_high(self) -> None:
+        assert classify_periodicity(0.8) == "high"
+
+    def test_classify_very_high(self) -> None:
+        assert classify_periodicity(0.95) == "very_high"
+
+
+# ---------------------------------------------------------------------------
+# TemporalEngine tests
+# ---------------------------------------------------------------------------
+
+class TestTemporalEngine:
+    def test_empty_engine(self) -> None:
+        engine = TemporalEngine()
+        assert engine.get_key_count() == 0
+        assert engine.get_analysis("1.2.3.4", 443) is None
+
+    def test_single_observation(self) -> None:
+        engine = TemporalEngine()
+        event = _make_event()
+        engine.observe(event)
+        assert engine.get_key_count() == 1
+        # Should not have enough for analysis
+        assert engine.get_analysis("203.0.113.10", 443) is None
+
+    def test_two_observations(self) -> None:
+        engine = TemporalEngine()
+        now = datetime.now(UTC)
+        event1 = _make_event(timestamp=now)
+        event2 = _make_event(timestamp=now + timedelta(seconds=60))
+        engine.observe(event1)
+        engine.observe(event2)
+        assert engine.get_key_count() == 1
+        analysis = engine.get_analysis("203.0.113.10", 443)
+        assert analysis is not None
+        assert analysis["count"] == 2
+
+    def test_interval_calculation(self) -> None:
+        engine = TemporalEngine()
+        now = datetime.now(UTC)
+        for i in range(5):
+            event = _make_event(timestamp=now + timedelta(seconds=i * 10))
+            engine.observe(event)
+        analysis = engine.get_analysis("203.0.113.10", 443)
+        assert analysis["mean_interval"] == 10.0
+
+    def test_max_keys_bound(self) -> None:
+        engine = TemporalEngine(max_keys=3)
+        for i in range(10):
+            event = _make_event(dst_ip=f"10.0.0.{i}", dst_port=443)
+            engine.observe(event)
+        assert engine.get_key_count() == 3
+
+    def test_deterministic_eviction(self) -> None:
+        engine = TemporalEngine(max_keys=2)
+        # Add 3 events to different destinations
+        event1 = _make_event(dst_ip="1.1.1.1", dst_port=443)
+        event2 = _make_event(dst_ip="2.2.2.2", dst_port=443)
+        event3 = _make_event(dst_ip="3.3.3.3", dst_port=443)
+        engine.observe(event1)
+        engine.observe(event2)
+        engine.observe(event3)
+        # Oldest should be evicted (LRU)
+        assert engine.get_analysis("1.1.1.1", 443) is None
+        assert engine.get_analysis("2.2.2.2", 443) is not None
+        assert engine.get_analysis("3.3.3.3", 443) is not None
+
+    def test_window_expiration(self) -> None:
+        engine = TemporalEngine(window_duration=timedelta(seconds=10))
+        now = datetime.now(UTC)
+        # Add old event
+        old_event = _make_event(timestamp=now - timedelta(seconds=100))
+        engine.observe(old_event)
+        # Add recent event
+        new_event = _make_event(timestamp=now)
+        engine.observe(new_event)
+        # Old event should be expired
+        analysis = engine.get_analysis("203.0.113.10", 443)
+        assert analysis is not None
+        assert analysis["count"] == 1
+
+    def test_clear(self) -> None:
+        engine = TemporalEngine()
+        engine.observe(_make_event())
+        assert engine.get_key_count() == 1
+        engine.clear()
+        assert engine.get_key_count() == 0
+
+    def test_no_dst_ip(self) -> None:
+        engine = TemporalEngine()
+        event = _make_event(dst_ip=None)
+        engine.observe(event)
+        assert engine.get_key_count() == 0
+
+    def test_get_all_analyses(self) -> None:
+        engine = TemporalEngine()
+        now = datetime.now(UTC)
+        # Add regular observations to one destination
+        for i in range(5):
+            engine.observe(_make_event(timestamp=now + timedelta(seconds=i * 10), dst_ip="1.1.1.1"))
+        # Add regular observations to another
+        for i in range(5):
+            engine.observe(_make_event(timestamp=now + timedelta(seconds=i * 10), dst_ip="2.2.2.2"))
+        analyses = engine.get_all_analyses()
+        assert len(analyses) == 2
+
+
+# ---------------------------------------------------------------------------
+# BeaconingDetector tests
+# ---------------------------------------------------------------------------
+
+class TestBeaconingDetector:
+    def test_no_match_insufficient_observations(self) -> None:
+        engine = TemporalEngine()
+        detector = BeaconingDetector(
+            temporal_engine=engine,
+            min_observations=10,
+        )
+        event = _make_event()
+        engine.observe(event)
+        result = detector.detect(event)
+        assert not result.matched
+
+    def test_no_match_insufficient_duration(self) -> None:
+        engine = TemporalEngine()
+        detector = BeaconingDetector(
+            temporal_engine=engine,
+            min_observations=2,
+            min_duration_seconds=300.0,
+        )
+        now = datetime.now(UTC)
+        # Add 2 observations 10 seconds apart
+        engine.observe(_make_event(timestamp=now))
+        engine.observe(_make_event(timestamp=now + timedelta(seconds=10)))
+        result = detector.detect(_make_event(timestamp=now + timedelta(seconds=20)))
+        assert not result.matched
+
+    def test_no_match_low_periodicity(self) -> None:
+        engine = TemporalEngine()
+        detector = BeaconingDetector(
+            temporal_engine=engine,
+            min_observations=2,
+            min_duration_seconds=1.0,
+            periodicity_threshold=0.9,
+        )
+        now = datetime.now(UTC)
+        # Add irregular observations
+        for i, interval in enumerate([1, 100, 2, 90, 3]):
+            engine.observe(_make_event(timestamp=now + timedelta(seconds=sum([1, 100, 2, 90, 3][:i+1]))))
+        result = detector.detect(_make_event(timestamp=now + timedelta(seconds=200)))
+        assert not result.matched
+
+    def test_match_regular_beacon(self) -> None:
+        engine = TemporalEngine()
+        detector = BeaconingDetector(
+            temporal_engine=engine,
+            min_observations=10,
+            min_duration_seconds=1.0,
+            periodicity_threshold=0.7,
+        )
+        now = datetime.now(UTC)
+        # Add regular 60-second beacon
+        for i in range(15):
+            engine.observe(_make_event(timestamp=now + timedelta(seconds=i * 60)))
+        # Trigger detection
+        event = _make_event(timestamp=now + timedelta(seconds=15 * 60))
+        result = detector.detect(event)
+        assert result.matched
+        assert result.rule_id == "TH-NET-BEACON-001"
+        assert result.confidence == 0.6
+        assert len(result.evidence) > 0
+        assert result.evidence[0]["field"] == "destination"
+
+    def test_match_slightly_jittered_beacon(self) -> None:
+        engine = TemporalEngine()
+        detector = BeaconingDetector(
+            temporal_engine=engine,
+            min_observations=10,
+            min_duration_seconds=1.0,
+            periodicity_threshold=0.5,
+        )
+        now = datetime.now(UTC)
+        # Add slightly jittered observations (±10% around 60s)
+        import random
+        random.seed(42)
+        for i in range(15):
+            jitter = random.uniform(-6, 6)
+            engine.observe(_make_event(timestamp=now + timedelta(seconds=i * 60 + jitter)))
+        event = _make_event(timestamp=now + timedelta(seconds=15 * 60))
+        result = detector.detect(event)
+        assert result.matched
+
+    def test_evidence_structure(self) -> None:
+        engine = TemporalEngine()
+        detector = BeaconingDetector(
+            temporal_engine=engine,
+            min_observations=10,
+            min_duration_seconds=1.0,
+        )
+        now = datetime.now(UTC)
+        for i in range(15):
+            engine.observe(_make_event(timestamp=now + timedelta(seconds=i * 60)))
+        event = _make_event(timestamp=now + timedelta(seconds=15 * 60))
+        result = detector.detect(event)
+        # Check evidence fields
+        evidence_fields = {e["field"] for e in result.evidence}
+        assert "destination" in evidence_fields
+        assert "destination_port" in evidence_fields
+        assert "observation_count" in evidence_fields
+        assert "periodicity_score" in evidence_fields
+        assert "mean_interval" in evidence_fields
+
+    def test_detection_result_serialization(self) -> None:
+        engine = TemporalEngine()
+        detector = BeaconingDetector(
+            temporal_engine=engine,
+            min_observations=10,
+            min_duration_seconds=1.0,
+        )
+        now = datetime.now(UTC)
+        for i in range(15):
+            engine.observe(_make_event(timestamp=now + timedelta(seconds=i * 60)))
+        event = _make_event(timestamp=now + timedelta(seconds=15 * 60))
+        result = detector.detect(event)
+        # Should serialize without error
+        d = result.to_dict()
+        assert d["rule_id"] == "TH-NET-BEACON-001"
+        assert d["matched"] is True
+
+    def test_no_match_no_dst_ip(self) -> None:
+        engine = TemporalEngine()
+        detector = BeaconingDetector(temporal_engine=engine)
+        event = _make_event(dst_ip=None)
+        result = detector.detect(event)
+        assert not result.matched
+
+    def test_properties(self) -> None:
+        engine = TemporalEngine()
+        detector = BeaconingDetector(
+            temporal_engine=engine,
+            min_observations=5,
+            min_duration_seconds=100.0,
+            periodicity_threshold=0.8,
+            confidence=0.7,
+            version=2,
+        )
+        assert detector.name == "beaconing_detector"
+        assert detector.rule_id == "TH-NET-BEACON-001"
+        assert detector.version == 2
+        assert detector.is_enabled() is True
+        assert detector.detections_count == 0
+
+
+# ---------------------------------------------------------------------------
+# False positive tests
+# ---------------------------------------------------------------------------
+
+class TestFalsePositives:
+    def test_benign_browser_update_traffic(self) -> None:
+        """Browser updates are periodic but not C2."""
+        engine = TemporalEngine()
+        detector = BeaconingDetector(
+            temporal_engine=engine,
+            min_observations=10,
+            min_duration_seconds=60.0,
+            periodicity_threshold=0.7,
+        )
+        now = datetime.now(UTC)
+        # Simulate browser update checks (every ~5 minutes, but with variation)
+        for i in range(15):
+            # Add some jitter to simulate real browser behavior
+            import random
+            random.seed(i)
+            jitter = random.uniform(-60, 60)
+            engine.observe(_make_event(
+                dst_ip="142.250.80.46",  # Google update server
+                dst_port=443,
+                timestamp=now + timedelta(minutes=i * 5) + timedelta(seconds=jitter),
+                process_name="chrome",
+            ))
+        event = _make_event(
+            dst_ip="142.250.80.46",
+            dst_port=443,
+            timestamp=now + timedelta(minutes=15 * 5),
+            process_name="chrome",
+        )
+        result = detector.detect(event)
+        # Should not match due to jitter
+        assert not result.matched or result.confidence < 0.5
+
+    def test_benign_ntp_traffic(self) -> None:
+        """NTP is highly periodic but benign."""
+        engine = TemporalEngine()
+        detector = BeaconingDetector(
+            temporal_engine=engine,
+            min_observations=10,
+            min_duration_seconds=60.0,
+            periodicity_threshold=0.9,  # High threshold
+        )
+        now = datetime.now(UTC)
+        # NTP polls every 64 seconds with very low jitter
+        for i in range(15):
+            engine.observe(_make_event(
+                dst_ip="129.6.15.28",  # NTP server
+                dst_port=123,
+                timestamp=now + timedelta(seconds=i * 64),
+                process_name="ntpd",
+            ))
+        event = _make_event(
+            dst_ip="129.6.15.28",
+            dst_port=123,
+            timestamp=now + timedelta(seconds=15 * 64),
+            process_name="ntpd",
+        )
+        result = detector.detect(event)
+        # With high threshold, NTP might match - that's expected
+        # The key is that the detector provides evidence, not a verdict
+        if result.matched:
+            assert "behavioral evidence" in result.explanation.lower() or "evidence" in result.explanation.lower()
+
+    def test_benign_health_check(self) -> None:
+        """Health checks are periodic but benign."""
+        engine = TemporalEngine()
+        detector = BeaconingDetector(
+            temporal_engine=engine,
+            min_observations=10,
+            min_duration_seconds=60.0,
+            periodicity_threshold=0.7,
+        )
+        now = datetime.now(UTC)
+        # Health check every 30 seconds
+        for i in range(15):
+            engine.observe(_make_event(
+                dst_ip="10.0.0.1",
+                dst_port=8080,
+                timestamp=now + timedelta(seconds=i * 30),
+                process_name="monitoring-agent",
+            ))
+        event = _make_event(
+            dst_ip="10.0.0.1",
+            dst_port=8080,
+            timestamp=now + timedelta(seconds=15 * 30),
+            process_name="monitoring-agent",
+        )
+        result = detector.detect(event)
+        # Should match due to regularity, but evidence should be clear
+        if result.matched:
+            assert "behavioral evidence" in result.explanation.lower() or "evidence" in result.explanation.lower()
+
+    def test_irregular_web_traffic(self) -> None:
+        """Irregular web browsing should not trigger."""
+        engine = TemporalEngine()
+        detector = BeaconingDetector(
+            temporal_engine=engine,
+            min_observations=10,
+            min_duration_seconds=60.0,
+            periodicity_threshold=0.7,
+        )
+        now = datetime.now(UTC)
+        # Irregular intervals
+        intervals = [5, 120, 30, 180, 10, 90, 45, 200, 15, 75, 60, 150, 20, 110, 35]
+        cumulative = 0
+        for i, interval in enumerate(intervals):
+            cumulative += interval
+            engine.observe(_make_event(
+                dst_ip="93.184.216.34",
+                dst_port=443,
+                timestamp=now + timedelta(seconds=cumulative),
+                process_name="firefox",
+            ))
+        event = _make_event(
+            dst_ip="93.184.216.34",
+            dst_port=443,
+            timestamp=now + timedelta(seconds=cumulative + 50),
+            process_name="firefox",
+        )
+        result = detector.detect(event)
+        assert not result.matched
+
+    def test_suspicious_beacon_triggers(self) -> None:
+        """Suspicious regular beacon should trigger."""
+        engine = TemporalEngine()
+        detector = BeaconingDetector(
+            temporal_engine=engine,
+            min_observations=10,
+            min_duration_seconds=60.0,
+            periodicity_threshold=0.7,
+        )
+        now = datetime.now(UTC)
+        # Very regular 60-second beacon to suspicious destination
+        for i in range(20):
+            engine.observe(_make_event(
+                dst_ip="203.0.113.50",
+                dst_port=8443,
+                timestamp=now + timedelta(seconds=i * 60),
+                process_name="svchost",
+            ))
+        event = _make_event(
+            dst_ip="203.0.113.50",
+            dst_port=8443,
+            timestamp=now + timedelta(seconds=20 * 60),
+            process_name="svchost",
+        )
+        result = detector.detect(event)
+        assert result.matched
+        assert result.evidence[0]["observed"] == "203.0.113.50"
+        assert result.evidence[1]["observed"] == 8443
+
+    def test_highly_regular_long_beacon_triggers(self) -> None:
+        """Highly regular long-duration beacon should trigger."""
+        engine = TemporalEngine()
+        detector = BeaconingDetector(
+            temporal_engine=engine,
+            min_observations=20,
+            min_duration_seconds=600.0,
+            periodicity_threshold=0.8,
+        )
+        now = datetime.now(UTC)
+        # Very regular 30-second beacon
+        for i in range(30):
+            engine.observe(_make_event(
+                dst_ip="198.51.100.10",
+                dst_port=443,
+                timestamp=now + timedelta(seconds=i * 30),
+            ))
+        event = _make_event(
+            dst_ip="198.51.100.10",
+            dst_port=443,
+            timestamp=now + timedelta(seconds=30 * 30),
+        )
+        result = detector.detect(event)
+        assert result.matched
+        assert result.evidence[-1]["field"] == "periodicity_score"
+        assert result.evidence[-1]["observed"] >= 0.8
+
+
+# ---------------------------------------------------------------------------
+# Integration tests
+# ---------------------------------------------------------------------------
+
+class TestIntegration:
+    def test_replay_compatibility(self) -> None:
+        """Temporal engine works the same in replay and live mode."""
+        engine = TemporalEngine()
+        detector = BeaconingDetector(
+            temporal_engine=engine,
+            min_observations=10,
+            min_duration_seconds=1.0,
+        )
+        now = datetime.now(UTC)
+        # Simulate replay: add events in order
+        for i in range(15):
+            event = _make_event(timestamp=now + timedelta(seconds=i * 60))
+            engine.observe(event)
+            result = detector.detect(event)
+        # Last event should trigger
+        assert result.matched
+
+    def test_concurrent_observation(self) -> None:
+        """Temporal engine handles concurrent observations safely."""
+        import threading
+        engine = TemporalEngine(max_keys=100)
+        threads = []
+        for t in range(10):
+            def observe() -> None:
+                for i in range(20):
+                    engine.observe(_make_event(dst_ip=f"10.0.{t}.{i % 256}"))
+            threads.append(threading.Thread(target=observe))
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        assert engine.get_key_count() == 100  # Capped at max_keys

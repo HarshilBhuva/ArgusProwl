@@ -70,6 +70,15 @@ Threat Hunter is designed following **Clean Architecture** principles. The core 
 
 11. **Detection (`app/detection/`)**:
     - Detector registry, detection manager, and concrete detector implementations.
+    - YAML-backed rule configuration for easy extension with new detection rules.
+
+12. **Temporal (`app/temporal/`)**:
+    - Bounded in-memory state tracking for beaconing detection.
+    - Periodicity calculation using coefficient of variation.
+    - Thread-safe for concurrent collector access.
+
+13. **Decision Engine (`app/decision_engine/`)**:
+    - Detector registry, detection manager, and concrete detector implementations.
     - Plugin-based architecture for easy extension with new detection rules.
 
 12. **Decision Engine (`app/decision_engine/`)**:
@@ -475,3 +484,37 @@ app/core/application.py
             ├── app/detection/
             └── app/services/
 ```
+
+### Temporal Detection — Phase 4.3
+
+Phase 4.3 introduces a bounded in-memory temporal engine for beaconing detection. The temporal engine tracks network observations by `(dst_ip, dst_port)` key and computes periodicity metrics without persistent storage.
+
+```
+NormalizedEvent → TemporalEngine (bounded sliding window)
+                  → BeaconingDetector
+                  → DetectionResult (behavioral evidence, not verdict)
+                  → DecisionEngine → AlertDeduplicationEngine → AlertManager
+```
+
+**Key design principles:**
+- The temporal engine produces **behavioral signals**, not alerts. It does not assign maliciousness.
+- A high periodicity score is evidence, not proof of C2.
+- State is bounded: max keys, max observations per key, max window duration.
+- Eviction is deterministic (LRU for keys, FIFO for observations within window).
+- Thread-safe for concurrent access from multiple collectors.
+- Replay and live mode use the same temporal logic.
+
+**Periodicity calculation:**
+- Uses coefficient of variation (CV) of inter-observation intervals.
+- Periodicity score = `exp(-3 * CV)`, mapped to `[0.0, 1.0]`.
+- Classification: `none` (<0.3), `low` (<0.5), `moderate` (<0.7), `high` (<0.9), `very_high` (≥0.9).
+
+**Beaconing detector thresholds (configurable):**
+- `min_observations`: Minimum observations required (default: 10).
+- `min_duration_seconds`: Minimum duration for assessment (default: 300s).
+- `periodicity_threshold`: Minimum score to flag (default: 0.7).
+
+**False positive considerations:**
+- Benign periodic traffic (NTP, browser updates, health checks) may trigger.
+- The detector provides structured evidence for analyst review, not an automated verdict.
+- Evidence includes destination, port, observation count, duration, mean interval, dispersion, and periodicity score.
