@@ -19,6 +19,7 @@ from app.models.configuration import (
     RetryConfig,
     DeduplicationConfig,
     TemporalConfig,
+    EndpointCorrelationConfig,
     SysmonConfig,
     WindowsEventLogConfig,
     LinuxAuditConfig,
@@ -150,6 +151,13 @@ class ConfigManager:
             min_duration_seconds=float(temporal_data.get("min_duration_seconds", 300.0)),
             periodicity_threshold=float(temporal_data.get("periodicity_threshold", 0.7)),
         )
+        endpoint_corr_data = raw.get("endpoint_correlation", {})
+        endpoint_corr_cfg = EndpointCorrelationConfig(
+            enabled=endpoint_corr_data.get("enabled", True),
+            correlation_window_seconds=float(endpoint_corr_data.get("correlation_window_seconds", 30.0)),
+            max_processes=int(endpoint_corr_data.get("max_processes", 10000)),
+            max_observations=int(endpoint_corr_data.get("max_observations", 1000)),
+        )
         sysmon_data = raw.get("sysmon", {})
         sysmon_cfg = SysmonConfig(
             enabled=sysmon_data.get("enabled", False),
@@ -197,6 +205,8 @@ class ConfigManager:
             events=events_cfg,
             ingestion=ingestion_cfg,
             reliability=reliability_cfg,
+            temporal=temporal_cfg,
+            endpoint_correlation=endpoint_corr_cfg,
             sysmon=sysmon_cfg,
             windows_event_log=windows_cfg,
             linux_audit=audit_cfg,

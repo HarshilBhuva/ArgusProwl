@@ -110,7 +110,44 @@ class BeaconingDetector(Detector):
             {"field": "periodicity_score", "observed": round(analysis["periodicity_score"], 3), "condition": "greater_than_or_equal"},
         ]
 
+        # Add process identity evidence when available
+        if analysis.get("process_name"):
+            evidence.append({"field": "process_name", "observed": analysis["process_name"], "condition": "equals"})
+        if analysis.get("pid") is not None:
+            evidence.append({"field": "process_id", "observed": analysis["pid"], "condition": "equals"})
+        if analysis.get("username"):
+            evidence.append({"field": "username", "observed": analysis["username"], "condition": "equals"})
+        if analysis.get("hostname"):
+            evidence.append({"field": "hostname", "observed": analysis["hostname"], "condition": "equals"})
+        if analysis.get("direction"):
+            evidence.append({"field": "direction", "observed": analysis["direction"], "condition": "equals"})
+        if analysis.get("command_line"):
+            evidence.append({"field": "command_line", "observed": analysis["command_line"], "condition": "equals"})
+
         self._detections_count += 1
+
+        # Build explanation with process context when available
+        dest = f"{analysis['key'][0]}:{analysis['key'][1]}"
+        if analysis.get("process_name"):
+            process_ctx = f"Process {analysis['process_name']}"
+            if analysis.get("pid") is not None:
+                process_ctx += f" (PID {analysis['pid']})"
+            if analysis.get("username"):
+                process_ctx += f", user {analysis['username']}"
+            if analysis.get("hostname"):
+                process_ctx += f" on {analysis['hostname']}"
+            explanation = (
+                f"{process_ctx} generated repeated connections to {dest} "
+                f"exhibiting {analysis['periodicity_classification']} temporal regularity "
+                f"(mean interval {analysis['mean_interval']:.2f}s). "
+                f"This is behavioral evidence of possible beaconing, not proof of C2."
+            )
+        else:
+            explanation = (
+                f"Destination {dest} shows {analysis['periodicity_classification']} periodicity "
+                f"with mean interval {analysis['mean_interval']:.2f}s. "
+                f"This is behavioral evidence of possible beaconing, not proof of C2."
+            )
 
         return DetectionResult(
             rule_id=self.rule_id,
@@ -119,16 +156,10 @@ class BeaconingDetector(Detector):
             confidence=self._confidence,
             description=(
                 f"Suspicious periodic behavior detected: {analysis['count']} observations "
-                f"to {analysis['key'][0]}:{analysis['key'][1]} over "
-                f"{analysis['duration_seconds']:.0f}s with periodicity score "
+                f"to {dest} over {analysis['duration_seconds']:.0f}s with periodicity score "
                 f"{analysis['periodicity_score']:.3f} ({analysis['periodicity_classification']})"
             ),
-            explanation=(
-                f"Destination {analysis['key'][0]}:{analysis['key'][1]} shows "
-                f"{analysis['periodicity_classification']} periodicity with mean interval "
-                f"{analysis['mean_interval']:.2f}s. This is behavioral evidence of "
-                f"possible beaconing, not proof of C2."
-            ),
+            explanation=explanation,
             evidence=evidence,
             version=self._version,
         )

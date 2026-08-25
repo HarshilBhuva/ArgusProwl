@@ -175,6 +175,23 @@ class LinuxAuditConfig:
 
 
 @dataclass(slots=True)
+class EndpointCorrelationConfig:
+    """Endpoint correlation configuration.
+
+    Attributes:
+        enabled: Whether endpoint correlation is active.
+        correlation_window_seconds: Time window for correlating process and network events.
+        max_processes: Maximum tracked process identities.
+        max_observations: Maximum network observations per key.
+    """
+
+    enabled: bool = True
+    correlation_window_seconds: float = 30.0
+    max_processes: int = 10000
+    max_observations: int = 1000
+
+
+@dataclass(slots=True)
 class AppConfiguration:
     """Top-level application configuration container.
 
@@ -197,6 +214,7 @@ class AppConfiguration:
     ingestion: IngestionConfig = field(default_factory=IngestionConfig)
     reliability: ReliabilityConfig = field(default_factory=ReliabilityConfig)
     temporal: TemporalConfig = field(default_factory=TemporalConfig)
+    endpoint_correlation: EndpointCorrelationConfig = field(default_factory=EndpointCorrelationConfig)
     sysmon: SysmonConfig = field(default_factory=SysmonConfig)
     windows_event_log: WindowsEventLogConfig = field(default_factory=WindowsEventLogConfig)
     linux_audit: LinuxAuditConfig = field(default_factory=LinuxAuditConfig)

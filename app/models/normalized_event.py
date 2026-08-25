@@ -31,6 +31,7 @@ class NormalizedEvent:
     protocol: str | None = None
     username: str | None = None
     process_name: str | None = None
+    pid: int | None = None
     command_line: str | None = None
     severity: Severity = Severity.INFO
     raw_event: str | list[str] | dict[str, Any] | None = None
@@ -72,7 +73,7 @@ class NormalizedEvent:
             "sensor": self.sensor, "src_ip": self.src_ip, "src_port": self.src_port,
             "dst_ip": self.dst_ip, "dst_port": self.dst_port, "protocol": self.protocol,
             "username": self.username, "process_name": self.process_name,
-            "command_line": self.command_line, "severity": self.severity.value,
+            "pid": self.pid, "command_line": self.command_line, "severity": self.severity.value,
             "raw_event": copy.deepcopy(self.raw_event), "metadata": copy.deepcopy(self.metadata), "tags": list(self.tags),
             "attributes": copy.deepcopy(self.attributes), "source_record_id": self.source_record_id,
         }

@@ -67,7 +67,12 @@ class TemporalEngine:
             dst_port=event.dst_port or 0,
             src_ip=event.src_ip,
             process_name=event.process_name,
+            pid=getattr(event, 'pid', None),
+            username=event.username,
+            hostname=event.hostname,
             protocol=event.protocol,
+            direction=event.attributes.get("direction") if event.attributes else None,
+            command_line=event.command_line,
         )
 
         with self._lock:
@@ -114,12 +119,26 @@ class TemporalEngine:
             periodicity_score = calculate_periodicity_score(intervals)
             classification = classify_periodicity(periodicity_score)
 
-            return {
+            # Extract process identity from most recent observation
+            observations = list(bucket.observations)
+            latest = observations[-1] if observations else None
+
+            result: dict[str, Any] = {
                 **stats,
                 "periodicity_score": periodicity_score,
                 "periodicity_classification": classification,
                 "key": list(bucket.key),
             }
+
+            if latest is not None:
+                result["process_name"] = latest.process_name
+                result["pid"] = latest.pid
+                result["username"] = latest.username
+                result["hostname"] = latest.hostname
+                result["direction"] = latest.direction
+                result["command_line"] = latest.command_line
+
+            return result
 
     def get_all_analyses(self) -> list[dict[str, Any]]:
         """Get periodicity analysis for all tracked destinations.

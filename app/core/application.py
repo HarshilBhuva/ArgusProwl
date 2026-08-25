@@ -29,6 +29,7 @@ from app.alerting.alert_manager import AlertManager
 from app.feature_engineering.feature_extractor import FeatureExtractor
 from app.temporal.engine import TemporalEngine
 from app.detection.detectors.beaconing_detector import BeaconingDetector
+from app.correlation.correlator import EndpointCorrelator
 from app.models.normalized_event import NormalizedEvent
 from app.models.detection_result import DetectionResult
 from app.models.alert import Alert
@@ -171,6 +172,17 @@ class Application:
                     periodicity_threshold=temporal_cfg.periodicity_threshold,
                 ),
             )
+        # Phase 4.4: Register endpoint correlator
+        endpoint_corr_cfg = self._config.endpoint_correlation
+        if endpoint_corr_cfg.enabled:
+            self._container.register_singleton(
+                EndpointCorrelator,
+                lambda: EndpointCorrelator(
+                    correlation_window_seconds=endpoint_corr_cfg.correlation_window_seconds,
+                    max_processes=endpoint_corr_cfg.max_processes,
+                    max_observations=endpoint_corr_cfg.max_observations,
+                ),
+            )
 
     def health_check(self) -> SystemStatus:
         if not self._running:
@@ -212,9 +224,17 @@ class Application:
         """Process a single event through the detection pipeline."""
         try:
             feature_extractor = self._container.resolve(FeatureExtractor)
+            temporal_engine = self._container.resolve(TemporalEngine)
+            endpoint_correlator = self._container.resolve(EndpointCorrelator)
             detection_manager = self._container.resolve(DetectionManager)
             decision_engine = self._container.resolve(DecisionEngine)
             alert_manager = self._container.resolve(AlertManager)
+
+            # Feed event to temporal engine for periodicity tracking
+            temporal_engine.observe(event)
+
+            # Feed event to endpoint correlator for process-network association
+            endpoint_correlator.observe(event)
 
             # Feature extraction
             feature_vector = feature_extractor.extract(event)

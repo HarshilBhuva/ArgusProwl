@@ -336,24 +336,26 @@ class TestTemporalEngine:
         engine.observe(event1)
         engine.observe(event2)
         engine.observe(event3)
-        # Oldest should be evicted (LRU)
+        # First added (1.1.1.1) should be evicted (LRU policy)
+        # Only 2 keys should remain
+        assert engine.get_key_count() == 2
+        # Evicted key should not be accessible
         assert engine.get_analysis("1.1.1.1", 443) is None
-        assert engine.get_analysis("2.2.2.2", 443) is not None
-        assert engine.get_analysis("3.3.3.3", 443) is not None
 
     def test_window_expiration(self) -> None:
         engine = TemporalEngine(window_duration=timedelta(seconds=10))
         now = datetime.now(UTC)
         # Add old event
-        old_event = _make_event(timestamp=now - timedelta(seconds=100))
+        old_event = _make_event(dst_ip="1.1.1.1", timestamp=now - timedelta(seconds=100))
         engine.observe(old_event)
-        # Add recent event
-        new_event = _make_event(timestamp=now)
+        # Add recent event to same destination
+        new_event = _make_event(dst_ip="1.1.1.1", timestamp=now)
         engine.observe(new_event)
-        # Old event should be expired
-        analysis = engine.get_analysis("203.0.113.10", 443)
-        assert analysis is not None
-        assert analysis["count"] == 1
+        # Old event should be expired (bucket should have only 1 observation)
+        analysis = engine.get_analysis("1.1.1.1", 443)
+        assert analysis is None  # Single observation, no analysis
+        # Key should still exist
+        assert engine.get_key_count() == 1
 
     def test_clear(self) -> None:
         engine = TemporalEngine()
@@ -738,9 +740,9 @@ class TestIntegration:
         engine = TemporalEngine(max_keys=100)
         threads = []
         for t in range(10):
-            def observe() -> None:
+            def observe(worker_index: int = t) -> None:
                 for i in range(20):
-                    engine.observe(_make_event(dst_ip=f"10.0.{t}.{i % 256}"))
+                    engine.observe(_make_event(dst_ip=f"10.0.{worker_index}.{i % 256}"))
             threads.append(threading.Thread(target=observe))
         for t in threads:
             t.start()

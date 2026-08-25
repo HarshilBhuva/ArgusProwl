@@ -42,6 +42,7 @@ class ConfigValidator:
         self._validate_events_section(config.get("events"))
         self._validate_reliability_section(config.get("reliability", {}))
         self._validate_temporal_section(config.get("temporal", {}))
+        self._validate_endpoint_correlation_section(config.get("endpoint_correlation", {}))
         self._validate_sysmon_section(config.get("sysmon", {}))
         self._validate_windows_event_log_section(config.get("windows_event_log", {}))
         self._validate_linux_audit_section(config.get("linux_audit", {}))
@@ -211,6 +212,21 @@ class ConfigValidator:
         periodicity = temporal.get("periodicity_threshold", 0.7)
         if not isinstance(periodicity, (int, float)) or not 0.0 <= periodicity <= 1.0:
             raise ValidationError("temporal.periodicity_threshold must be between 0.0 and 1.0.")
+
+    def _validate_endpoint_correlation_section(self, endpoint_corr: Any) -> None:
+        if not isinstance(endpoint_corr, dict):
+            raise ValidationError("endpoint_correlation section must be a dictionary.")
+        if not isinstance(endpoint_corr.get("enabled", True), bool):
+            raise ValidationError("endpoint_correlation.enabled must be a boolean.")
+        window = endpoint_corr.get("correlation_window_seconds", 30.0)
+        if not isinstance(window, (int, float)) or window <= 0:
+            raise ValidationError("endpoint_correlation.correlation_window_seconds must be positive.")
+        max_procs = endpoint_corr.get("max_processes", 10000)
+        if not isinstance(max_procs, int) or max_procs <= 0:
+            raise ValidationError("endpoint_correlation.max_processes must be a positive integer.")
+        max_obs = endpoint_corr.get("max_observations", 1000)
+        if not isinstance(max_obs, int) or max_obs <= 0:
+            raise ValidationError("endpoint_correlation.max_observations must be a positive integer.")
 
     def _validate_sysmon_section(self, sysmon: Any) -> None:
         allowed = {1, 3, 7, 8, 10, 11, 12, 13, 14, 22}

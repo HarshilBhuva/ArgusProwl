@@ -25,7 +25,12 @@ class TemporalObservation:
         dst_port: Destination port number.
         src_ip: Source IP address (may be None).
         process_name: Process name (may be None).
+        pid: Process ID (may be None).
+        username: Username (may be None).
+        hostname: Hostname (may be None).
         protocol: Transport protocol (may be None).
+        direction: Network direction (may be None).
+        command_line: Command line (may be None).
     """
 
     event_id: UUID
@@ -34,7 +39,12 @@ class TemporalObservation:
     dst_port: int
     src_ip: str | None = None
     process_name: str | None = None
+    pid: int | None = None
+    username: str | None = None
+    hostname: str | None = None
     protocol: str | None = None
+    direction: str | None = None
+    command_line: str | None = None
 
 
 @dataclass(slots=True)
@@ -71,6 +81,23 @@ class TemporalBucket:
             while len(self.observations) > self.max_observations:
                 self.observations.popleft()
 
+    def _calculate_intervals_unlocked(self) -> list[float]:
+        """Calculate intervals between consecutive observations in seconds.
+
+        Assumes caller holds self.lock.
+
+        Returns:
+            List of interval durations in seconds.
+        """
+        if len(self.observations) < 2:
+            return []
+        intervals: list[float] = []
+        prev = self.observations[0].timestamp
+        for obs in list(self.observations)[1:]:
+            intervals.append((obs.timestamp - prev).total_seconds())
+            prev = obs.timestamp
+        return intervals
+
     def get_interval_seconds(self) -> list[float]:
         """Calculate intervals between consecutive observations in seconds.
 
@@ -78,14 +105,7 @@ class TemporalBucket:
             List of interval durations in seconds.
         """
         with self.lock:
-            if len(self.observations) < 2:
-                return []
-            intervals: list[float] = []
-            prev = self.observations[0].timestamp
-            for obs in list(self.observations)[1:]:
-                intervals.append((obs.timestamp - prev).total_seconds())
-                prev = obs.timestamp
-            return intervals
+            return self._calculate_intervals_unlocked()
 
     def get_stats(self) -> dict[str, Any]:
         """Get statistical summary of observations.
@@ -109,7 +129,7 @@ class TemporalBucket:
             first = observations[0].timestamp
             last = observations[-1].timestamp
             duration = (last - first).total_seconds()
-            intervals = self.get_interval_seconds()
+            intervals = self._calculate_intervals_unlocked()
 
             from app.feature_engineering.statistics import calculate_mean, calculate_std_dev
 

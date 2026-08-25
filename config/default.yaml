@@ -49,6 +49,12 @@ temporal:
   min_duration_seconds: 300.0
   periodicity_threshold: 0.7
 
+endpoint_correlation:
+  enabled: true
+  correlation_window_seconds: 30.0
+  max_processes: 10000
+  max_observations: 1000
+
 sysmon:
   enabled: false
   channel: "Microsoft-Windows-Sysmon/Operational"
