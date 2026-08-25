@@ -5,18 +5,16 @@ each other at type boundaries during application import.
 """
 
 __all__ = [
-    "AlertProvider", "Collector", "CorrelationEngine", "Detector", "EnrichmentProvider",
-    "EventSubscriber", "LogSource", "Parser", "Plugin", "Reporter", "RuleEngine", "Storage",
+    "AlertProvider", "Collector", "Detector",
+    "EventSubscriber", "LogSource", "Parser", "Storage",
 ]
 
 
 def __getattr__(name: str) -> type:
     modules = {
         "AlertProvider": "alert_provider", "Collector": "collector",
-        "CorrelationEngine": "correlation_engine", "Detector": "detector",
-        "EnrichmentProvider": "enrichment_provider", "EventSubscriber": "event_subscriber",
-        "LogSource": "log_source", "Parser": "parser", "Plugin": "plugin",
-        "Reporter": "reporter", "RuleEngine": "rule_engine", "Storage": "storage",
+        "Detector": "detector", "EventSubscriber": "event_subscriber",
+        "LogSource": "log_source", "Parser": "parser", "Storage": "storage",
     }
     try:
         module_name = modules[name]

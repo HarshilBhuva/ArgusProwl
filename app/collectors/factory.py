@@ -6,10 +6,11 @@ tests and the DI container) work through the same API.
 """
 
 from typing import Any
+import queue
 
 from app.collectors.base_collector import BaseCollector
-from app.events.event_bus import EventBus
 from app.exceptions.exceptions import CollectorError, CollectorInitializationError
+from app.models.normalized_event import NormalizedEvent
 
 
 class CollectorFactory:
@@ -28,14 +29,14 @@ class CollectorFactory:
         collector = factory.get_instance("my_collector_name")
     """
 
-    def __init__(self, event_bus: EventBus | None = None) -> None:
+    def __init__(self, event_queue: queue.Queue[NormalizedEvent] | None = None) -> None:
         """Initialise the factory.
 
         Args:
-            event_bus: Optional :class:`~app.events.event_bus.EventBus` injected
+            event_queue: Optional :class:`queue.Queue` injected
                 into every collector created by :meth:`create`.
         """
-        self._event_bus = event_bus
+        self._event_queue = event_queue
         self._types: dict[str, tuple[type[BaseCollector], dict[str, Any]]] = {}
         self._instances: dict[str, BaseCollector] = {}
 
@@ -115,7 +116,7 @@ class CollectorFactory:
         cls, default_cfg = self._types[name]
         merged_config = {**default_cfg, **(config or {})}
 
-        collector = cls(event_bus=self._event_bus)
+        collector = cls(event_queue=self._event_queue)
         collector.initialize(merged_config)
         return collector
 

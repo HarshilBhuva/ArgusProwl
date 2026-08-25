@@ -8,7 +8,6 @@ from app.collectors.base_collector import BaseCollector
 from app.collectors.zeek.config import ZeekCollectorConfig
 from app.collectors.zeek.offset import ZeekOffsetStore
 from app.collectors.zeek.tailer import ZeekTailReader
-from app.events.event_base import InternalEvent
 from app.exceptions.exceptions import ParserError
 from app.collectors.zeek.parser import ZeekConnLogParser
 from app.reliability.dead_letter import DeadLetterQueue, DeadLetterRecord
@@ -72,11 +71,8 @@ class ZeekCollector(BaseCollector):
                 event = self._parser.parse(line)
                 if event:
                     self._metrics.record_event_collected()
-                    # NormalizedEvent deliberately exposes ``event_type`` so it
-                    # can travel through the platform EventBus just like replay
-                    # events, without introducing Zeek-specific framework code.
-                    if self._event_bus is not None:
-                        self._event_bus.publish(InternalEvent("NormalizedEvent", self.name, event))
+                    if self._event_queue is not None:
+                        self._event_queue.put(event)
                     yield event
             except ParserError as exc:
                 # Zeek headers are expected and the parser may use #fields to

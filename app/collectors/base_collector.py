@@ -23,12 +23,11 @@ import threading
 from abc import abstractmethod
 from collections.abc import Iterator
 from typing import Any
+import queue
 
 from app.collectors.metrics import CollectorMetrics
 from app.collectors.state import CollectorState
 from app.constants.log_names import LogName
-from app.events.event_base import EventType, InternalEvent
-from app.events.event_bus import EventBus
 from app.exceptions.exceptions import (
     CollectorError,
     CollectorInitializationError,
@@ -39,22 +38,22 @@ from app.interfaces.collector import Collector
 from app.logging.logger_factory import LoggerFactory
 from app.models.collector_health import CollectorHealth
 from app.models.event import Event
+from app.models.normalized_event import NormalizedEvent
 
 
 class BaseCollector(Collector):
     """Abstract lifecycle-aware collector.
 
     Provides thread-safe state management, structured logging, metric
-    collection, and EventBus integration.  Sub-classes implement only the
+    collection, and queue integration.  Sub-classes implement only the
     ``_do_*`` template methods.
 
     Args:
-        event_bus: Optional event bus for lifecycle notifications.  When
-            *None* the collector operates silently (useful in tests).
+        event_queue: Optional queue for routing NormalizedEvents.
     """
 
-    def __init__(self, event_bus: EventBus | None = None) -> None:
-        self._event_bus = event_bus or self._default_event_bus()
+    def __init__(self, event_queue: queue.Queue[NormalizedEvent] | None = None) -> None:
+        self._event_queue = event_queue
         self._state = CollectorState.UNINITIALIZED
         self._lock = threading.Lock()
         self._config: dict[str, Any] = {}
@@ -332,7 +331,6 @@ class BaseCollector(Collector):
                 self._error_message = ""
 
         self._metrics.record_state_transition()
-        self._publish_lifecycle_event(next_state)
 
     def _enter_failed(self, reason: str) -> None:
         """Transition to FAILED state unconditionally, recording the error reason.
@@ -346,49 +344,6 @@ class BaseCollector(Collector):
         self._metrics.record_error()
         self._metrics.record_state_transition()
         self._logger.error("Collector '%s' FAILED: %s", self.name, reason)
-        self._publish_lifecycle_event(CollectorState.FAILED)
-
-    def _publish_lifecycle_event(self, new_state: CollectorState) -> None:
-        """Publish a lifecycle InternalEvent to the EventBus.
-
-        Silently swallows EventBus errors so that a broken bus never crashes
-        an otherwise healthy collector.
-
-        Args:
-            new_state: The state the collector has just entered.
-        """
-        event_type_map: dict[CollectorState, EventType] = {
-            CollectorState.RUNNING: EventType.COLLECTOR_STARTED,
-            CollectorState.STOPPED: EventType.COLLECTOR_STOPPED,
-            CollectorState.PAUSED: EventType.COLLECTOR_PAUSED,
-            CollectorState.RESUMING: EventType.COLLECTOR_RESUMED,
-            CollectorState.FAILED: EventType.COLLECTOR_FAILED,
-        }
-        event_type = event_type_map.get(new_state)
-        if event_type is None or self._event_bus is None:
-            return
-        try:
-            self._event_bus.publish(
-                InternalEvent(
-                    event_type=event_type,
-                    source=f"collector.{self.name}",
-                    payload={"collector": self.name, "state": str(new_state)},
-                )
-            )
-        except Exception:
-            self._logger.warning(
-                "Collector '%s' could not publish lifecycle event for state %r.",
-                self.name,
-                str(new_state),
-            )
-
-    @staticmethod
-    def _default_event_bus() -> EventBus | None:
-        """Return the singleton EventBus if it exists, else None."""
-        try:
-            return EventBus.get_instance()
-        except Exception:
-            return None
 
     def __repr__(self) -> str:
         """String representation."""

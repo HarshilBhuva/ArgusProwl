@@ -7,17 +7,17 @@ raising during a bulk operation never prevents the others from proceeding.
 
 import threading
 from typing import Any
+import queue
 
 from app.collectors.base_collector import BaseCollector
 from app.collectors.registry import CollectorRegistry
 from app.collectors.state import CollectorState
 from app.constants.log_names import LogName
-from app.events.event_base import EventType, InternalEvent
-from app.events.event_bus import EventBus
 from app.exceptions.exceptions import CollectorError
 from app.logging.logger_factory import LoggerFactory
 from app.metrics.collector import MetricsCollector
 from app.models.collector_health import CollectorHealth
+from app.models.normalized_event import NormalizedEvent
 
 
 class CollectorManager:
@@ -30,8 +30,7 @@ class CollectorManager:
 
     Args:
         registry: Shared :class:`~app.collectors.registry.CollectorRegistry`.
-        event_bus: Optional :class:`~app.events.event_bus.EventBus` for
-            publishing manager-level events.
+        event_queue: Optional :class:`queue.Queue` for routing NormalizedEvents.
         metrics_collector: Optional :class:`~app.metrics.collector.MetricsCollector`
             for aggregated manager metrics.
     """
@@ -39,11 +38,11 @@ class CollectorManager:
     def __init__(
         self,
         registry: CollectorRegistry | None = None,
-        event_bus: EventBus | None = None,
+        event_queue: queue.Queue[NormalizedEvent] | None = None,
         metrics_collector: MetricsCollector | None = None,
     ) -> None:
         self._registry = registry or CollectorRegistry()
-        self._event_bus = event_bus
+        self._event_queue = event_queue
         self._metrics_collector = metrics_collector
         self._lock = threading.RLock()
         self._logger = LoggerFactory.get_logger(LogName.COLLECTOR_MANAGER)
@@ -61,10 +60,6 @@ class CollectorManager:
             CollectorError: If a collector with the same name is already registered.
         """
         self._registry.register(collector)
-        self._publish_event(
-            EventType.COLLECTOR_REGISTERED,
-            {"collector": collector.name, "state": str(collector.state)},
-        )
         self._logger.info("Collector '%s' registered with manager.", collector.name)
 
     def remove_collector(self, name: str) -> None:
@@ -291,10 +286,6 @@ class CollectorManager:
                 self._logger.error(
                     "Collector '%s' failed during '%s': %s", name, label, exc
                 )
-                self._publish_event(
-                    EventType.COLLECTOR_FAILED,
-                    {"collector": name, "operation": label, "reason": str(exc)},
-                )
 
         if self._metrics_collector is not None:
             self._update_aggregate_metrics()
@@ -316,28 +307,6 @@ class CollectorManager:
     @staticmethod
     def _safe_resume(collector: BaseCollector) -> None:
         collector.resume()
-
-    def _publish_event(
-        self, event_type: EventType, payload: dict[str, Any]
-    ) -> None:
-        """Publish an internal event, swallowing any EventBus errors.
-
-        Args:
-            event_type: :class:`~app.events.event_base.EventType` to publish.
-            payload: Event payload dict.
-        """
-        if self._event_bus is None:
-            return
-        try:
-            self._event_bus.publish(
-                InternalEvent(
-                    event_type=event_type,
-                    source="collector_manager",
-                    payload=payload,
-                )
-            )
-        except Exception as exc:
-            self._logger.warning("CollectorManager could not publish event: %s", exc)
 
     def _setup_manager_metrics(self) -> None:
         """Register manager-level aggregate metrics if a MetricsCollector is present."""

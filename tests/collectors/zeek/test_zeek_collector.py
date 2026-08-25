@@ -1,6 +1,7 @@
 """Tests for Zeek Collector."""
 
 import os
+import queue
 import threading
 from contextlib import suppress
 from pathlib import Path
@@ -9,8 +10,6 @@ from app.collectors.zeek.collector import ZeekCollector
 from app.collectors.zeek.config import ZeekCollectorConfig
 from app.collectors.zeek.offset import ZeekOffsetStore
 from app.collectors.zeek.tailer import ZeekTailReader
-from app.events.event_bus import EventBus
-from app.events.event_base import InternalEvent
 from app.models.normalized_event import NormalizedEvent
 from app.replay.replay_reader import ReplayReader
 
@@ -22,15 +21,7 @@ def _line(uid: str) -> str:
     )
 
 
-class _Capture:
-    subscriber_name = "zeek-test-capture"
 
-    def __init__(self) -> None:
-        self.events: list[NormalizedEvent] = []
-
-    def handle(self, event: InternalEvent) -> None:
-        if isinstance(event.payload, NormalizedEvent):
-            self.events.append(event.payload)
 
 
 def test_offset_store(tmp_path: Path) -> None:
@@ -125,16 +116,15 @@ def test_collector_publishes_normalized_events_tracks_errors_and_restarts(tmp_pa
     log_file = tmp_path / "conn.log"
     offset_file = tmp_path / "offsets.json"
     log_file.write_text("malformed\n" + _line("valid"), encoding="utf-8")
-    bus = EventBus()
-    capture = _Capture()
-    bus.subscribe("NormalizedEvent", capture)
-    collector = ZeekCollector(event_bus=bus)
+    q: queue.Queue[NormalizedEvent] = queue.Queue()
+    collector = ZeekCollector(event_queue=q)
     collector.initialize(
         {"log_path": str(log_file), "offset_file": str(offset_file), "poll_interval_sec": 0.001}
     )
     collector.start()
     assert next(collector.collect()).attributes["uid"] == "valid"
-    assert capture.events[0].attributes["uid"] == "valid"
+    queued = q.get(timeout=5.0)
+    assert queued.attributes["uid"] == "valid"
     assert collector.health().is_healthy
     assert collector.metrics.snapshot().errors_total == 1
     assert collector.metrics.snapshot().events_collected == 1

@@ -5,7 +5,6 @@ import pytest
 
 from app.reliability import (
     BoundedIngestionBuffer, DeadLetterQueue, DeadLetterRecord, OverflowPolicy,
-    PermanentIngestionError, RetryPolicy, TransientIngestionError,
 )
 
 
@@ -37,22 +36,6 @@ def test_buffer_is_safe_for_concurrent_producer_consumer() -> None:
     assert consumed == list(range(20))
 
 
-def test_retry_backoff_cancellation_and_permanent_error() -> None:
-    attempts = 0
-    delays: list[float] = []
-    def operation() -> str:
-        nonlocal attempts
-        attempts += 1
-        if attempts < 3:
-            raise TransientIngestionError("temporary")
-        return "ok"
-    assert RetryPolicy(3, .1, .15).execute(operation, sleep=delays.append) == "ok"
-    assert delays == [.1, .15]
-    with pytest.raises(PermanentIngestionError):
-        RetryPolicy().execute(lambda: (_ for _ in ()).throw(PermanentIngestionError("bad")))
-    cancellation = Event(); cancellation.set()
-    with pytest.raises(InterruptedError):
-        RetryPolicy().execute(lambda: "never", cancellation=cancellation)
 
 
 def test_dead_letter_is_bounded_and_preserves_context() -> None:

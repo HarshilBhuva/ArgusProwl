@@ -19,8 +19,6 @@ from app.interfaces.alert_provider import AlertProvider
 from app.feature_engineering.feature_extractor import FeatureExtractor
 from app.detection.detection_manager import DetectionManager
 from app.decision_engine.decision_engine import DecisionEngine
-from app.events.event_bus import EventBus
-from app.events.event_base import InternalEvent
 from app.detection.detectors.long_connection import LongConnectionDetector
 
 
@@ -135,10 +133,9 @@ def test_e2e_continuous_pipeline(temp_dir: Path):
 
     decision_engine.process_detection_result = decide_spy
 
-    # Inject event via EventBus (realistic live path)
-    event_bus = app_instance.container.resolve(EventBus)
+    # Inject event via the live ingestion queue (realistic live path)
     event = _make_deterministic_event()
-    event_bus.publish(InternalEvent("NormalizedEvent", "test", event))
+    app_instance._event_queue.put(event)
 
     # Deterministic wait: use Event instead of time.sleep polling
     received = mock_provider.alert_received.wait(timeout=5.0)

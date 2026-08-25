@@ -1,6 +1,6 @@
 """System health monitoring service.
 
-Performs health checks across configuration, logging, event bus, DI container,
+Performs health checks across configuration, logging, processing queue,
 and storage subsystem components.
 """
 
@@ -10,7 +10,6 @@ from pathlib import Path
 
 import app
 from app.config.config_manager import ConfigManager
-from app.events.event_bus import EventBus
 from app.logging.logger_factory import LoggerFactory
 from app.models.system_status import ComponentHealth, HealthStatus, SystemStatus
 from app.interfaces.storage import Storage
@@ -23,15 +22,15 @@ class HealthService:
         self,
         start_time: datetime | None = None,
         config_manager: ConfigManager | None = None,
-        event_bus: EventBus | None = None,
         storage: Storage | None = None,
         collector_manager: object | None = None,
+        event_queue: object | None = None,
     ) -> None:
         self._start_time = start_time or datetime.now(UTC)
         self._config_manager = config_manager
-        self._event_bus = event_bus
         self._storage = storage
         self._collector_manager = collector_manager  # CollectorManager | None (optional)
+        self._event_queue = event_queue
 
     def check_health(self) -> SystemStatus:
         """Run all subsystem health checks and return aggregated SystemStatus.
@@ -43,7 +42,7 @@ class HealthService:
 
         components.append(self._check_config())
         components.append(self._check_logging())
-        components.append(self._check_events())
+        components.append(self._check_processing_queue())
         components.append(self._check_disk())
 
         # Collector health is optional – silently skipped when no manager is wired.
@@ -97,18 +96,17 @@ class HealthService:
             message="Logging subsystem operating on defaults (not explicitly setup).",
         )
 
-    def _check_events(self) -> ComponentHealth:
-        eb = self._event_bus or EventBus.get_instance()
-        if eb is not None:
+    def _check_processing_queue(self) -> ComponentHealth:
+        if self._event_queue is not None:
             return ComponentHealth(
-                name="events",
+                name="processing_queue",
                 status=HealthStatus.HEALTHY,
-                message="Event bus active.",
+                message="Ingestion queue active.",
             )
         return ComponentHealth(
-            name="events",
-            status=HealthStatus.UNHEALTHY,
-            message="Event bus instance unavailable.",
+            name="processing_queue",
+            status=HealthStatus.DEGRADED,
+            message="Ingestion queue not wired into health checks.",
         )
 
     def _check_disk(self) -> ComponentHealth:

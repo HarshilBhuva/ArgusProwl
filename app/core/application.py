@@ -14,15 +14,12 @@ from app.collectors.registry import CollectorRegistry
 from app.dependency_injection.container import ServiceContainer
 from app.detection.detection_manager import DetectionManager
 from app.detection.rule_loader import RuleLoader
-from app.events.event_base import EventType, InternalEvent
-from app.events.event_bus import EventBus
 from app.exceptions.exceptions import LifecycleError
 from app.interfaces.storage import Storage
 from app.logging.logger_factory import LoggerFactory
 from app.metrics.collector import MetricsCollector
 from app.reliability.buffer import BoundedIngestionBuffer
 from app.reliability.dead_letter import DeadLetterQueue
-from app.reliability.retry import RetryPolicy
 from app.deduplication.engine import AlertDeduplicationEngine
 from app.models.configuration import AppConfiguration
 from app.models.system_status import SystemStatus
@@ -37,23 +34,6 @@ from app.models.alert import Alert
 from threading import Thread, Event
 import queue
 import time
-from app.interfaces.event_subscriber import EventSubscriber
-
-
-class _EventBusSubscriber(EventSubscriber):
-    """Subscriber that routes NormalizedEvent objects to the processing queue."""
-
-    def __init__(self, callback: callable) -> None:
-        self._callback = callback
-
-    def handle(self, event: InternalEvent) -> None:
-        """Handle an event from the EventBus."""
-        if isinstance(event.payload, NormalizedEvent):
-            self._callback(event.payload)
-
-    @property
-    def subscriber_name(self) -> str:
-        return "application_processing_queue_subscriber"
 
 
 class Application:
@@ -67,7 +47,6 @@ class Application:
         # A container per application prevents test and multi-instance state leaks.
         self._container = container or ServiceContainer()
         self._config_manager = ConfigManager()
-        self._event_bus: EventBus | None = None
         self._logger = LoggerFactory.get_logger(LogName.CORE)
         self._processing_thread: Thread | None = None
         self._shutdown_event = Event()
@@ -81,17 +60,11 @@ class Application:
             LoggerFactory.setup_logging(self._config.logging)
             self._logger = LoggerFactory.get_logger(LogName.CORE)
             self._start_time = datetime.now(UTC)
-            self._event_bus = EventBus(async_dispatch=self._config.events.async_dispatch, worker_count=self._config.events.worker_count)
             self._register_services()
             self._running = True
-            self._event_bus.publish(InternalEvent(EventType.SYSTEM_STARTUP, "application", {"environment": self._config.environment}))
             self._logger.info("%s started", self._config.app_name)
             self._start_processing_loop()
             self._start_collectors()
-
-            # Subscribe to EventBus for NormalizedEvent objects
-            subscriber = _EventBusSubscriber(self._collector_callback)
-            self._event_bus.subscribe("NormalizedEvent", subscriber)
         except Exception as exc:
             self._safe_clear()
             raise LifecycleError("Application startup failed", {"reason": str(exc)}) from exc
@@ -99,17 +72,15 @@ class Application:
     def shutdown(self) -> None:
         if not self._running:
             return
-        assert self._event_bus is not None
         try:
             # Signal the processing loop to exit before tearing down dependencies.
             self._shutdown_event.set()
-            # Gracefully stop all collectors before tearing down the event bus.
+            # Gracefully stop all collectors.
             try:
                 collector_manager = self._container.resolve(CollectorManager)
                 collector_manager.stop_all()
             except Exception:
                 pass  # Manager not registered yet or already down – proceed.
-            self._event_bus.publish(InternalEvent(EventType.SYSTEM_SHUTDOWN, "application", {"uptime_seconds": self.uptime_seconds}))
         finally:
             # Wait for the processing thread to drain and exit.
             if self._processing_thread is not None and self._processing_thread.is_alive():
@@ -120,13 +91,10 @@ class Application:
 
     def _safe_clear(self) -> None:
         self._container.clear()
-        if self._event_bus is not None:
-            self._event_bus.close()
 
     def _register_services(self) -> None:
-        assert self._config is not None and self._event_bus is not None
+        assert self._config is not None
         self._container.register_singleton(ConfigManager, self._config_manager)
-        self._container.register_singleton(EventBus, self._event_bus)
         metrics = MetricsCollector()
         self._container.register_singleton(MetricsCollector, metrics)
         reliability = self._config.reliability
@@ -138,9 +106,6 @@ class Application:
             DeadLetterQueue, DeadLetterQueue(reliability.dead_letter.max_size, reliability.dead_letter.enabled, metrics),
         )
         self._container.register_singleton(
-            RetryPolicy, RetryPolicy(reliability.retry.max_attempts, reliability.retry.initial_delay, reliability.retry.max_delay, reliability.retry.jitter),
-        )
-        self._container.register_singleton(
             AlertDeduplicationEngine,
             AlertDeduplicationEngine(cooldown=reliability.deduplication.default_cooldown, max_fingerprints=reliability.deduplication.max_fingerprints, metrics_collector=metrics),
         )
@@ -150,7 +115,15 @@ class Application:
             DetectionManager, lambda: RuleLoader().build_detection_manager()
         )
         self._container.register_singleton(Storage, lambda: SQLiteAdapter(self._config.storage.database_path))
-        self._container.register_singleton(HealthService, lambda: HealthService(self._start_time, self._config_manager, self._event_bus, self._container.resolve(Storage)))
+        self._container.register_singleton(
+            HealthService,
+            lambda: HealthService(
+                self._start_time,
+                self._config_manager,
+                self._container.resolve(Storage),
+                event_queue=self._event_queue,
+            ),
+        )
         # Phase 2.1: Collector framework – registered after health so the
         # HealthService can optionally query it via the container.
         registry = CollectorRegistry()
@@ -158,7 +131,7 @@ class Application:
             CollectorManager,
             lambda: CollectorManager(
                 registry=registry,
-                event_bus=self._event_bus,
+                event_queue=self._event_queue,
                 metrics_collector=metrics,
             ),
         )
@@ -170,6 +143,10 @@ class Application:
         self._container.register_singleton(
             DecisionEngine,
             lambda: DecisionEngine(),
+        )
+        self._container.register_singleton(
+            AlertDeduplicationEngine,
+            AlertDeduplicationEngine(cooldown=self._config.reliability.deduplication.default_cooldown, max_fingerprints=self._config.reliability.deduplication.max_fingerprints, metrics_collector=metrics),
         )
         self._container.register_singleton(
             AlertManager,

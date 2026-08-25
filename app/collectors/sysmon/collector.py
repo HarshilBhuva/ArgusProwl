@@ -11,7 +11,6 @@ from app.collectors.sysmon.config import SysmonCollectorConfig
 from app.collectors.sysmon.events import StaleBookmarkError, SysmonEventSource, SysmonRawRecord, SysmonSourceError
 from app.collectors.sysmon.parser import SysmonParser
 from app.collectors.sysmon.source import WindowsEventLogSource
-from app.events.event_base import InternalEvent
 from app.exceptions.exceptions import ParserError
 from app.metrics.metrics import Counter, Gauge
 from app.reliability.dead_letter import DeadLetterQueue, DeadLetterRecord
@@ -20,8 +19,8 @@ from app.reliability.dead_letter import DeadLetterQueue, DeadLetterRecord
 class SysmonCollector(BaseCollector):
     """Collects Windows Sysmon telemetry, or explicit replay records in tests."""
 
-    def __init__(self, event_bus=None, *, source: SysmonEventSource | None = None) -> None:
-        super().__init__(event_bus)
+    def __init__(self, event_queue=None, *, source: SysmonEventSource | None = None) -> None:
+        super().__init__(event_queue)
         self._source = source
 
     @property
@@ -112,8 +111,8 @@ class SysmonCollector(BaseCollector):
                     self._metrics.record_event_collected()
                     self._last_event_time = event.timestamp
                     self.sysmon_lag.set(max(0.0, time.time() - event.timestamp.timestamp()))
-                    if self._event_bus is not None:
-                        self._event_bus.publish(InternalEvent("NormalizedEvent", self.name, event))
+                    if self._event_queue is not None:
+                        self._event_queue.put(event)
                     if record.record_id is not None:
                         self._bookmarks.save(record.record_id)
                     yield event

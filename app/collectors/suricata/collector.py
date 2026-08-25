@@ -17,7 +17,6 @@ from app.collectors.suricata.events import (
 )
 from app.collectors.suricata.parser import SuricataParser
 from app.collectors.suricata.source import EveFileSource
-from app.events.event_base import InternalEvent
 from app.exceptions.exceptions import ParserError
 from app.metrics.metrics import Counter, Gauge
 from app.reliability.dead_letter import DeadLetterQueue, DeadLetterRecord
@@ -26,8 +25,8 @@ from app.reliability.dead_letter import DeadLetterQueue, DeadLetterRecord
 class SuricataCollector(BaseCollector):
     """Collects Suricata EVE JSON records from file tailing or replay sources."""
 
-    def __init__(self, event_bus=None, *, source: SuricataEventSource | None = None) -> None:
-        super().__init__(event_bus)
+    def __init__(self, event_queue=None, *, source: SuricataEventSource | None = None) -> None:
+        super().__init__(event_queue)
         self._source = source
 
     @property
@@ -139,8 +138,8 @@ class SuricataCollector(BaseCollector):
                     self._last_event_time = event.timestamp
                     self.suricata_lag.set(max(0.0, time.time() - event.timestamp.timestamp()))
 
-                    if self._event_bus is not None:
-                        self._event_bus.publish(InternalEvent("NormalizedEvent", self.name, event))
+                    if self._event_queue is not None:
+                        self._event_queue.put(event)
 
                     if record.inode is not None and record.offset is not None:
                         self._bookmarks.save(record.inode, record.offset)
