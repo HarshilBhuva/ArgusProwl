@@ -149,7 +149,6 @@ class ConfigValidator:
             raise ValidationError("reliability section must be a dictionary.")
         buffer = reliability.get("buffer", {})
         retry = reliability.get("retry", {})
-        dead_letter = reliability.get("dead_letter", {})
         deduplication = reliability.get("deduplication", {})
         if (
             not isinstance(buffer, dict)
@@ -178,13 +177,6 @@ class ConfigValidator:
             retry.get("jitter", False), bool
         ):
             raise ValidationError("reliability retry configuration is invalid.")
-        if (
-            not isinstance(dead_letter, dict)
-            or not isinstance(dead_letter.get("max_size", 1000), int)
-            or dead_letter.get("max_size", 1000) <= 0
-            or not isinstance(dead_letter.get("enabled", True), bool)
-        ):
-            raise ValidationError("reliability.dead_letter configuration is invalid.")
         if (
             not isinstance(deduplication, dict)
             or not isinstance(deduplication.get("enabled", True), bool)

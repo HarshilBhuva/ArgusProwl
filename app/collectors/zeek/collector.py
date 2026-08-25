@@ -10,7 +10,7 @@ from app.collectors.zeek.offset import ZeekOffsetStore
 from app.collectors.zeek.tailer import ZeekTailReader
 from app.exceptions.exceptions import ParserError
 from app.collectors.zeek.parser import ZeekConnLogParser
-from app.reliability.dead_letter import DeadLetterQueue, DeadLetterRecord
+
 
 
 class ZeekCollector(BaseCollector):
@@ -31,12 +31,6 @@ class ZeekCollector(BaseCollector):
         self._zeek_config.validate()
 
         self._parser = ZeekConnLogParser()
-        reliability = config_dict.get("reliability", {})
-        dead_letter = reliability.get("dead_letter", {}) if isinstance(reliability, dict) else {}
-        self._dead_letters = DeadLetterQueue(
-            max_size=dead_letter.get("max_size", 1000),
-            enabled=dead_letter.get("enabled", True),
-        )
         self._offset_store = ZeekOffsetStore(self._zeek_config.offset_file)
         self._tailer = ZeekTailReader(
             log_path=self._zeek_config.log_path,
@@ -79,17 +73,8 @@ class ZeekCollector(BaseCollector):
                 # update its schema; they are not operational parse failures.
                 if line.lstrip().startswith("#"):
                     continue
-                accepted = self._dead_letters.add(DeadLetterRecord(
-                    source="zeek", collector=self.name, raw_payload=line,
-                    parser_error=str(exc), metadata={"parser": type(self._parser).__name__},
-                ))
-                self._logger.warning("Malformed Zeek record sent to dead letter queue: accepted=%s", accepted)
+                self._logger.warning("Malformed Zeek record: %s", exc)
                 self._metrics.record_error()
             except Exception as exc:
                 self._logger.error(f"Unexpected error processing log line: {exc}")
                 self._metrics.record_error()
-
-    @property
-    def dead_letters(self) -> DeadLetterQueue:
-        """Bounded malformed-record diagnostics; raw payloads are not logged."""
-        return self._dead_letters

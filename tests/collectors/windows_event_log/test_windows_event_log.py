@@ -204,14 +204,13 @@ def test_collector_lifecycle_replay_checkpoint_and_dead_letters(tmp_path: Path) 
     assert next(iterator).event_type == "authentication_failure"
     assert next(iterator).event_type == "windows_unknown"
     assert collector.bookmark("Security") == 9 and collector.windows_unknown_events.get_value() == 1
-    assert collector.windows_events_dead_lettered.get_value() == 1
     status = collector.status()["windows_event_log"]
     assert status["bookmarks"] == {"Security": 9} and status["last_event_time"] is not None
     collector.pause()
     assert collector.state == CollectorState.PAUSED
     collector.resume()
     collector.stop()
-    assert collector.state == CollectorState.STOPPED and len(collector.dead_letters) == 1
+    assert collector.state == CollectorState.STOPPED
 
 
 class _StaleThenReplaySource(WindowsEventSource):

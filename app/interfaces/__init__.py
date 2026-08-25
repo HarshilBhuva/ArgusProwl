@@ -1,19 +1,16 @@
 """Contracts consumed by use cases and implemented by infrastructure adapters.
-
-They are lazy-exported because event subscribers and the event bus reference
-each other at type boundaries during application import.
 """
 
 __all__ = [
     "AlertProvider", "Collector", "Detector",
-    "EventSubscriber", "LogSource", "Parser", "Storage",
+    "LogSource", "Parser", "Storage",
 ]
 
 
 def __getattr__(name: str) -> type:
     modules = {
         "AlertProvider": "alert_provider", "Collector": "collector",
-        "Detector": "detector", "EventSubscriber": "event_subscriber",
+        "Detector": "detector",
         "LogSource": "log_source", "Parser": "parser", "Storage": "storage",
     }
     try:

@@ -13,7 +13,7 @@ from app.collectors.sysmon.parser import SysmonParser
 from app.collectors.sysmon.source import WindowsEventLogSource
 from app.exceptions.exceptions import ParserError
 from app.metrics.metrics import Counter, Gauge
-from app.reliability.dead_letter import DeadLetterQueue, DeadLetterRecord
+
 
 
 class SysmonCollector(BaseCollector):
@@ -43,14 +43,10 @@ class SysmonCollector(BaseCollector):
         self._sysmon_config.validate()
         self._parser = SysmonParser()
         self._bookmarks = SysmonBookmarkStore(self._sysmon_config.bookmark_path)
-        reliability = config.get("reliability", {})
-        dead_letter = reliability.get("dead_letter", {}) if isinstance(reliability, dict) else {}
-        self._dead_letters = DeadLetterQueue(dead_letter.get("max_size", 1000), dead_letter.get("enabled", True))
         self._source = self._source or WindowsEventLogSource(self._sysmon_config.channel)
         self.sysmon_events_received = Counter("sysmon_events_received")
         self.sysmon_events_parsed = Counter("sysmon_events_parsed")
         self.sysmon_parse_errors = Counter("sysmon_parse_errors")
-        self.sysmon_events_dead_lettered = Counter("sysmon_events_dead_lettered")
         self.sysmon_retries = Counter("sysmon_retries")
         self.sysmon_reconnects = Counter("sysmon_reconnects")
         self.sysmon_events_processed = Counter("sysmon_events_processed")
@@ -118,25 +114,14 @@ class SysmonCollector(BaseCollector):
                     yield event
                 except ParserError as exc:
                     self.sysmon_parse_errors.increment()
-                    accepted = self._dead_letters.add(DeadLetterRecord(
-                        source="sysmon", collector=self.name, raw_payload=record.xml,
-                        parser_error=str(exc), source_location=record.record_id,
-                        metadata={"bookmark": record.bookmark},
-                    ))
-                    if accepted:
-                        self.sysmon_events_dead_lettered.increment()
-                    # A malformed record has been captured. Advancing its
-                    # checkpoint prevents a single poison event from being
-                    # re-read and dead-lettered forever after restart.
+                    self._logger.warning("Malformed Sysmon record: %s", exc)
+                    # Advancing the checkpoint prevents a single poison event from being
+                    # re-read forever after restart.
                     if record.record_id is not None:
                         self._bookmarks.save(record.record_id)
                     self._metrics.record_error()
             if not emitted:
                 time.sleep(self._sysmon_config.polling_interval)
-
-    @property
-    def dead_letters(self) -> DeadLetterQueue:
-        return self._dead_letters
 
     @property
     def bookmark(self) -> int | None:

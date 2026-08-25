@@ -92,12 +92,6 @@ class RetryConfig:
 
 
 @dataclass(slots=True)
-class DeadLetterConfig:
-    max_size: int = 1000
-    enabled: bool = True
-
-
-@dataclass(slots=True)
 class DeduplicationConfig:
     enabled: bool = True
     default_cooldown: float = 300.0
@@ -108,7 +102,7 @@ class DeduplicationConfig:
 class ReliabilityConfig:
     buffer: BufferConfig = field(default_factory=BufferConfig)
     retry: RetryConfig = field(default_factory=RetryConfig)
-    dead_letter: DeadLetterConfig = field(default_factory=DeadLetterConfig)
+
     deduplication: DeduplicationConfig = field(default_factory=DeduplicationConfig)
 
 

@@ -89,5 +89,3 @@ def test_collector_replays_parses_dead_letters_and_checkpoints(tmp_path: Path) -
     thread = threading.Thread(target=advance, daemon=True)
     thread.start(); thread.join(.05)
     collector.stop()
-    assert len(collector.dead_letters) == 1
-    assert collector.sysmon_events_dead_lettered.get_value() == 1

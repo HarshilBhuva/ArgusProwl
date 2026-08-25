@@ -17,7 +17,7 @@ from app.collectors.linux_audit.parser import LinuxAuditParser
 from app.collectors.linux_audit.source import AuditLogFileSource
 from app.exceptions.exceptions import ParserError
 from app.metrics.metrics import Counter, Gauge
-from app.reliability.dead_letter import DeadLetterQueue, DeadLetterRecord
+
 
 
 class LinuxAuditCollector(BaseCollector):
@@ -47,15 +47,13 @@ class LinuxAuditCollector(BaseCollector):
             self._audit_config.grouping_timeout, self._audit_config.max_pending_groups
         )
         reliability = config.get("reliability", {})
-        dead = reliability.get("dead_letter", {}) if isinstance(reliability, dict) else {}
-        self._dead_letters = DeadLetterQueue(dead.get("max_size", 1000), dead.get("enabled", True))
+
         self._source = self._source or AuditLogFileSource(self._audit_config.path)
         for name in (
             "events_received",
             "events_parsed",
             "parse_errors",
             "unknown_events",
-            "events_dead_lettered",
             "retries",
             "reconnects",
             "rotations",
@@ -103,17 +101,7 @@ class LinuxAuditCollector(BaseCollector):
             return event
         except ParserError as exc:
             self.linux_audit_parse_errors.increment()
-            accepted = self._dead_letters.add(
-                DeadLetterRecord(
-                    "linux_audit",
-                    self.name,
-                    [record.line for record in group],
-                    str(exc),
-                    source_location=group[0].offset if group else None,
-                )
-            )
-            if accepted:
-                self.linux_audit_events_dead_lettered.increment()
+            self._logger.warning("Malformed audit record: %s", exc)
             return None
 
     def _do_collect(self) -> Iterator[Any]:
@@ -153,10 +141,6 @@ class LinuxAuditCollector(BaseCollector):
                 self.linux_audit_rotations.increment()
             if not emitted:
                 time.sleep(self._audit_config.polling_interval)
-
-    @property
-    def dead_letters(self) -> DeadLetterQueue:
-        return self._dead_letters
 
     @property
     def bookmark(self) -> dict[str, int] | None:

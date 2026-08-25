@@ -34,9 +34,7 @@ reliability:
     initial_delay: 0.1
     max_delay: 5.0
     jitter: false
-  dead_letter:
-    max_size: 1000
-    enabled: true
+
   deduplication:
     enabled: true
     default_cooldown: 300.0

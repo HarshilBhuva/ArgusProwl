@@ -14,12 +14,12 @@ Threat Hunter is designed following **Clean Architecture** principles. The core 
        |               Application Lifecycle Core              |
        |                   (app/core/app.py)                   |
        +-------------------------------------------------------+
-             |                     |                     |
-             v                     v                     v
-   +-------------------+ +-------------------+ +-------------------+
-   | Config Subsystem  | | Logging Subsystem | |   Event System    |
-   | (ConfigManager)   | | (LoggerFactory)   | |   (EventBus)      |
-   +-------------------+ +-------------------+ +-------------------+
+             |                     |
+             v                     v
+   +-------------------+ +-------------------+
+   | Config Subsystem  | | Logging Subsystem |
+   | (ConfigManager)   | | (LoggerFactory)   |
+   +-------------------+ +-------------------+
              \                     |                     /
               +--------------------+--------------------+
                                    |
@@ -56,8 +56,7 @@ Threat Hunter is designed following **Clean Architecture** principles. The core 
 6. **Logging System (`app/logging/`)**:
    - Centralized `LoggerFactory` offering ANSI colored console output, rotating file logs, and structured JSON logs.
 
-7. **Event System (`app/events/`)**:
-   - Decoupled `EventBus` and `EventDispatcher` supporting publish/subscribe for internal platform events with subscriber exception isolation.
+7. **Event System**: Removed in Phase 4.2S. Events now flow directly through bounded queues.
 
 8. **Dependency Injection (`app/dependency_injection/`)**:
    - Thread-safe `ServiceContainer` supporting singleton and transient service resolution.
@@ -93,34 +92,35 @@ Threat Hunter is designed following **Clean Architecture** principles. The core 
     - Repositories depend only on the `Storage` contract. `SQLiteAdapter` is the local Phase 1 implementation; PostgreSQL, ClickHouse, and Redis adapters are intentionally documented skeletons.
     - This boundary prevents business logic from acquiring database-specific imports and lets deployment topology change without rewriting use cases.
 
-17. **Plugins (`app/plugins/`)**:
-    - The instance-scoped registry and safe loader define a future plugin boundary. Phase 1 discovers no code and performs no dynamic imports.
+17. **Plugins**: Plugin framework removed in Phase 4.2S. No dynamic plugin loading infrastructure exists.
 
 ## Data Flow
 
 The complete detection pipeline flows as follows:
 
 ```
-Zeek Log Source (app/services/zeek_log_source.py)
+Collector
     ↓
-Parser (app/services/zeek_conn_log_parser.py)
+Parser
     ↓
-ConnectionEvent (app/models/connection_event.py)
+NormalizedEvent
     ↓
-EventBus (app/events/event_bus.py)
+Direct bounded/event queue
+    ↓
+Processing loop
     ↓
 FeatureExtractor (app/feature_engineering/feature_extractor.py)
     ↓ [SlidingWindow aggregation]
 FeatureVector (app/feature_engineering/feature_vector.py)
     ↓
-DetectorRegistry (app/detection/detector_registry.py)
+DetectionManager (app/detection/detection_manager.py)
     ↓
 Detectors (app/detection/detectors/*.py)
     ↓
 DetectionResult (app/models/detection_result.py)
     ↓
 DecisionEngine (app/decision_engine/decision_engine.py)
-    ↓ [Deduplication, Correlation, Severity Normalization]
+    ↓ [Deduplication, Severity Normalization]
 Alert (app/models/alert.py)
     ↓
 AlertManager (app/alerting/alert_manager.py)
@@ -130,10 +130,10 @@ AlertProviders (app/alerting/*_provider.py)
 Console / JSON / Future Providers
 ```
 
-### Canonical future ingestion flow
+### Current ingestion flow
 
 ```
-Collector → Parser → NormalizedEvent → Feature Engineering → Detection
+Collector → Parser → NormalizedEvent → Direct queue → Processing loop → Feature Engineering → Detection
 ```
 
 `NormalizedEvent` is the stable boundary after parsing. It carries schema version, UUID identity, UTC timestamp, common host/network/process fields, raw source data, tags, metadata, and extensible attributes. Zeek-specific models remain compatible with the current pipeline; future collectors target this canonical model rather than making detectors vendor-aware.
@@ -295,7 +295,7 @@ SQLite is appropriate for a single-node foundation with transactional local pers
 
 ### Plugin lifecycle
 
-A trusted future host will discover manifests, validate them, construct plugin objects, call `initialize()`, then `register()`. Shutdown calls `shutdown()`; `health()` reports readiness. The Phase 1 loader accepts only explicitly supplied `BasePlugin` objects and otherwise returns an empty set, avoiding untrusted code execution.
+Plugin framework removed in Phase 4.2S. No plugin infrastructure exists.
 
 ### Incident before correlation
 
@@ -381,7 +381,7 @@ Kafka, S3, …) inherit from. **No source-specific logic lives here.**
         │                      BaseCollector (1..N)
         │                               │
         ▼                               ▼
-    EventBus               Template hooks (_do_*)
+    Direct Queue            Template hooks (_do_*)
     MetricsCollector       └── implemented by concrete collectors
     HealthService
 ```
@@ -435,10 +435,7 @@ A collector that raises during `start_all()` or `stop_all()`:
 
 ### Integration Points
 
-- **EventBus**: Lifecycle events (`COLLECTOR_STARTED`, `COLLECTOR_STOPPED`,
-  `COLLECTOR_PAUSED`, `COLLECTOR_RESUMED`, `COLLECTOR_FAILED`,
-  `COLLECTOR_REGISTERED`, `COLLECTOR_HEALTH_CHANGED`) are published on every
-  state transition. EventBus errors are silently swallowed.
+- **Direct Queue**: Events flow directly from collectors to the processing queue.
 - **MetricsCollector**: Manager-level gauges track running/failed/total counts.
   Each collector owns its own `CollectorMetrics` instance.
 - **HealthService**: When a `CollectorManager` is injected, `_check_collectors()`
@@ -462,7 +459,6 @@ app/core/application.py
         ├── app/collectors/               ← Phase 2.1
         │   ├── app/interfaces/collector.py
         │   ├── app/metrics/
-        │   ├── app/events/
         │   └── app/models/collector_health.py
         ├── app/feature_engineering/
         │   └── app/models/connection_event.py

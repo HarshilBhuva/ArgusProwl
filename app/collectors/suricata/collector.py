@@ -19,7 +19,7 @@ from app.collectors.suricata.parser import SuricataParser
 from app.collectors.suricata.source import EveFileSource
 from app.exceptions.exceptions import ParserError
 from app.metrics.metrics import Counter, Gauge
-from app.reliability.dead_letter import DeadLetterQueue, DeadLetterRecord
+
 
 
 class SuricataCollector(BaseCollector):
@@ -47,12 +47,6 @@ class SuricataCollector(BaseCollector):
         self._parser = SuricataParser()
         self._bookmarks = SuricataBookmarkStore(self._suricata_config.bookmark_path)
 
-        reliability = config.get("reliability", {})
-        dead_letter = reliability.get("dead_letter", {}) if isinstance(reliability, dict) else {}
-        self._dead_letters = DeadLetterQueue(
-            dead_letter.get("max_size", 1000), dead_letter.get("enabled", True)
-        )
-
         self._source = self._source or EveFileSource(
             self._suricata_config.eve_path, self._suricata_config.max_record_size
         )
@@ -63,7 +57,6 @@ class SuricataCollector(BaseCollector):
             "events_parsed",
             "parse_errors",
             "unknown_events",
-            "events_dead_lettered",
             "retries",
             "reconnects",
             "rotations",
@@ -147,18 +140,7 @@ class SuricataCollector(BaseCollector):
                     yield event
                 except ParserError as exc:
                     self.suricata_parse_errors.increment()
-                    accepted = self._dead_letters.add(
-                        DeadLetterRecord(
-                            source="suricata",
-                            collector=self.name,
-                            raw_payload=record.line,
-                            parser_error=str(exc),
-                            source_location=record.offset,
-                            metadata={"inode": record.inode, **record.metadata},
-                        )
-                    )
-                    if accepted:
-                        self.suricata_events_dead_lettered.increment()
+                    self._logger.warning("Malformed Suricata record: %s", exc)
                     if record.inode is not None and record.offset is not None:
                         self._bookmarks.save(record.inode, record.offset)
                     self._metrics.record_error()
@@ -169,10 +151,6 @@ class SuricataCollector(BaseCollector):
 
             if not emitted:
                 time.sleep(self._suricata_config.polling_interval)
-
-    @property
-    def dead_letters(self) -> DeadLetterQueue:
-        return self._dead_letters
 
     @property
     def bookmark(self) -> dict[str, int] | None:

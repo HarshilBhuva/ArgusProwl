@@ -522,7 +522,6 @@ def test_collector_lifecycle_and_dead_letter(tmp_path: Path) -> None:
         "bookmark_path": str(tmp_path / "bookmark.json"),
         "batch_size": 10,
         "polling_interval": 0.01,
-        "reliability": {"dead_letter": {"max_size": 100, "enabled": True}},
     }
 
     collector.initialize(config)
@@ -539,12 +538,6 @@ def test_collector_lifecycle_and_dead_letter(tmp_path: Path) -> None:
     assert len(collected_events) == 2
     assert collected_events[0].event_type == "ids_alert"
     assert collected_events[1].event_type == "network_flow"
-
-    # Dead letter verification
-    assert len(collector.dead_letters) == 1
-    snapshot = collector.dead_letters.snapshot()
-    assert snapshot[0].source == "suricata"
-    assert "BAD JSON" in snapshot[0].raw_payload
 
     # Health & status
     health = collector.health()

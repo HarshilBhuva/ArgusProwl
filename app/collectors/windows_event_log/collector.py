@@ -17,7 +17,7 @@ from app.collectors.windows_event_log.parser import WindowsEventParser
 from app.collectors.windows_event_log.source import WindowsNativeEventSource
 from app.exceptions.exceptions import ParserError
 from app.metrics.metrics import Counter, Gauge
-from app.reliability.dead_letter import DeadLetterQueue, DeadLetterRecord
+
 
 
 class WindowsEventCollector(BaseCollector):
@@ -45,17 +45,11 @@ class WindowsEventCollector(BaseCollector):
             WindowsEventParser(),
             WindowsEventBookmarkStore(self._windows_config.bookmark_path),
         )
-        reliability = config.get("reliability", {})
-        dead_letter = reliability.get("dead_letter", {}) if isinstance(reliability, dict) else {}
-        self._dead_letters = DeadLetterQueue(
-            dead_letter.get("max_size", 1000), dead_letter.get("enabled", True)
-        )
         self._source = self._source or WindowsNativeEventSource()
         self.windows_events_received = Counter("windows_events_received")
         self.windows_events_parsed = Counter("windows_events_parsed")
         self.windows_parse_errors = Counter("windows_parse_errors")
         self.windows_unknown_events = Counter("windows_unknown_events")
-        self.windows_events_dead_lettered = Counter("windows_events_dead_lettered")
         self.windows_retries = Counter("windows_retries")
         self.windows_reconnects = Counter("windows_reconnects")
         self.windows_events_processed = Counter("windows_events_processed")
@@ -127,27 +121,12 @@ class WindowsEventCollector(BaseCollector):
                         yield event
                     except ParserError as exc:
                         self.windows_parse_errors.increment()
-                        accepted = self._dead_letters.add(
-                            DeadLetterRecord(
-                                source="windows_event_log",
-                                collector=self.name,
-                                raw_payload=record.xml,
-                                parser_error=str(exc),
-                                source_location=record.record_id,
-                                metadata={"channel": channel},
-                            )
-                        )
-                        if accepted:
-                            self.windows_events_dead_lettered.increment()
+                        self._logger.warning("Malformed Windows Event record: %s", exc)
                         if record.record_id is not None:
                             self._bookmarks.save(channel, record.record_id)
                         self._metrics.record_error()
             if not emitted:
                 time.sleep(self._windows_config.polling_interval)
-
-    @property
-    def dead_letters(self) -> DeadLetterQueue:
-        return self._dead_letters
 
     def bookmark(self, channel: str) -> int | None:
         return self._bookmarks.load(channel)

@@ -1,7 +1,7 @@
 """Abstract base class for all collectors.
 
-Implements the full lifecycle state machine, metric tracking, EventBus
-integration, and structured logging.  Concrete collectors sub-class
+Implements the full lifecycle state machine, metric tracking,
+direct queue integration, and structured logging.  Concrete collectors sub-class
 :class:`BaseCollector` and implement only the ``_do_*`` template-method hooks
 — they never touch locks, state, or event publishing directly.
 

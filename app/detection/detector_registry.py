@@ -7,7 +7,6 @@ from typing import Any
 
 from app.detection.base_detector import BaseDetector
 from app.interfaces.detector import Detector
-from app.interfaces.plugin import Plugin
 
 
 class DetectorRegistry:

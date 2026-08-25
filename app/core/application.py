@@ -19,7 +19,6 @@ from app.interfaces.storage import Storage
 from app.logging.logger_factory import LoggerFactory
 from app.metrics.collector import MetricsCollector
 from app.reliability.buffer import BoundedIngestionBuffer
-from app.reliability.dead_letter import DeadLetterQueue
 from app.deduplication.engine import AlertDeduplicationEngine
 from app.models.configuration import AppConfiguration
 from app.models.system_status import SystemStatus
@@ -101,9 +100,6 @@ class Application:
         self._container.register_singleton(
             BoundedIngestionBuffer,
             BoundedIngestionBuffer(reliability.buffer.max_size, reliability.buffer.overflow_policy, metrics),
-        )
-        self._container.register_singleton(
-            DeadLetterQueue, DeadLetterQueue(reliability.dead_letter.max_size, reliability.dead_letter.enabled, metrics),
         )
         self._container.register_singleton(
             AlertDeduplicationEngine,

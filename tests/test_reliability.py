@@ -4,7 +4,7 @@ from threading import Event, Thread
 import pytest
 
 from app.reliability import (
-    BoundedIngestionBuffer, DeadLetterQueue, DeadLetterRecord, OverflowPolicy,
+    BoundedIngestionBuffer, OverflowPolicy,
 )
 
 
@@ -38,11 +38,4 @@ def test_buffer_is_safe_for_concurrent_producer_consumer() -> None:
 
 
 
-def test_dead_letter_is_bounded_and_preserves_context() -> None:
-    dead_letters = DeadLetterQueue(1)
-    record = DeadLetterRecord("zeek", "zeek_conn_collector", "bad", "invalid field", source_location=4)
-    assert dead_letters.add(record)
-    assert not dead_letters.add(record)
-    assert dead_letters.snapshot()[0].source_location == 4
-    assert dead_letters.parse_errors.get_value() == 2
-    assert dead_letters.dead_letter_drops.get_value() == 1
+

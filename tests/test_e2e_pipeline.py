@@ -325,7 +325,7 @@ def test_e2e_collector_failure_does_not_kill_application(temp_dir: Path):
     _enable_long_connection(app_instance)
 
     # Simulate a collector failure by injecting an event directly (the path a
-    # working collector would use after the EventBus wiring fix).
+    # working collector uses via the direct event queue).
     event = _make_deterministic_event()
     app_instance._collector_callback(event)
 

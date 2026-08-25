@@ -17,7 +17,6 @@ from app.models.configuration import (
     ReliabilityConfig,
     BufferConfig,
     RetryConfig,
-    DeadLetterConfig,
     DeduplicationConfig,
     SysmonConfig,
     WindowsEventLogConfig,
@@ -122,7 +121,6 @@ class ConfigManager:
         reliability_data = raw.get("reliability", {})
         buffer_data = reliability_data.get("buffer", {})
         retry_data = reliability_data.get("retry", {})
-        dead_letter_data = reliability_data.get("dead_letter", {})
         deduplication_data = reliability_data.get("deduplication", {})
         reliability_cfg = ReliabilityConfig(
             buffer=BufferConfig(
@@ -134,10 +132,6 @@ class ConfigManager:
                 initial_delay=retry_data.get("initial_delay", 0.1),
                 max_delay=retry_data.get("max_delay", 5.0),
                 jitter=retry_data.get("jitter", False),
-            ),
-            dead_letter=DeadLetterConfig(
-                max_size=dead_letter_data.get("max_size", 1000),
-                enabled=dead_letter_data.get("enabled", True),
             ),
             deduplication=DeduplicationConfig(
                 enabled=deduplication_data.get("enabled", True),
