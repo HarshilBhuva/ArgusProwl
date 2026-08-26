@@ -26,10 +26,11 @@ from app.services.health_service import HealthService
 from app.storage.sqlite_storage import SQLiteAdapter
 from app.decision_engine.decision_engine import DecisionEngine
 from app.alerting.alert_manager import AlertManager
+from app.correlation.correlator import EndpointCorrelator
 from app.feature_engineering.feature_extractor import FeatureExtractor
 from app.temporal.engine import TemporalEngine
 from app.detection.detectors.beaconing_detector import BeaconingDetector
-from app.correlation.correlator import EndpointCorrelator
+from app.detection.detectors.correlation_detector import CorrelationDetector
 from app.models.normalized_event import NormalizedEvent
 from app.models.detection_result import DetectionResult
 from app.models.alert import Alert
@@ -172,7 +173,7 @@ class Application:
                     periodicity_threshold=temporal_cfg.periodicity_threshold,
                 ),
             )
-        # Phase 4.4: Register endpoint correlator
+        # Phase 4.4: Register endpoint correlator and correlation detector
         endpoint_corr_cfg = self._config.endpoint_correlation
         if endpoint_corr_cfg.enabled:
             self._container.register_singleton(
@@ -181,6 +182,12 @@ class Application:
                     correlation_window_seconds=endpoint_corr_cfg.correlation_window_seconds,
                     max_processes=endpoint_corr_cfg.max_processes,
                     max_observations=endpoint_corr_cfg.max_observations,
+                ),
+            )
+            self._container.register_singleton(
+                CorrelationDetector,
+                lambda: CorrelationDetector(
+                    correlator=self._container.resolve(EndpointCorrelator),
                 ),
             )
 
@@ -223,6 +230,7 @@ class Application:
     def _process_event(self, event: NormalizedEvent) -> None:
         """Process a single event through the detection pipeline."""
         try:
+            self._logger.debug("Processing event: %s, process_name=%s, pid=%s, dst_ip=%s", event.event_type, event.process_name, event.pid, event.dst_ip)
             feature_extractor = self._container.resolve(FeatureExtractor)
             temporal_engine = self._container.resolve(TemporalEngine)
             endpoint_correlator = self._container.resolve(EndpointCorrelator)
@@ -238,13 +246,35 @@ class Application:
 
             # Feature extraction
             feature_vector = feature_extractor.extract(event)
-            if feature_vector is None:
-                return
 
-            # Detection
-            detection_results = detection_manager.process_feature_vector(feature_vector)
+            # Detection via FeatureVector-based detectors
+            detection_results: list[DetectionResult] = []
+            if feature_vector is not None:
+                detection_results = detection_manager.process_feature_vector(feature_vector)
+
+            # Detection via NormalizedEvent-based detectors (temporal/correlation)
+            # These operate on the raw event, not aggregated features
+            try:
+                beaconing_detector = self._container.resolve(BeaconingDetector)
+                if beaconing_detector.is_enabled():
+                    result = beaconing_detector.detect(event)
+                    if result.matched:
+                        detection_results.append(result)
+            except Exception:
+                pass  # BeaconingDetector not registered (temporal disabled)
+
+            try:
+                correlation_detector = self._container.resolve(CorrelationDetector)
+                if correlation_detector.is_enabled():
+                    result = correlation_detector.detect(event)
+                    self._logger.debug("CorrelationDetector result: %s, matched: %s", result.rule_id, result.matched)
+                    if result.matched:
+                        detection_results.append(result)
+            except Exception as exc:
+                self._logger.error("Error in correlation detector: %s", exc, exc_info=True)
+
+            # Decision and alerting
             for result in detection_results:
-                # Decision
                 alert = decision_engine.process_detection_result(result)
                 if alert is not None:
                     alert_manager.send_alert(alert)

@@ -177,6 +177,11 @@ class EndpointCorrelator:
                 break
 
         if existing is not None:
+            # Check if this is a duplicate event
+            if obs.event_id in existing.event_ids:
+                # Skip duplicate events to prevent artificial observation count inflation
+                return
+
             # Update existing correlation, preferring non-None values from process
             corr = CorrelatedActivity(
                 activity_id=existing.activity_id,

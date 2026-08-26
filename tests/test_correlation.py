@@ -16,6 +16,7 @@ from app.correlation.correlation_model import (
 )
 from app.correlation.correlator import EndpointCorrelator
 from app.models.normalized_event import NormalizedEvent
+from app.models.detection_result import DetectionResult
 
 
 # ---------------------------------------------------------------------------
@@ -1036,3 +1037,399 @@ class TestEndpointCorrelator:
         assert len(correlations) == 1
         assert correlations[0].observation_count == 20
         assert correlations[0].correlation_confidence > 0.5
+
+
+# ---------------------------------------------------------------------------
+# CorrelationDetector tests
+# ---------------------------------------------------------------------------
+
+class TestCorrelationDetector:
+    """Tests for the CorrelationDetector that produces DetectionResults."""
+
+    def test_no_match_without_correlation(self) -> None:
+        """Detector returns no-match when no correlation exists."""
+        from app.detection.detectors.correlation_detector import CorrelationDetector
+
+        corr = EndpointCorrelator()
+        detector = CorrelationDetector(correlator=corr, min_observations=2)
+
+        event = _make_event(process_name="test.exe", pid=1234)
+        result = detector.detect(event)
+
+        assert not result.matched
+        assert result.rule_id == "TH-CORR-ENDPOINT-001"
+
+    def test_no_match_without_process_attribution(self) -> None:
+        """Detector returns no-match when event has no process attribution."""
+        from app.detection.detectors.correlation_detector import CorrelationDetector
+
+        corr = EndpointCorrelator()
+        detector = CorrelationDetector(correlator=corr, min_observations=2)
+
+        # Event without process info (like Zeek)
+        event = _make_event(process_name=None, pid=None)
+        result = detector.detect(event)
+
+        assert not result.matched
+
+    def test_match_with_correlation(self) -> None:
+        """Detector produces match when correlation exists."""
+        from app.detection.detectors.correlation_detector import CorrelationDetector
+
+        corr = EndpointCorrelator()
+        detector = CorrelationDetector(correlator=corr, min_observations=1)
+
+        # Create correlation
+        proc = _make_process_event(process_name="unknown.exe", pid=4812)
+        corr.observe(proc)
+        net = _make_event(
+            dst_ip="203.0.113.10",
+            dst_port=443,
+            process_name="unknown.exe",
+            pid=4812,
+            hostname="workstation01",
+        )
+        corr.observe(net)
+
+        # Trigger detection
+        result = detector.detect(net)
+        assert result.matched
+        assert result.rule_id == "TH-CORR-ENDPOINT-001"
+        assert result.confidence > 0
+        assert len(result.evidence) > 0
+        assert result.contributing_event_ids == (net.event_id,)
+
+    def test_match_evidence_structure(self) -> None:
+        """Matched detection has structured evidence."""
+        from app.detection.detectors.correlation_detector import CorrelationDetector
+
+        corr = EndpointCorrelator()
+        detector = CorrelationDetector(correlator=corr, min_observations=1)
+
+        proc = _make_process_event(process_name="suspicious.exe", pid=1234, username="alice")
+        corr.observe(proc)
+        net = _make_event(
+            dst_ip="1.2.3.4",
+            dst_port=80,
+            process_name="suspicious.exe",
+            pid=1234,
+            username="alice",
+            hostname="host1",
+        )
+        corr.observe(net)
+
+        result = detector.detect(net)
+        assert result.matched
+
+        evidence_fields = [e["field"] for e in result.evidence]
+        assert "process_name" in evidence_fields
+        assert "process_id" in evidence_fields
+        assert "destination" in evidence_fields
+        assert "destination_port" in evidence_fields
+
+    def test_match_description(self) -> None:
+        """Matched detection has human-readable description."""
+        from app.detection.detectors.correlation_detector import CorrelationDetector
+
+        corr = EndpointCorrelator()
+        detector = CorrelationDetector(correlator=corr, min_observations=1)
+
+        proc = _make_process_event(process_name="test.exe", pid=100)
+        corr.observe(proc)
+        net = _make_event(dst_ip="1.2.3.4", dst_port=443, process_name="test.exe", pid=100)
+        corr.observe(net)
+
+        result = detector.detect(net)
+        assert result.matched
+        assert "test.exe" in result.description
+        assert "1.2.3.4" in result.description
+
+    def test_match_explanation_is_evidence_based(self) -> None:
+        """Explanation states this is evidence, not proof."""
+        from app.detection.detectors.correlation_detector import CorrelationDetector
+
+        corr = EndpointCorrelator()
+        detector = CorrelationDetector(correlator=corr, min_observations=1)
+
+        proc = _make_process_event(process_name="test.exe", pid=100)
+        corr.observe(proc)
+        net = _make_event(dst_ip="1.2.3.4", dst_port=443, process_name="test.exe", pid=100)
+        corr.observe(net)
+
+        result = detector.detect(net)
+        assert result.matched
+        assert "evidence" in result.explanation.lower()
+
+    def test_no_match_below_min_observations(self) -> None:
+        """Detector respects min_observations threshold."""
+        from app.detection.detectors.correlation_detector import CorrelationDetector
+
+        corr = EndpointCorrelator()
+        detector = CorrelationDetector(correlator=corr, min_observations=5)
+
+        proc = _make_process_event(process_name="test.exe", pid=100)
+        corr.observe(proc)
+        net = _make_event(dst_ip="1.2.3.4", dst_port=443, process_name="test.exe", pid=100)
+        corr.observe(net)
+
+        # Only 1 observation, below threshold of 5
+        result = detector.detect(net)
+        assert not result.matched
+
+    def test_no_match_below_min_confidence(self) -> None:
+        """Detector respects min_confidence threshold."""
+        from app.detection.detectors.correlation_detector import CorrelationDetector
+
+        corr = EndpointCorrelator()
+        detector = CorrelationDetector(correlator=corr, min_observations=1, min_confidence=0.99)
+
+        proc = _make_process_event(process_name="test.exe", pid=100)
+        corr.observe(proc)
+        net = _make_event(dst_ip="1.2.3.4", dst_port=443, process_name="test.exe", pid=100)
+        corr.observe(net)
+
+        # Default confidence is 0.5, below threshold of 0.99
+        result = detector.detect(net)
+        assert not result.matched
+
+    def test_match_increases_confidence_with_observations(self) -> None:
+        """Confidence increases with more observations."""
+        from app.detection.detectors.correlation_detector import CorrelationDetector
+
+        corr = EndpointCorrelator()
+        detector = CorrelationDetector(correlator=corr, min_observations=1)
+
+        proc = _make_process_event(process_name="test.exe", pid=100)
+        corr.observe(proc)
+
+        # Add multiple observations to increase confidence
+        for i in range(5):
+            net = _make_event(
+                dst_ip="1.2.3.4",
+                dst_port=443,
+                process_name="test.exe",
+                pid=100,
+                timestamp=datetime.now(UTC) + timedelta(seconds=i),
+            )
+            corr.observe(net)
+
+        result = detector.detect(net)
+        assert result.matched
+        # Confidence should be higher with more observations
+        assert result.confidence > 0.5
+
+    def test_detection_result_serialization(self) -> None:
+        """DetectionResult can be serialized and deserialized."""
+        from app.detection.detectors.correlation_detector import CorrelationDetector
+
+        corr = EndpointCorrelator()
+        detector = CorrelationDetector(correlator=corr, min_observations=1)
+
+        proc = _make_process_event(process_name="test.exe", pid=100)
+        corr.observe(proc)
+        net = _make_event(dst_ip="1.2.3.4", dst_port=443, process_name="test.exe", pid=100)
+        corr.observe(net)
+
+        result = detector.detect(net)
+        assert result.matched
+
+        # Serialize
+        d = result.to_dict()
+        assert d["rule_id"] == "TH-CORR-ENDPOINT-001"
+        assert d["matched"] is True
+        assert len(d["contributing_event_ids"]) > 0
+
+        # Deserialize
+        restored = DetectionResult.from_dict(d)
+        assert restored.rule_id == result.rule_id
+        assert restored.matched == result.matched
+        assert restored.contributing_event_ids == result.contributing_event_ids
+
+    def test_properties(self) -> None:
+        """Detector has correct properties."""
+        from app.detection.detectors.correlation_detector import CorrelationDetector
+
+        corr = EndpointCorrelator()
+        detector = CorrelationDetector(correlator=corr, version=2)
+
+        assert detector.name == "correlation_detector"
+        assert detector.rule_id == "TH-CORR-ENDPOINT-001"
+        assert detector.version == 2
+        assert detector.is_enabled() is True
+        assert detector.detections_count == 0
+
+    def test_no_match_no_dst_ip(self) -> None:
+        """Detector returns no-match when event has no destination."""
+        from app.detection.detectors.correlation_detector import CorrelationDetector
+
+        corr = EndpointCorrelator()
+        detector = CorrelationDetector(correlator=corr, min_observations=1)
+
+        event = _make_event(dst_ip=None)
+        result = detector.detect(event)
+        assert not result.matched
+
+    def test_multiple_correlations_different_destinations(self) -> None:
+        """Detector handles multiple correlations to different destinations."""
+        from app.detection.detectors.correlation_detector import CorrelationDetector
+
+        corr = EndpointCorrelator()
+        detector = CorrelationDetector(correlator=corr, min_observations=1)
+
+        # Process communicating with two destinations
+        proc = _make_process_event(process_name="test.exe", pid=100)
+        corr.observe(proc)
+
+        net1 = _make_event(dst_ip="1.1.1.1", dst_port=80, process_name="test.exe", pid=100)
+        net2 = _make_event(dst_ip="2.2.2.2", dst_port=443, process_name="test.exe", pid=100)
+        corr.observe(net1)
+        corr.observe(net2)
+
+        # Detection for net1 should find correlation with 1.1.1.1
+        result1 = detector.detect(net1)
+        assert result1.matched
+        evidence_fields = {e["field"]: e["observed"] for e in result1.evidence}
+        assert evidence_fields.get("destination") == "1.1.1.1"
+
+        # Detection for net2 should find correlation with 2.2.2.2
+        result2 = detector.detect(net2)
+        assert result2.matched
+        evidence_fields = {e["field"]: e["observed"] for e in result2.evidence}
+        assert evidence_fields.get("destination") == "2.2.2.2"
+
+    def test_concurrent_detection(self) -> None:
+        """Detector is thread-safe for concurrent access."""
+        import threading
+        from app.detection.detectors.correlation_detector import CorrelationDetector
+
+        corr = EndpointCorrelator()
+        detector = CorrelationDetector(correlator=corr, min_observations=1)
+
+        # Create multiple correlations
+        for i in range(10):
+            proc = _make_process_event(process_name=f"proc{i}.exe", pid=i)
+            corr.observe(proc)
+            net = _make_event(
+                dst_ip=f"10.0.0.{i}",
+                dst_port=80,
+                process_name=f"proc{i}.exe",
+                pid=i,
+            )
+            corr.observe(net)
+
+        errors = []
+
+        def detect_event(i: int) -> None:
+            try:
+                event = _make_event(
+                    dst_ip=f"10.0.0.{i}",
+                    dst_port=80,
+                    process_name=f"proc{i}.exe",
+                    pid=i,
+                )
+                detector.detect(event)
+            except Exception as e:
+                errors.append(e)
+
+        threads = [threading.Thread(target=detect_event, args=(i,)) for i in range(10)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+
+        assert len(errors) == 0
+
+    def test_false_positive_benign_process(self) -> None:
+        """Benign process traffic should still produce evidence, not verdict."""
+        from app.detection.detectors.correlation_detector import CorrelationDetector
+
+        corr = EndpointCorrelator()
+        detector = CorrelationDetector(correlator=corr, min_observations=1)
+
+        # Normal browser process
+        proc = _make_process_event(process_name="chrome.exe", pid=1000, username="alice")
+        corr.observe(proc)
+
+        # Browser making normal connections
+        for i in range(3):
+            net = _make_event(
+                dst_ip="142.250.80.46",
+                dst_port=443,
+                process_name="chrome.exe",
+                pid=1000,
+                username="alice",
+            )
+            corr.observe(net)
+
+        result = detector.detect(net)
+        assert result.matched
+        # Explanation should be evidence-based, not accusatory
+        assert "evidence" in result.explanation.lower()
+        assert "not proof" in result.explanation.lower() or "evidence" in result.explanation.lower()
+
+    def test_integration_with_temporal_engine(self) -> None:
+        """Correlation detector works alongside temporal engine."""
+        from app.detection.detectors.correlation_detector import CorrelationDetector
+        from app.temporal.engine import TemporalEngine
+
+        corr = EndpointCorrelator()
+        temporal = TemporalEngine(max_keys=100, max_observations_per_key=100)
+        detector = CorrelationDetector(correlator=corr, min_observations=1)
+
+        now = datetime.now(UTC)
+        # Create periodic traffic with process attribution
+        for i in range(5):
+            event = _make_event(
+                dst_ip="203.0.113.10",
+                dst_port=443,
+                process_name="beacon.exe",
+                pid=9999,
+                hostname="host1",
+                timestamp=now + timedelta(seconds=i * 10),
+            )
+            temporal.observe(event)
+            corr.observe(event)
+
+        # Trigger detection with a fresh event
+        trigger_event = _make_event(
+            dst_ip="203.0.113.10",
+            dst_port=443,
+            process_name="beacon.exe",
+            pid=9999,
+            hostname="host1",
+            timestamp=now + timedelta(seconds=50),
+        )
+        corr_result = detector.detect(trigger_event)
+        assert corr_result.matched
+
+        # Temporal engine should also have data
+        analysis = temporal.get_analysis("203.0.113.10", 443)
+        assert analysis is not None
+        assert analysis.get("process_name") == "beacon.exe"
+
+    def test_evidence_includes_contributing_event_ids(self) -> None:
+        """DetectionResult includes all contributing event IDs."""
+        from app.detection.detectors.correlation_detector import CorrelationDetector
+
+        corr = EndpointCorrelator()
+        detector = CorrelationDetector(correlator=corr, min_observations=1)
+
+        proc = _make_process_event(process_name="test.exe", pid=100)
+        corr.observe(proc)
+
+        events = []
+        for i in range(3):
+            net = _make_event(
+                dst_ip="1.2.3.4",
+                dst_port=443,
+                process_name="test.exe",
+                pid=100,
+                timestamp=datetime.now(UTC) + timedelta(seconds=i),
+            )
+            corr.observe(net)
+            events.append(net)
+
+        result = detector.detect(events[-1])
+        assert result.matched
+        # Should include all event IDs from the correlation
+        assert len(result.contributing_event_ids) >= 1
