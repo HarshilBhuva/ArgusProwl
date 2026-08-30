@@ -26,7 +26,7 @@ from app.detection.detectors.beaconing_detector import BeaconingDetector
 
 def _make_event(
     dst_ip: str = "203.0.113.10",
-    dst_port: int = 443,
+    dst_port: int = 8443,
     src_ip: str | None = "192.168.1.1",
     timestamp: datetime | None = None,
     process_name: str | None = None,
@@ -34,6 +34,9 @@ def _make_event(
     attributes: dict[str, Any] | None = None,
 ) -> NormalizedEvent:
     """Create a minimal NormalizedEvent for temporal testing."""
+    attrs = {"direction": "outbound"}
+    if attributes is not None:
+        attrs.update(attributes)
     return NormalizedEvent(
         source_type="zeek",
         event_type="network_connection",
@@ -44,7 +47,7 @@ def _make_event(
         dst_port=dst_port,
         protocol=protocol,
         process_name=process_name,
-        attributes=attributes or {},
+        attributes=attrs,
     )
 
 
@@ -309,7 +312,7 @@ class TestTemporalEngine:
         engine.observe(event1)
         engine.observe(event2)
         assert engine.get_key_count() == 1
-        analysis = engine.get_analysis("203.0.113.10", 443)
+        analysis = engine.get_analysis("203.0.113.10", 8443)
         assert analysis is not None
         assert analysis["count"] == 2
 
@@ -319,7 +322,7 @@ class TestTemporalEngine:
         for i in range(5):
             event = _make_event(timestamp=now + timedelta(seconds=i * 10))
             engine.observe(event)
-        analysis = engine.get_analysis("203.0.113.10", 443)
+        analysis = engine.get_analysis("203.0.113.10", 8443)
         assert analysis["mean_interval"] == 10.0
 
     def test_max_keys_bound(self) -> None:
@@ -466,8 +469,8 @@ class TestBeaconingDetector:
         random.seed(42)
         for i in range(15):
             jitter = random.uniform(-6, 6)
-            engine.observe(_make_event(timestamp=now + timedelta(seconds=i * 60 + jitter)))
-        event = _make_event(timestamp=now + timedelta(seconds=15 * 60))
+            engine.observe(_make_event(dst_port=8443, timestamp=now + timedelta(seconds=i * 60 + jitter)))
+        event = _make_event(dst_port=8443, timestamp=now + timedelta(seconds=15 * 60))
         result = detector.detect(event)
         assert result.matched
 

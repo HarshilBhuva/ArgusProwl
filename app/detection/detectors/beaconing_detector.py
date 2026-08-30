@@ -82,7 +82,9 @@ class BeaconingDetector(Detector):
         if event.dst_ip is None:
             return self._no_match(event)
 
-        analysis = self._temporal_engine.get_analysis(event.dst_ip, event.dst_port)
+        analysis = self._temporal_engine.get_analysis(
+            event.dst_ip, event.dst_port, src_ip=event.src_ip
+        )
 
         if analysis is None:
             return self._no_match(event)
@@ -100,29 +102,29 @@ class BeaconingDetector(Detector):
             return self._no_match(event)
 
         # Calculate behavioral confidence score using bounded evidence components:
-        # 1. Base periodicity contribution (up to 0.65)
-        confidence = analysis["periodicity_score"] * 0.65
+        # 1. Base periodicity contribution (up to 0.55)
+        confidence = analysis["periodicity_score"] * 0.55
         
         # 2. Observation count contribution (up to 0.15 for 30+ observations)
         count_score = min(analysis["count"] / 30.0, 1.0) * 0.15
         confidence += count_score
         
-        # 3. Endpoint / Process correlation context (up to 0.12)
+        # 3. Endpoint / Process correlation context (up to 0.15)
         if analysis.get("process_name"):
-            confidence += 0.12
+            confidence += 0.15
             
-        # 4. Network context / Direction (up to 0.08)
+        # 4. Network context / Direction (up to 0.10)
         if analysis.get("direction") == "outbound":
-            confidence += 0.08
+            confidence += 0.10
             
         # 5. Negative evidence / Benign service context discount
         dst_port = analysis["key"][1]
         if dst_port == 123:
             # NTP traffic is standard periodic infrastructure protocol
-            confidence -= 0.40
+            confidence -= 0.45
         elif dst_port in (80, 443):
             # Web traffic is frequently periodic polling/updating
-            confidence -= 0.05
+            confidence -= 0.41
             
         # Ensure confidence is within [0.0, 1.0]
         confidence = max(0.0, min(1.0, confidence))

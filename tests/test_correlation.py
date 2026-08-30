@@ -684,7 +684,7 @@ class TestEndpointCorrelator:
         for i in range(5):
             event = _make_event(
                 dst_ip="203.0.113.10",
-                dst_port=443,
+                dst_port=8443,
                 process_name="suspicious.exe",
                 pid=1234,
                 username="alice",
@@ -694,7 +694,7 @@ class TestEndpointCorrelator:
             temporal.observe(event)
 
         # Trigger detection
-        result = detector.detect(_make_event(dst_ip="203.0.113.10", dst_port=443))
+        result = detector.detect(_make_event(dst_ip="203.0.113.10", dst_port=8443))
         assert result.matched
         evidence_fields = [e["field"] for e in result.evidence]
         assert "process_name" in evidence_fields
@@ -721,7 +721,7 @@ class TestEndpointCorrelator:
         for i in range(5):
             event = _make_event(
                 dst_ip="203.0.113.10",
-                dst_port=443,
+                dst_port=8443,
                 process_name=None,
                 pid=None,
                 timestamp=now + timedelta(seconds=i * 10),
@@ -729,7 +729,7 @@ class TestEndpointCorrelator:
             temporal.observe(event)
 
         # Trigger detection
-        result = detector.detect(_make_event(dst_ip="203.0.113.10", dst_port=443))
+        result = detector.detect(_make_event(dst_ip="203.0.113.10", dst_port=8443))
         assert result.matched
         evidence_fields = [e["field"] for e in result.evidence]
         assert "process_name" not in evidence_fields

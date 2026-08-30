@@ -58,7 +58,8 @@ class TemporalEngine:
         if event.dst_ip is None:
             return
 
-        key = (event.dst_ip, event.dst_port) if event.dst_port is not None else (event.dst_ip, 0)
+        host = event.src_ip or event.hostname
+        key = (host, event.dst_ip, event.dst_port or 0) if host else (event.dst_ip, event.dst_port or 0)
 
         observation = TemporalObservation(
             event_id=event.event_id,
@@ -94,20 +95,40 @@ class TemporalEngine:
                 bucket.add(observation)
                 self._buckets[key] = bucket
 
-    def get_analysis(self, dst_ip: str, dst_port: int | None = None) -> dict[str, Any] | None:
+    def get_analysis(
+        self,
+        dst_ip: str,
+        dst_port: int | None = None,
+        src_ip: str | None = None,
+    ) -> dict[str, Any] | None:
         """Get periodicity analysis for a specific destination.
 
         Args:
             dst_ip: Destination IP address.
             dst_port: Destination port (optional, None for any port).
+            src_ip: Source IP address or host identifier (optional).
 
         Returns:
             Analysis dictionary or None if not found.
         """
-        key = (dst_ip, dst_port) if dst_port is not None else (dst_ip, 0)
+        port = dst_port if dst_port is not None else 0
 
         with self._lock:
-            bucket = self._buckets.get(key)
+            bucket = None
+            if src_ip is not None:
+                bucket = self._buckets.get((src_ip, dst_ip, port))
+            if bucket is None:
+                bucket = self._buckets.get((dst_ip, port))
+            if bucket is None:
+                # Find matching bucket by destination
+                for k, b in self._buckets.items():
+                    if len(k) == 3 and k[1] == dst_ip and k[2] == port:
+                        bucket = b
+                        break
+                    elif len(k) == 2 and k[0] == dst_ip and k[1] == port:
+                        bucket = b
+                        break
+
             if bucket is None or len(bucket) < 2:
                 return None
 
@@ -124,11 +145,14 @@ class TemporalEngine:
             observations = list(bucket.observations)
             latest = observations[-1] if observations else None
 
+            # Standardized [dst_ip, dst_port] key for downstream consumers
+            key_dst = [dst_ip, port]
+
             result: dict[str, Any] = {
                 **stats,
                 "periodicity_score": periodicity_score,
                 "periodicity_classification": classification,
-                "key": list(bucket.key),
+                "key": key_dst,
             }
 
             if latest is not None:
@@ -156,11 +180,13 @@ class TemporalEngine:
                     if intervals:
                         periodicity_score = calculate_periodicity_score(intervals)
                         classification = classify_periodicity(periodicity_score)
+                        dst_ip = key[1] if len(key) == 3 else key[0]
+                        dst_port = key[2] if len(key) == 3 else key[1]
                         results.append({
                             **stats,
                             "periodicity_score": periodicity_score,
                             "periodicity_classification": classification,
-                            "key": list(key),
+                            "key": [dst_ip, dst_port],
                         })
         return results
 
