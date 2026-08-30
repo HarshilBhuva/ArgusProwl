@@ -30,7 +30,7 @@ class BeaconingDetector(Detector):
         min_observations: int = 10,
         min_duration_seconds: float = 300.0,
         periodicity_threshold: float = 0.7,
-        confidence: float = 0.6,
+        confidence_threshold: float = 0.5,
         version: int = 1,
     ) -> None:
         """Initialize beaconing detector.
@@ -40,14 +40,14 @@ class BeaconingDetector(Detector):
             min_observations: Minimum observations required for analysis.
             min_duration_seconds: Minimum duration for beaconing assessment.
             periodicity_threshold: Minimum periodicity score to flag.
-            confidence: Base confidence score for detections.
+            confidence_threshold: Minimum confidence score for detections.
             version: Rule version.
         """
         self._temporal_engine = temporal_engine
         self._min_observations = min_observations
         self._min_duration_seconds = min_duration_seconds
         self._periodicity_threshold = periodicity_threshold
-        self._confidence = confidence
+        self._confidence_threshold = confidence_threshold
         self._version = version
         self._detections_count = 0
 
@@ -99,6 +99,39 @@ class BeaconingDetector(Detector):
         if analysis["periodicity_score"] < self._periodicity_threshold:
             return self._no_match(event)
 
+        # Calculate behavioral confidence score using bounded evidence components:
+        # 1. Base periodicity contribution (up to 0.65)
+        confidence = analysis["periodicity_score"] * 0.65
+        
+        # 2. Observation count contribution (up to 0.15 for 30+ observations)
+        count_score = min(analysis["count"] / 30.0, 1.0) * 0.15
+        confidence += count_score
+        
+        # 3. Endpoint / Process correlation context (up to 0.12)
+        if analysis.get("process_name"):
+            confidence += 0.12
+            
+        # 4. Network context / Direction (up to 0.08)
+        if analysis.get("direction") == "outbound":
+            confidence += 0.08
+            
+        # 5. Negative evidence / Benign service context discount
+        dst_port = analysis["key"][1]
+        if dst_port == 123:
+            # NTP traffic is standard periodic infrastructure protocol
+            confidence -= 0.40
+        elif dst_port in (80, 443):
+            # Web traffic is frequently periodic polling/updating
+            confidence -= 0.05
+            
+        # Ensure confidence is within [0.0, 1.0]
+        confidence = max(0.0, min(1.0, confidence))
+        
+        if confidence < self._confidence_threshold:
+            return self._no_match(event)
+
+
+
         # Build evidence
         evidence = [
             {"field": "destination", "observed": analysis["key"][0], "condition": "equals"},
@@ -128,38 +161,50 @@ class BeaconingDetector(Detector):
 
         # Build explanation with process context when available
         dest = f"{analysis['key'][0]}:{analysis['key'][1]}"
+        explanation_parts = []
         if analysis.get("process_name"):
-            process_ctx = f"Process {analysis['process_name']}"
+            process_ctx = f"The Process {analysis['process_name']}"
             if analysis.get("pid") is not None:
                 process_ctx += f" (PID {analysis['pid']})"
             if analysis.get("username"):
                 process_ctx += f", user {analysis['username']}"
             if analysis.get("hostname"):
                 process_ctx += f" on {analysis['hostname']}"
-            explanation = (
-                f"{process_ctx} generated repeated connections to {dest} "
-                f"exhibiting {analysis['periodicity_classification']} temporal regularity "
-                f"(mean interval {analysis['mean_interval']:.2f}s). "
-                f"This is behavioral evidence of possible beaconing, not proof of C2."
-            )
+            explanation_parts.append(f"{process_ctx} repeatedly communicated with {dest}")
         else:
-            explanation = (
-                f"Destination {dest} shows {analysis['periodicity_classification']} periodicity "
-                f"with mean interval {analysis['mean_interval']:.2f}s. "
-                f"This is behavioral evidence of possible beaconing, not proof of C2."
-            )
+            explanation_parts.append(f"Repeated communication with {dest} was observed")
+        
+        explanation_parts.append(f"over the observation window with {analysis['periodicity_classification']} timing.")
+        explanation_parts.append(f"\n\nSupporting evidence:")
+        explanation_parts.append(f"- {analysis['count']} observations")
+        explanation_parts.append(f"- mean interval: {analysis['mean_interval']:.2f} seconds")
+        explanation_parts.append(f"- periodicity score: {analysis['periodicity_score']:.3f} ({analysis['periodicity_classification']})")
+        explanation_parts.append(f"- destination remained stable")
+        if analysis.get("process_name"):
+            explanation_parts.append(f"- process-network correlation present")
+        
+        limiting_evidence = []
+        if dst_port in (80, 443):
+            limiting_evidence.append("destination port is commonly used for benign periodic polling (HTTP/HTTPS)")
+        elif dst_port == 123:
+            limiting_evidence.append("destination port is used for NTP, which is highly periodic and benign")
+        
+        if limiting_evidence:
+            explanation_parts.append(f"\n\nLimiting evidence:")
+            for item in limiting_evidence:
+                explanation_parts.append(f"- {item}")
 
         return DetectionResult(
             rule_id=self.rule_id,
             event_id=event.event_id,
             matched=True,
-            confidence=self._confidence,
+            confidence=confidence,
             description=(
                 f"Suspicious periodic behavior detected: {analysis['count']} observations "
                 f"to {dest} over {analysis['duration_seconds']:.0f}s with periodicity score "
                 f"{analysis['periodicity_score']:.3f} ({analysis['periodicity_classification']})"
             ),
-            explanation=explanation,
+            explanation=" ".join(explanation_parts),
             evidence=evidence,
             version=self._version,
         )

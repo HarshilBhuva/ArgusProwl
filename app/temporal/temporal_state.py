@@ -31,6 +31,7 @@ class TemporalObservation:
         protocol: Transport protocol (may be None).
         direction: Network direction (may be None).
         command_line: Command line (may be None).
+        source_record_id: Native source identity (may be None).
     """
 
     event_id: UUID
@@ -45,6 +46,20 @@ class TemporalObservation:
     protocol: str | None = None
     direction: str | None = None
     command_line: str | None = None
+    source_record_id: str | None = None
+
+    def identity_keys(self) -> frozenset[str]:
+        """Return stable identity keys used for temporal idempotency.
+
+        ``event_id`` is Threat Hunter's identity for a normalized event.
+        ``source_record_id`` is the native source identity (for example Zeek
+        ``uid``) and is required for replay, where a new ``event_id`` is
+        generated on each parse of the same source record.
+        """
+        keys = {f"id:{self.event_id}"}
+        if self.source_record_id:
+            keys.add(f"src:{self.source_record_id}")
+        return frozenset(keys)
 
 
 @dataclass(slots=True)
@@ -67,19 +82,40 @@ class TemporalBucket:
     window_duration: timedelta = field(default_factory=lambda: timedelta(hours=1))
     lock: Lock = field(default_factory=Lock, repr=False)
 
-    def add(self, observation: TemporalObservation) -> None:
+    def add(self, observation: TemporalObservation) -> bool:
         """Add an observation, evicting expired and excess entries.
+
+        Repeated delivery of the same event identity is ignored. Identity is
+        ``source_record_id`` when present, otherwise ``event_id``. Duplicate
+        tracking is bounded by the observation window and ``max_observations``.
 
         Args:
             observation: The observation to add.
+
+        Returns:
+            True if the observation was accepted, False if it was a duplicate.
         """
         with self.lock:
             cutoff = observation.timestamp - self.window_duration
             while self.observations and self.observations[0].timestamp < cutoff:
                 self.observations.popleft()
+            if self._is_duplicate_unlocked(observation):
+                return False
             self.observations.append(observation)
             while len(self.observations) > self.max_observations:
                 self.observations.popleft()
+            return True
+
+    def _is_duplicate_unlocked(self, observation: TemporalObservation) -> bool:
+        """Return True if ``observation`` matches a retained identity.
+
+        Assumes caller holds ``self.lock``.
+        """
+        incoming = observation.identity_keys()
+        for existing in self.observations:
+            if incoming & existing.identity_keys():
+                return True
+        return False
 
     def _calculate_intervals_unlocked(self) -> list[float]:
         """Calculate intervals between consecutive observations in seconds.

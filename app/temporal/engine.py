@@ -73,6 +73,7 @@ class TemporalEngine:
             protocol=event.protocol,
             direction=event.attributes.get("direction") if event.attributes else None,
             command_line=event.command_line,
+            source_record_id=event.source_record_id,
         )
 
         with self._lock:

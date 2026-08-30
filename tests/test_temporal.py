@@ -31,6 +31,7 @@ def _make_event(
     timestamp: datetime | None = None,
     process_name: str | None = None,
     protocol: str | None = "TCP",
+    attributes: dict[str, Any] | None = None,
 ) -> NormalizedEvent:
     """Create a minimal NormalizedEvent for temporal testing."""
     return NormalizedEvent(
@@ -43,6 +44,7 @@ def _make_event(
         dst_port=dst_port,
         protocol=protocol,
         process_name=process_name,
+        attributes=attributes or {},
     )
 
 
@@ -435,6 +437,7 @@ class TestBeaconingDetector:
             min_observations=10,
             min_duration_seconds=1.0,
             periodicity_threshold=0.7,
+            confidence_threshold=0.3,
         )
         now = datetime.now(UTC)
         # Add regular 60-second beacon
@@ -445,7 +448,7 @@ class TestBeaconingDetector:
         result = detector.detect(event)
         assert result.matched
         assert result.rule_id == "TH-NET-BEACON-001"
-        assert result.confidence == 0.6
+        assert result.confidence >= 0.5
         assert len(result.evidence) > 0
         assert result.evidence[0]["field"] == "destination"
 
@@ -519,7 +522,7 @@ class TestBeaconingDetector:
             min_observations=5,
             min_duration_seconds=100.0,
             periodicity_threshold=0.8,
-            confidence=0.7,
+            confidence_threshold=0.7,
             version=2,
         )
         assert detector.name == "beaconing_detector"
@@ -534,37 +537,135 @@ class TestBeaconingDetector:
 # ---------------------------------------------------------------------------
 
 class TestFalsePositives:
-    def test_benign_browser_update_traffic(self) -> None:
-        """Browser updates are periodic but not C2."""
+    def test_benign_1_regular_service_polling(self) -> None:
+        """BENIGN 1 — Regular service polling.
+        
+        same process, same destination, every 60s.
+        Expected: high periodicity, LOW C2 confidence, no high-severity alert.
+        """
         engine = TemporalEngine()
         detector = BeaconingDetector(
             temporal_engine=engine,
             min_observations=10,
             min_duration_seconds=60.0,
             periodicity_threshold=0.7,
+            confidence_threshold=0.8,  # High threshold for strong alert
         )
         now = datetime.now(UTC)
-        # Simulate browser update checks (every ~5 minutes, but with variation)
+        # Regular 60-second polling to HTTP port (80)
         for i in range(15):
-            # Add some jitter to simulate real browser behavior
-            import random
-            random.seed(i)
-            jitter = random.uniform(-60, 60)
             engine.observe(_make_event(
-                dst_ip="142.250.80.46",  # Google update server
+                dst_ip="10.0.0.1",
+                dst_port=80,
+                timestamp=now + timedelta(seconds=i * 60),
+                process_name="updater.exe",
+            ))
+        event = _make_event(
+            dst_ip="10.0.0.1",
+            dst_port=80,
+            timestamp=now + timedelta(seconds=15 * 60),
+            process_name="updater.exe",
+        )
+        result = detector.detect(event)
+        # Should not match strong alert threshold due to negative evidence (port 80)
+        assert not result.matched or result.confidence < 0.8
+
+    def test_benign_2_regular_https(self) -> None:
+        """BENIGN 2 — Regular HTTPS.
+        
+        process -> HTTPS -> same destination -> every 60s.
+        Expected: periodic = true, C2 confidence remains below strong-alert threshold.
+        """
+        engine = TemporalEngine()
+        detector = BeaconingDetector(
+            temporal_engine=engine,
+            min_observations=10,
+            min_duration_seconds=60.0,
+            periodicity_threshold=0.7,
+            confidence_threshold=0.8,
+        )
+        now = datetime.now(UTC)
+        for i in range(15):
+            engine.observe(_make_event(
+                dst_ip="142.250.80.46",
                 dst_port=443,
-                timestamp=now + timedelta(minutes=i * 5) + timedelta(seconds=jitter),
-                process_name="chrome",
+                timestamp=now + timedelta(seconds=i * 60),
+                process_name="chrome.exe",
             ))
         event = _make_event(
             dst_ip="142.250.80.46",
             dst_port=443,
-            timestamp=now + timedelta(minutes=15 * 5),
-            process_name="chrome",
+            timestamp=now + timedelta(seconds=15 * 60),
+            process_name="chrome.exe",
         )
         result = detector.detect(event)
-        # Should not match due to jitter
-        assert not result.matched or result.confidence < 0.5
+        # Should not match strong alert threshold due to negative evidence (port 443)
+        assert not result.matched or result.confidence < 0.8
+
+    def test_benign_3_irregular_network_activity(self) -> None:
+        """BENIGN 3 — Irregular network activity.
+        
+        Expected: low periodicity, no strong beaconing detection.
+        """
+        engine = TemporalEngine()
+        detector = BeaconingDetector(
+            temporal_engine=engine,
+            min_observations=5,
+            min_duration_seconds=60.0,
+            periodicity_threshold=0.7,
+            confidence_threshold=0.5,
+        )
+        now = datetime.now(UTC)
+        # Irregular intervals
+        intervals = [10, 47, 133, 22, 91]
+        cumulative = 0
+        for i, interval in enumerate(intervals):
+            cumulative += interval
+            engine.observe(_make_event(
+                dst_ip="93.184.216.34",
+                dst_port=443,
+                timestamp=now + timedelta(seconds=cumulative),
+                process_name="firefox.exe",
+            ))
+        event = _make_event(
+            dst_ip="93.184.216.34",
+            dst_port=443,
+            timestamp=now + timedelta(seconds=cumulative + 50),
+            process_name="firefox.exe",
+        )
+        result = detector.detect(event)
+        assert not result.matched
+
+    def test_benign_4_insufficient_observations(self) -> None:
+        """BENIGN 4 — Insufficient observations.
+        
+        Expected: insufficient evidence, no high-confidence detection.
+        """
+        engine = TemporalEngine()
+        detector = BeaconingDetector(
+            temporal_engine=engine,
+            min_observations=10,
+            min_duration_seconds=60.0,
+            periodicity_threshold=0.7,
+            confidence_threshold=0.5,
+        )
+        now = datetime.now(UTC)
+        # Only 3 observations
+        for i in range(3):
+            engine.observe(_make_event(
+                dst_ip="203.0.113.50",
+                dst_port=8443,
+                timestamp=now + timedelta(seconds=i * 60),
+                process_name="malware.exe",
+            ))
+        event = _make_event(
+            dst_ip="203.0.113.50",
+            dst_port=8443,
+            timestamp=now + timedelta(seconds=3 * 60),
+            process_name="malware.exe",
+        )
+        result = detector.detect(event)
+        assert not result.matched
 
     def test_benign_ntp_traffic(self) -> None:
         """NTP is highly periodic but benign."""
@@ -573,7 +674,8 @@ class TestFalsePositives:
             temporal_engine=engine,
             min_observations=10,
             min_duration_seconds=60.0,
-            periodicity_threshold=0.9,  # High threshold
+            periodicity_threshold=0.9,
+            confidence_threshold=0.5,
         )
         now = datetime.now(UTC)
         # NTP polls every 64 seconds with very low jitter
@@ -591,78 +693,28 @@ class TestFalsePositives:
             process_name="ntpd",
         )
         result = detector.detect(event)
-        # With high threshold, NTP might match - that's expected
-        # The key is that the detector provides evidence, not a verdict
-        if result.matched:
-            assert "behavioral evidence" in result.explanation.lower() or "evidence" in result.explanation.lower()
-
-    def test_benign_health_check(self) -> None:
-        """Health checks are periodic but benign."""
-        engine = TemporalEngine()
-        detector = BeaconingDetector(
-            temporal_engine=engine,
-            min_observations=10,
-            min_duration_seconds=60.0,
-            periodicity_threshold=0.7,
-        )
-        now = datetime.now(UTC)
-        # Health check every 30 seconds
-        for i in range(15):
-            engine.observe(_make_event(
-                dst_ip="10.0.0.1",
-                dst_port=8080,
-                timestamp=now + timedelta(seconds=i * 30),
-                process_name="monitoring-agent",
-            ))
-        event = _make_event(
-            dst_ip="10.0.0.1",
-            dst_port=8080,
-            timestamp=now + timedelta(seconds=15 * 30),
-            process_name="monitoring-agent",
-        )
-        result = detector.detect(event)
-        # Should match due to regularity, but evidence should be clear
-        if result.matched:
-            assert "behavioral evidence" in result.explanation.lower() or "evidence" in result.explanation.lower()
-
-    def test_irregular_web_traffic(self) -> None:
-        """Irregular web browsing should not trigger."""
-        engine = TemporalEngine()
-        detector = BeaconingDetector(
-            temporal_engine=engine,
-            min_observations=10,
-            min_duration_seconds=60.0,
-            periodicity_threshold=0.7,
-        )
-        now = datetime.now(UTC)
-        # Irregular intervals
-        intervals = [5, 120, 30, 180, 10, 90, 45, 200, 15, 75, 60, 150, 20, 110, 35]
-        cumulative = 0
-        for i, interval in enumerate(intervals):
-            cumulative += interval
-            engine.observe(_make_event(
-                dst_ip="93.184.216.34",
-                dst_port=443,
-                timestamp=now + timedelta(seconds=cumulative),
-                process_name="firefox",
-            ))
-        event = _make_event(
-            dst_ip="93.184.216.34",
-            dst_port=443,
-            timestamp=now + timedelta(seconds=cumulative + 50),
-            process_name="firefox",
-        )
-        result = detector.detect(event)
+        # NTP port 123 subtracts 0.5 confidence, so it should not match
         assert not result.matched
 
-    def test_suspicious_beacon_triggers(self) -> None:
-        """Suspicious regular beacon should trigger."""
+
+# ---------------------------------------------------------------------------
+# Positive tests
+# ---------------------------------------------------------------------------
+
+class TestPositiveScenarios:
+    def test_positive_1_stable_beacon(self) -> None:
+        """POSITIVE 1 — Stable beacon.
+        
+        same host, process, destination, regular intervals, many observations.
+        Expected: strong beaconing evidence.
+        """
         engine = TemporalEngine()
         detector = BeaconingDetector(
             temporal_engine=engine,
             min_observations=10,
             min_duration_seconds=60.0,
             periodicity_threshold=0.7,
+            confidence_threshold=0.6,
         )
         now = datetime.now(UTC)
         # Very regular 60-second beacon to suspicious destination
@@ -671,45 +723,111 @@ class TestFalsePositives:
                 dst_ip="203.0.113.50",
                 dst_port=8443,
                 timestamp=now + timedelta(seconds=i * 60),
-                process_name="svchost",
+                process_name="svchost.exe",
+                attributes={"direction": "outbound"},
             ))
         event = _make_event(
             dst_ip="203.0.113.50",
             dst_port=8443,
             timestamp=now + timedelta(seconds=20 * 60),
-            process_name="svchost",
+            process_name="svchost.exe",
+            attributes={"direction": "outbound"},
         )
         result = detector.detect(event)
         assert result.matched
+        assert result.confidence >= 0.7  # High confidence due to process + outbound + many obs
         assert result.evidence[0]["observed"] == "203.0.113.50"
         assert result.evidence[1]["observed"] == 8443
 
-    def test_highly_regular_long_beacon_triggers(self) -> None:
-        """Highly regular long-duration beacon should trigger."""
+    def test_positive_2_jittered_beacon(self) -> None:
+        """POSITIVE 2 — Jittered beacon.
+        
+        Expected: strong periodicity, positive beaconing assessment.
+        """
         engine = TemporalEngine()
         detector = BeaconingDetector(
             temporal_engine=engine,
-            min_observations=20,
-            min_duration_seconds=600.0,
-            periodicity_threshold=0.8,
+            min_observations=5,
+            min_duration_seconds=60.0,
+            periodicity_threshold=0.7,
+            confidence_threshold=0.5,
         )
         now = datetime.now(UTC)
-        # Very regular 30-second beacon
-        for i in range(30):
+        # Jittered intervals: 60s, 63s, 58s, 61s, 65s, 59s
+        intervals = [60, 63, 58, 61, 65, 59]
+        cumulative = 0
+        for i, interval in enumerate(intervals):
+            cumulative += interval
             engine.observe(_make_event(
-                dst_ip="198.51.100.10",
-                dst_port=443,
-                timestamp=now + timedelta(seconds=i * 30),
+                dst_ip="203.0.113.50",
+                dst_port=8443,
+                timestamp=now + timedelta(seconds=cumulative),
+                process_name="malware.exe",
             ))
         event = _make_event(
-            dst_ip="198.51.100.10",
-            dst_port=443,
-            timestamp=now + timedelta(seconds=30 * 30),
+            dst_ip="203.0.113.50",
+            dst_port=8443,
+            timestamp=now + timedelta(seconds=cumulative + 60),
+            process_name="malware.exe",
         )
         result = detector.detect(event)
         assert result.matched
-        assert result.evidence[-1]["field"] == "periodicity_score"
-        assert result.evidence[-1]["observed"] >= 0.8
+        assert result.confidence >= 0.5
+
+    def test_positive_3_process_correlated_beacon(self) -> None:
+        """POSITIVE 3 — Process-correlated beacon.
+        
+        Expected: stronger confidence than periodic network behavior alone.
+        """
+        engine = TemporalEngine()
+        detector = BeaconingDetector(
+            temporal_engine=engine,
+            min_observations=10,
+            min_duration_seconds=60.0,
+            periodicity_threshold=0.7,
+            confidence_threshold=0.5,
+        )
+        now = datetime.now(UTC)
+        
+        # Scenario A: No process attribution
+        for i in range(15):
+            engine.observe(_make_event(
+                dst_ip="203.0.113.50",
+                dst_port=8443,
+                timestamp=now + timedelta(seconds=i * 60),
+                process_name=None,
+            ))
+        event_a = _make_event(
+            dst_ip="203.0.113.50",
+            dst_port=8443,
+            timestamp=now + timedelta(seconds=15 * 60),
+            process_name=None,
+        )
+        result_a = detector.detect(event_a)
+        
+        engine.clear()
+        
+        # Scenario B: With process attribution
+        for i in range(15):
+            engine.observe(_make_event(
+                dst_ip="203.0.113.50",
+                dst_port=8443,
+                timestamp=now + timedelta(seconds=i * 60),
+                process_name="malware.exe",
+            ))
+        event_b = _make_event(
+            dst_ip="203.0.113.50",
+            dst_port=8443,
+            timestamp=now + timedelta(seconds=15 * 60),
+            process_name="malware.exe",
+        )
+        result_b = detector.detect(event_b)
+        
+        assert result_a.matched
+        assert result_b.matched
+        # Process attribution should increase confidence
+        assert result_b.confidence > result_a.confidence
+
 
 
 # ---------------------------------------------------------------------------

@@ -38,6 +38,9 @@ class ReplayReader:
 
         self._parser = ZeekConnLogParser()
         self._logger = LoggerFactory.get_logger(LogName.INGESTION)
+        self._lines_processed = 0
+        self._parse_errors = 0
+        self._events_yielded = 0
 
     def read_events(self) -> Iterator[NormalizedEvent]:
         """Read and parse events from log file.
@@ -45,8 +48,9 @@ class ReplayReader:
         Yields:
             NormalizedEvent instances parsed from log file.
         """
-        line_count = 0
-        parse_errors = 0
+        self._lines_processed = 0
+        self._parse_errors = 0
+        self._events_yielded = 0
 
         with open(self._log_path, "r", encoding="utf-8") as f:
             for line in f:
@@ -54,17 +58,18 @@ class ReplayReader:
                 if not line or line.startswith("#"):
                     continue
 
-                line_count += 1
+                self._lines_processed += 1
                 try:
                     event = self._parser.parse(line)
                     if isinstance(event, NormalizedEvent):
+                        self._events_yielded += 1
                         yield event
                 except Exception as exc:
-                    parse_errors += 1
-                    self._logger.debug(f"Failed to parse line {line_count}: {exc}")
+                    self._parse_errors += 1
+                    self._logger.debug(f"Failed to parse line {self._lines_processed}: {exc}")
 
         self._logger.info(
-            f"Replay complete: {line_count} lines processed, {parse_errors} errors"
+            f"Replay complete: {self._lines_processed} lines processed, {self._parse_errors} errors"
         )
 
     def get_statistics(self) -> dict[str, Any]:
@@ -77,6 +82,9 @@ class ReplayReader:
             "log_path": str(self._log_path),
             "file_exists": self._log_path.exists(),
             "file_size_bytes": self._log_path.stat().st_size if self._log_path.exists() else 0,
+            "lines_processed": self._lines_processed,
+            "parse_errors": self._parse_errors,
+            "events_yielded": self._events_yielded,
         }
 
     def __repr__(self) -> str:
