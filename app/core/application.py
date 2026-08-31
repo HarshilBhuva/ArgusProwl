@@ -31,9 +31,11 @@ from app.feature_engineering.feature_extractor import FeatureExtractor
 from app.temporal.engine import TemporalEngine
 from app.detection.detectors.beaconing_detector import BeaconingDetector
 from app.detection.detectors.correlation_detector import CorrelationDetector
+from app.intelligence.service import ContextualIntelligenceService
 from app.models.normalized_event import NormalizedEvent
 from app.models.detection_result import DetectionResult
 from app.models.alert import Alert
+from app.models.context import ContextualAssessment
 from threading import Thread, Event
 import queue
 import time
@@ -162,6 +164,12 @@ class Application:
             AlertManager,
             lambda: AlertManager(self._container.resolve(AlertDeduplicationEngine)),
         )
+        # Phase 4.6D: Register ContextualIntelligenceService
+        self._container.register_singleton(
+            ContextualIntelligenceService,
+            lambda: ContextualIntelligenceService(),
+        )
+
         # Phase 4.3: Register beaconing detector if temporal is enabled
         if temporal_cfg.enabled:
             self._container.register_singleton(
@@ -237,12 +245,16 @@ class Application:
             detection_manager = self._container.resolve(DetectionManager)
             decision_engine = self._container.resolve(DecisionEngine)
             alert_manager = self._container.resolve(AlertManager)
+            intelligence_service = self._container.resolve(ContextualIntelligenceService)
 
             # Feed event to temporal engine for periodicity tracking
             temporal_engine.observe(event)
 
             # Feed event to endpoint correlator for process-network association
             endpoint_correlator.observe(event)
+
+            # Record event for prevalence tracking
+            intelligence_service.record_event(event)
 
             # Feature extraction
             feature_vector = feature_extractor.extract(event)
@@ -275,6 +287,10 @@ class Application:
 
             # Decision and alerting
             for result in detection_results:
+                # Enrich with contextual intelligence
+                assessment = intelligence_service.evaluate(result, event)
+
+                # Process assessment
                 alert = decision_engine.process_detection_result(result)
                 if alert is not None:
                     alert_manager.send_alert(alert)
