@@ -13,6 +13,7 @@ from app.constants.event_type import EventType
 from app.constants.exit_codes import ExitCode
 from app.constants.log_names import LogName
 from app.constants.paths import ProjectPath
+from app.constants.priority import AlertPriority
 from app.constants.severity import Severity
 from app.constants.source_type import SourceType
 
@@ -24,6 +25,7 @@ __all__ = [
     "DEFAULT_LOG_FORMAT",
     "DEFAULT_LOG_LEVEL",
     "DEFAULT_LOG_MAX_BYTES",
+    "AlertPriority",
     "EventType",
     "ExitCode",
     "LogName",

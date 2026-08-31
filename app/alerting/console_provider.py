@@ -58,68 +58,99 @@ class ConsoleAlertProvider(AlertProvider):
             True if alert was displayed successfully.
         """
         try:
-            # Build output lines
             lines = []
 
             if self._include_timestamp:
                 timestamp = alert.created_at.strftime("%Y-%m-%d %H:%M:%S UTC")
                 lines.append(f"[{timestamp}]")
 
-            # Add severity with color
+            # Header: severity, title, rule
             severity_str = alert.severity.name
             if self._use_colors and sys.stdout.isatty():
                 color = self.COLORS.get(severity_str, self.COLORS["RESET"])
                 reset = self.COLORS["RESET"]
-                severity_colored = f"{color}[{severity_str}]{reset}"
+                lines.append(f"{color}[{severity_str}]{reset}")
             else:
-                severity_colored = f"[{severity_str}]"
-
-            lines.append(severity_colored)
-            lines.append(f"Alert ID: {alert.alert_id}")
+                lines.append(f"[{severity_str}]")
             lines.append(f"Title: {alert.title}")
-            lines.append(f"Source: {alert.source}")
-            lines.append(f"Description: {alert.description}")
+            lines.append(f"Rule: {alert.source}")
+            lines.append(f"Alert ID: {alert.alert_id}")
+
+            # Priority — separate from severity (operational ordering, not risk score)
+            if alert.priority is not None:
+                priority_str = alert.priority.value
+                if self._use_colors and sys.stdout.isatty():
+                    color = self.COLORS.get(priority_str, self.COLORS["RESET"])
+                    reset = self.COLORS["RESET"]
+                    lines.append(f"{color}Priority: {priority_str}{reset}")
+                else:
+                    lines.append(f"Priority: {priority_str}")
 
             if alert.tags:
                 lines.append(f"Tags: {', '.join(alert.tags)}")
 
-            if alert.assessment_id:
-                lines.append(f"Assessment ID: {alert.assessment_id}")
+            # Confidence — keep detector and contextual separate
             if alert.detector_confidence is not None:
-                lines.append(f"Detector Confidence: {alert.detector_confidence:.2f}")
+                lines.append(f"Detector confidence: {alert.detector_confidence:.2f}")
             if alert.contextual_confidence is not None:
-                lines.append(f"Contextual Confidence: {alert.contextual_confidence:.2f}")
-            if alert.contextual_explanation:
-                lines.append(f"Contextual Explanation: {alert.contextual_explanation}")
-            if alert.investigation_pivots:
-                lines.append(f"Investigation Pivots: {', '.join(alert.investigation_pivots)}")
-            if alert.supporting_evidence:
-                lines.append("Supporting Evidence:")
-                lines.extend(self._format_evidence_items(alert.supporting_evidence))
-            if alert.contradictory_evidence:
-                lines.append("Contradictory Evidence:")
-                lines.extend(self._format_evidence_items(alert.contradictory_evidence))
-            if alert.entity_context:
-                lines.append("Entity Context:")
-                for key, value in alert.entity_context.items():
-                    if value is not None:
-                        lines.append(f"  {key}: {value}")
+                lines.append(f"Contextual confidence: {alert.contextual_confidence:.2f}")
 
+            # Entity context — only non-None fields, in analyst-friendly order
+            if alert.entity_context:
+                ctx = alert.entity_context
+                entity_lines: list[str] = []
+                if ctx.get("host"):
+                    entity_lines.append(f"Host: {ctx['host']}")
+                if ctx.get("process_name"):
+                    proc = ctx["process_name"]
+                    pid = ctx.get("pid")
+                    entity_lines.append(f"Process: {proc}" + (f" (PID {pid})" if pid is not None else ""))
+                if ctx.get("username"):
+                    entity_lines.append(f"Username: {ctx['username']}")
+                if ctx.get("src_ip"):
+                    entity_lines.append(f"Source IP: {ctx['src_ip']}")
+                if ctx.get("dst_ip"):
+                    dst = ctx["dst_ip"]
+                    port = ctx.get("dst_port")
+                    entity_lines.append(f"Destination: {dst}" + (f":{port}" if port is not None else ""))
+                if ctx.get("domain"):
+                    entity_lines.append(f"Domain: {ctx['domain']}")
+                if entity_lines:
+                    lines.extend(entity_lines)
+
+            # WHY — contextual explanation
+            if alert.contextual_explanation:
+                lines.append("WHY:")
+                lines.append(alert.contextual_explanation)
+
+            # Supporting evidence
+            if alert.supporting_evidence:
+                lines.append("SUPPORTING EVIDENCE:")
+                lines.extend(self._format_evidence_items(alert.supporting_evidence))
+
+            # Contradictory evidence — always separate from supporting
+            if alert.contradictory_evidence:
+                lines.append("CONTRADICTORY EVIDENCE:")
+                lines.extend(self._format_evidence_items(alert.contradictory_evidence))
+
+            # Investigation pivots — numbered list
+            if alert.investigation_pivots:
+                lines.append("INVESTIGATION PIVOTS:")
+                for idx, pivot in enumerate(alert.investigation_pivots, start=1):
+                    lines.append(f"  {idx}. {pivot}")
+
+            # Legacy fallback: metadata confidence / evidence when no assessment fields
             if alert.metadata:
-                # Show key metadata
                 confidence = alert.metadata.get("confidence")
                 if confidence is not None and alert.detector_confidence is None:
                     lines.append(f"Confidence: {confidence:.2f}")
-
                 evidence = alert.metadata.get("evidence")
                 if evidence:
-                    lines.append("Evidence:")
+                    lines.append("EVIDENCE:")
                     lines.extend(self._format_evidence_items(evidence))
 
-            # Print to console
             print("\n".join(lines))
             print("-" * 80)
-
             return True
 
         except Exception as exc:

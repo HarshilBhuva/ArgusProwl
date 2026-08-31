@@ -141,7 +141,9 @@ class ContextualIntelligenceService:
         """
         entity_ctx = self.extract_entity_context(detection_result, event)
 
-        # Prevalence lookup
+        # Prevalence lookup — use the event timestamp so historical telemetry
+        # is queried against the correct sliding-window position rather than
+        # ``datetime.now()``, which would prune all past observations.
         prevalence_res: PrevalenceResult | None = None
         if entity_ctx.dst_ip or entity_ctx.domain:
             prevalence_res = self.prevalence_tracker.get_prevalence(
@@ -149,6 +151,7 @@ class ContextualIntelligenceService:
                 dst_port=entity_ctx.dst_port,
                 domain=entity_ctx.domain,
                 process_name=entity_ctx.process_name,
+                timestamp=event.timestamp if event else None,
             )
 
         # Threat intelligence lookup

@@ -651,14 +651,16 @@ class TestAlertManagerPreservation:
         )
         assert provider.send(alert) is True
         output = capsys.readouterr().out
-        assert "Detector Confidence: 0.85" in output
-        assert "Contextual Confidence: 0.15" in output
-        assert "Contextual Explanation: Environment-wide CDN traffic" in output
-        assert "Investigation Pivots:" in output
+        assert "Detector confidence: 0.85" in output
+        assert "Contextual confidence: 0.15" in output
+        assert "WHY:" in output
+        assert "Environment-wide CDN traffic" in output
+        assert "INVESTIGATION PIVOTS:" in output
         assert "src_ip: 10.0.0.5" in output
         assert "destination: 203.0.113.50" in output
-        assert "Contradictory Evidence:" in output
-        assert "Entity Context:" in output
+        assert "CONTRADICTORY EVIDENCE:" in output
+        assert "Host: ws01" in output
+        assert "Destination: 203.0.113.50" in output
 
 
 # ===========================================================================

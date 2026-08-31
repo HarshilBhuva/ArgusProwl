@@ -8,7 +8,9 @@ import hashlib
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from app.constants.priority import AlertPriority
 from app.constants.severity import Severity
+from app.decision_engine.priority import determine_alert_priority
 from app.deduplication.engine import AlertDeduplicationEngine
 from app.models.alert import Alert
 from app.models.context import ContextualAssessment
@@ -114,10 +116,12 @@ class DecisionEngine:
                 entity_context = assessment.entity_context.to_dict()
 
         # Create alert
+        priority = determine_alert_priority(normalized_severity)
         alert = Alert(
             title=self._generate_title(detection_result),
             description=detection_result.description,
             severity=normalized_severity,
+            priority=priority,
             source=detection_result.rule_id,
             tags=self._generate_tags(detection_result),
             metadata={

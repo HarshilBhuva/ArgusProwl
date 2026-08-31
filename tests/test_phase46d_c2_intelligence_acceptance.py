@@ -348,7 +348,7 @@ def test_scenario_d_conflicting_evidence() -> None:
 
     assessment = service.evaluate(last_detection, events[-1])
 
-    # Base (0.85) + Attribution (+0.10) + Rare (+0.15) + Suspicious Proc (+0.10) - Benign TI (-0.30) = 0.90
+    # Base (0.92) + Attribution (+0.10) + Rare (+0.15) + Suspicious Proc (+0.10) - Benign TI (-0.30) = 0.97
     assert assessment.final_confidence == 0.97
     assert assessment.severity == Severity.CRITICAL
 

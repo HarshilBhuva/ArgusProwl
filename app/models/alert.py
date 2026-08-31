@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid4
 
+from app.constants.priority import AlertPriority
 from app.constants.severity import Severity
 
 
@@ -52,6 +53,8 @@ class Alert:
     contradictory_evidence: tuple[dict[str, Any], ...] = ()
     investigation_pivots: tuple[str, ...] = ()
     entity_context: dict[str, Any] | None = None
+    # --- Phase 4.7.4: Operational priority (derived from severity) ---
+    priority: AlertPriority | None = None
 
     def __post_init__(self) -> None:
         """Validate required fields after construction."""
@@ -73,6 +76,7 @@ class Alert:
             "title": self.title,
             "description": self.description,
             "severity": self.severity.name,
+            "priority": self.priority.value if self.priority else None,
             "source": self.source,
             "created_at": self.created_at.isoformat(),
             "tags": list(self.tags),
@@ -118,6 +122,11 @@ class Alert:
                 contradictory_evidence=tuple(data.get("contradictory_evidence", [])),
                 investigation_pivots=tuple(data.get("investigation_pivots", [])),
                 entity_context=dict(data["entity_context"]) if data.get("entity_context") else None,
+                priority=(
+                    AlertPriority.from_string(str(data["priority"]))
+                    if "priority" in data and data["priority"] is not None
+                    else None
+                ),
             )
         except (KeyError, ValueError, TypeError) as exc:
             raise ValueError(f"Invalid Alert mapping: {exc}") from exc
