@@ -35,7 +35,18 @@ class AlertFingerprint:
             return alert.metadata.get("detector", alert.metadata.get("rule_id", alert.source))
         if field == "source":
             return alert.source
-        return alert.metadata.get(field, alert.metadata.get("evidence", {}).get(field) if isinstance(alert.metadata.get("evidence"), dict) else None)
+
+        if field in alert.metadata:
+            return alert.metadata[field]
+
+        evidence = alert.metadata.get("evidence")
+        if isinstance(evidence, dict):
+            return evidence.get(field)
+        elif isinstance(evidence, list):
+            for item in evidence:
+                if isinstance(item, dict) and item.get("field") == field:
+                    return item.get("observed")
+        return None
 
     @staticmethod
     def _normalize(value: Any) -> Any:

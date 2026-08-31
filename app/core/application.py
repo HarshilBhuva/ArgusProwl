@@ -290,8 +290,8 @@ class Application:
                 # Enrich with contextual intelligence
                 assessment = intelligence_service.evaluate(result, event)
 
-                # Process assessment
-                alert = decision_engine.process_detection_result(result)
+                # Process detection result with contextual assessment
+                alert = decision_engine.process_detection_result(result, assessment=assessment)
                 if alert is not None:
                     alert_manager.send_alert(alert)
 

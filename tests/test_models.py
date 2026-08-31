@@ -21,7 +21,7 @@ def test_alert_model():
     assert isinstance(alert.alert_id, UUID)
     assert alert.title == "Suspicious Process"
     assert alert.severity == Severity.HIGH
-    assert alert.schema_version == 1
+    assert alert.schema_version == 2
 
 
 def test_alert_validation():

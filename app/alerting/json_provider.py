@@ -101,16 +101,7 @@ class JsonAlertProvider(AlertProvider):
         Returns:
             Dictionary representation of alert.
         """
-        return {
-            "alert_id": str(alert.alert_id),
-            "title": alert.title,
-            "description": alert.description,
-            "severity": alert.severity.name,
-            "source": alert.source,
-            "created_at": alert.created_at.isoformat(),
-            "tags": list(alert.tags),
-            "metadata": alert.metadata,
-        }
+        return alert.to_dict()
 
     @property
     def provider_name(self) -> str:

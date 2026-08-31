@@ -6,10 +6,12 @@ Orchestrates log replay through the production detection pipeline.
 from pathlib import Path
 from typing import Any, Callable
 
+from app.decision_engine.decision_engine import DecisionEngine
 from app.detection.detection_manager import DetectionManager
 from app.detection.detectors.beaconing_detector import BeaconingDetector
 from app.detection.rule_loader import RuleLoader
 from app.feature_engineering.feature_extractor import FeatureExtractor
+from app.intelligence.service import ContextualIntelligenceService
 from app.logging.logger_factory import LoggerFactory
 from app.models.alert import Alert
 from app.models.detection_result import DetectionResult
@@ -42,6 +44,8 @@ class ReplayEngine:
         detection_manager: DetectionManager | None = None,
         temporal_engine: TemporalEngine | None = None,
         beaconing_detector: BeaconingDetector | None = None,
+        intelligence_service: ContextualIntelligenceService | None = None,
+        decision_engine: DecisionEngine | None = None,
     ) -> None:
         """Initialize replay engine.
 
@@ -52,12 +56,18 @@ class ReplayEngine:
             temporal_engine: Optional TemporalEngine used for the same
                 observe() path as live processing.
             beaconing_detector: Optional BeaconingDetector evaluated per event.
+            intelligence_service: Optional ContextualIntelligenceService used
+                for the same assessment path as live processing.
+            decision_engine: Optional DecisionEngine used to synthesize alerts
+                from detections and assessments.
         """
         self._reader = ReplayReader(log_path)
         self._feature_extractor = feature_extractor or FeatureExtractor()
         self._detection_manager = detection_manager or RuleLoader().build_detection_manager()
         self._temporal_engine = temporal_engine
         self._beaconing_detector = beaconing_detector
+        self._intelligence_service = intelligence_service
+        self._decision_engine = decision_engine
 
         self._logger = LoggerFactory.get_logger("replay")
         self._events_processed = 0
@@ -91,11 +101,38 @@ class ReplayEngine:
             if result.matched:
                 detection_results.append(result)
 
-        for result in detection_results:
-            if result.matched:
-                self._alerts_generated += 1
-
         return detection_results
+
+    def _decide_alerts(
+        self,
+        event: NormalizedEvent,
+        detection_results: list[DetectionResult],
+        on_alert: Callable[..., Any] | None = None,
+    ) -> list[Alert]:
+        """Apply the live assessment → decision path to matched detections.
+
+        When intelligence/decision components are not provided, matched
+        detections are counted for backward-compatible replay statistics
+        without synthesizing Alert objects.
+        """
+        alerts: list[Alert] = []
+        for result in detection_results:
+            if not result.matched:
+                continue
+            if self._intelligence_service is None or self._decision_engine is None:
+                self._alerts_generated += 1
+                continue
+            assessment = self._intelligence_service.evaluate(result, event)
+            alert = self._decision_engine.process_detection_result(
+                result, assessment=assessment
+            )
+            if alert is None:
+                continue
+            self._alerts_generated += 1
+            alerts.append(alert)
+            if on_alert:
+                on_alert(alert)
+        return alerts
 
     def run(self) -> list[Alert]:
         """Run replay through the detection pipeline.
@@ -108,7 +145,10 @@ class ReplayEngine:
 
         for event in self._reader.read_events():
             self._events_processed += 1
-            self._process_replay_event(event)
+            if self._intelligence_service is not None:
+                self._intelligence_service.record_event(event)
+            detection_results = self._process_replay_event(event)
+            alerts.extend(self._decide_alerts(event, detection_results))
 
         self._logger.info(
             "Replay complete: %d events processed, %d detections",
@@ -145,6 +185,9 @@ class ReplayEngine:
             if on_event:
                 on_event(event)
 
+            if self._intelligence_service is not None:
+                self._intelligence_service.record_event(event)
+
             detection_results = self._process_replay_event(
                 event,
                 on_feature_vector=on_feature_vector,
@@ -153,6 +196,8 @@ class ReplayEngine:
             for result in detection_results:
                 if on_detection:
                     on_detection(result)
+
+            alerts.extend(self._decide_alerts(event, detection_results, on_alert=on_alert))
 
         self._logger.info(
             "Replay complete: %d events, %d detections",

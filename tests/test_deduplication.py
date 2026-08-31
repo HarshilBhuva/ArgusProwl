@@ -48,3 +48,47 @@ def test_deduplication_check_update_is_atomic_across_threads() -> None:
     for thread in threads: thread.join()
     assert sum(result.emit for result in results) == 1
     assert max(result.state.occurrence_count for result in results) == 20
+
+def test_deduplication_ignores_contextual_score() -> None:
+    """Contextual score must NOT accidentally become part of alert identity."""
+    engine = AlertDeduplicationEngine(cooldown=60)
+
+    # First alert with no contextual score
+    alert1 = Alert(
+        title="Scan", description="desc", severity=Severity.HIGH, source="port_scan",
+        metadata={"evidence": [{"field": "src_ip", "observed": "10.0.0.1"}]}
+    )
+
+    # Second alert with contextual score
+    alert2 = Alert(
+        title="Scan", description="desc", severity=Severity.CRITICAL, source="port_scan",
+        contextual_confidence=0.95,
+        metadata={"evidence": [{"field": "src_ip", "observed": "10.0.0.1"}]}
+    )
+
+    first = engine.process(alert1)
+    second = engine.process(alert2)
+
+    assert first.emit is True
+    assert second.suppressed is True
+    assert second.state.occurrence_count == 2
+
+def test_deduplication_different_entities() -> None:
+    """Different entities must not be deduplicated together."""
+    engine = AlertDeduplicationEngine(cooldown=60)
+
+    alert1 = Alert(
+        title="Scan", description="desc", severity=Severity.HIGH, source="port_scan",
+        metadata={"evidence": [{"field": "src_ip", "observed": "10.0.0.1"}]}
+    )
+
+    alert2 = Alert(
+        title="Scan", description="desc", severity=Severity.HIGH, source="port_scan",
+        metadata={"evidence": [{"field": "src_ip", "observed": "10.0.0.2"}]}
+    )
+
+    first = engine.process(alert1)
+    second = engine.process(alert2)
+
+    assert first.emit is True
+    assert second.emit is True

@@ -143,9 +143,9 @@ def test_e2e_continuous_pipeline(temp_dir: Path):
     original_decide = decision_engine.process_detection_result
     decide_calls: list = []
 
-    def decide_spy(result):
+    def decide_spy(result, assessment=None):
         decide_calls.append(result)
-        return original_decide(result)
+        return original_decide(result, assessment=assessment)
 
     decision_engine.process_detection_result = decide_spy
 
@@ -252,9 +252,9 @@ def test_e2e_decision_engine_invoked(temp_dir: Path):
     original_decide = decision_engine.process_detection_result
     decide_calls: list = []
 
-    def decide_spy(result):
+    def decide_spy(result, assessment=None):
         decide_calls.append(result)
-        return original_decide(result)
+        return original_decide(result, assessment=assessment)
 
     decision_engine.process_detection_result = decide_spy
 
@@ -469,9 +469,9 @@ def test_e2e_correlation_repeated_observations_produce_detection(temp_dir: Path)
     original_process = decision_engine.process_detection_result
     detection_results: list = []
 
-    def process_spy(result):
+    def process_spy(result, assessment=None):
         detection_results.append(result)
-        return original_process(result)
+        return original_process(result, assessment=assessment)
 
     decision_engine.process_detection_result = process_spy
 
@@ -579,9 +579,9 @@ def test_e2e_correlation_single_observation_no_detection(temp_dir: Path):
     original_process = decision_engine.process_detection_result
     detection_results: list = []
 
-    def process_spy(result):
+    def process_spy(result, assessment=None):
         detection_results.append(result)
-        return original_process(result)
+        return original_process(result, assessment=assessment)
 
     decision_engine.process_detection_result = process_spy
 
@@ -619,9 +619,9 @@ def test_e2e_correlation_no_match_without_process(temp_dir: Path):
     original_process = decision_engine.process_detection_result
     detection_results: list = []
 
-    def process_spy(result):
+    def process_spy(result, assessment=None):
         detection_results.append(result)
-        return original_process(result)
+        return original_process(result, assessment=assessment)
 
     decision_engine.process_detection_result = process_spy
 
@@ -669,9 +669,9 @@ def test_e2e_correlation_wrong_process_no_match(temp_dir: Path):
     original_process = decision_engine.process_detection_result
     detection_results: list = []
 
-    def process_spy(result):
+    def process_spy(result, assessment=None):
         detection_results.append(result)
-        return original_process(result)
+        return original_process(result, assessment=assessment)
 
     decision_engine.process_detection_result = process_spy
 
@@ -729,9 +729,9 @@ def test_e2e_correlation_wrong_host_no_match(temp_dir: Path):
     original_process = decision_engine.process_detection_result
     detection_results: list = []
 
-    def process_spy(result):
+    def process_spy(result, assessment=None):
         detection_results.append(result)
-        return original_process(result)
+        return original_process(result, assessment=assessment)
 
     decision_engine.process_detection_result = process_spy
 
@@ -789,9 +789,9 @@ def test_e2e_correlation_outside_window_no_match(temp_dir: Path):
     original_process = decision_engine.process_detection_result
     detection_results: list = []
 
-    def process_spy(result):
+    def process_spy(result, assessment=None):
         detection_results.append(result)
-        return original_process(result)
+        return original_process(result, assessment=assessment)
 
     decision_engine.process_detection_result = process_spy
 
@@ -849,9 +849,9 @@ def test_e2e_correlation_duplicate_event_no_increment(temp_dir: Path):
     original_process = decision_engine.process_detection_result
     detection_results: list = []
 
-    def process_spy(result):
+    def process_spy(result, assessment=None):
         detection_results.append(result)
-        return original_process(result)
+        return original_process(result, assessment=assessment)
 
     decision_engine.process_detection_result = process_spy
 
@@ -906,9 +906,9 @@ def test_e2e_correlation_network_first_process_later(temp_dir: Path):
     original_process = decision_engine.process_detection_result
     detection_results: list = []
 
-    def process_spy(result):
+    def process_spy(result, assessment=None):
         detection_results.append(result)
-        return original_process(result)
+        return original_process(result, assessment=assessment)
 
     decision_engine.process_detection_result = process_spy
 
@@ -980,9 +980,9 @@ def test_e2e_correlation_and_beaconing_together(temp_dir: Path):
     original_process = decision_engine.process_detection_result
     detection_results: list = []
 
-    def process_spy(result):
+    def process_spy(result, assessment=None):
         detection_results.append(result)
-        return original_process(result)
+        return original_process(result, assessment=assessment)
 
     decision_engine.process_detection_result = process_spy
 

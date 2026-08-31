@@ -11,6 +11,7 @@ from typing import Any
 from app.constants.severity import Severity
 from app.deduplication.engine import AlertDeduplicationEngine
 from app.models.alert import Alert
+from app.models.context import ContextualAssessment
 from app.models.detection_result import DetectionResult
 
 
@@ -49,11 +50,23 @@ class DecisionEngine:
         self._total_alerts_created = 0
         self._total_alerts_suppressed = 0
 
-    def process_detection_result(self, detection_result: DetectionResult) -> Alert | None:
+    def process_detection_result(
+        self,
+        detection_result: DetectionResult,
+        assessment: ContextualAssessment | None = None,
+    ) -> Alert | None:
         """Process a detection result and create an alert if warranted.
+
+        When a ContextualAssessment is provided, ``Alert.severity`` is taken
+        from ``assessment.severity`` and contextual fields are copied onto the
+        Alert. DecisionEngine does not recalculate contextual confidence and
+        does not re-run fusion severity mapping. When absent, legacy
+        DetectionResult-only behaviour is preserved.
 
         Args:
             detection_result: DetectionResult from a detector.
+            assessment: Optional ContextualAssessment produced by the
+                intelligence layer for this detection.
 
         Returns:
             Alert if detection should generate an alert, None if suppressed.
@@ -61,14 +74,44 @@ class DecisionEngine:
         if not detection_result.matched:
             return None
 
-        # Normalize severity
-        normalized_severity = self._normalize_severity(
-            detection_result.severity,
-            detection_result.confidence,
-        )
+        # Operational severity: consume the intelligence-layer result when
+        # present. Do not apply the legacy detector-confidence downgrade table
+        # to a contextual score — that would be a second scoring algorithm.
+        if assessment is not None:
+            normalized_severity = assessment.severity
+        else:
+            normalized_severity = self._normalize_severity(
+                detection_result.severity,
+                detection_result.confidence,
+            )
 
         # Enrich evidence
         enriched_evidence = self._enrich_evidence(detection_result.evidence)
+
+        # Build contextual Alert fields when assessment is available
+        assessment_id = None
+        detector_confidence: float | None = None
+        contextual_confidence: float | None = None
+        contextual_explanation = ""
+        supporting_evidence: tuple[dict[str, Any], ...] = ()
+        contradictory_evidence: tuple[dict[str, Any], ...] = ()
+        investigation_pivots: tuple[str, ...] = ()
+        entity_context: dict[str, Any] | None = None
+
+        if assessment is not None:
+            assessment_id = assessment.assessment_id
+            detector_confidence = detection_result.confidence
+            contextual_confidence = assessment.final_confidence
+            contextual_explanation = assessment.explanation
+            supporting_evidence = tuple(
+                ev.to_dict() for ev in assessment.supporting_evidence
+            )
+            contradictory_evidence = tuple(
+                ev.to_dict() for ev in assessment.contradictory_evidence
+            )
+            investigation_pivots = assessment.investigation_pivots
+            if assessment.entity_context is not None:
+                entity_context = assessment.entity_context.to_dict()
 
         # Create alert
         alert = Alert(
@@ -84,6 +127,14 @@ class DecisionEngine:
                 "confidence": detection_result.confidence,
                 "evidence": enriched_evidence,
             },
+            assessment_id=assessment_id,
+            detector_confidence=detector_confidence,
+            contextual_confidence=contextual_confidence,
+            contextual_explanation=contextual_explanation,
+            supporting_evidence=supporting_evidence,
+            contradictory_evidence=contradictory_evidence,
+            investigation_pivots=investigation_pivots,
+            entity_context=entity_context,
         )
 
         # Legacy callers/tests can explicitly clear or age this compatibility
@@ -164,11 +215,15 @@ class DecisionEngine:
         return datetime.now(UTC) - last_alert_time < cooldown_delta
 
     def _normalize_severity(self, severity: Severity, confidence: float) -> Severity:
-        """Normalize severity based on confidence and other factors.
+        """Legacy detector-only severity normalization.
+
+        Used only when no ContextualAssessment is provided. Contextual
+        severity is owned by EvidenceFusionEngine and must not be remapped
+        here.
 
         Args:
             severity: Original severity from detection result.
-            confidence: Confidence score from detection result.
+            confidence: Detector confidence from DetectionResult.
 
         Returns:
             Normalized Severity level.

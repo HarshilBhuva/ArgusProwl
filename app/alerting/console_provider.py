@@ -83,17 +83,38 @@ class ConsoleAlertProvider(AlertProvider):
             if alert.tags:
                 lines.append(f"Tags: {', '.join(alert.tags)}")
 
+            if alert.assessment_id:
+                lines.append(f"Assessment ID: {alert.assessment_id}")
+            if alert.detector_confidence is not None:
+                lines.append(f"Detector Confidence: {alert.detector_confidence:.2f}")
+            if alert.contextual_confidence is not None:
+                lines.append(f"Contextual Confidence: {alert.contextual_confidence:.2f}")
+            if alert.contextual_explanation:
+                lines.append(f"Contextual Explanation: {alert.contextual_explanation}")
+            if alert.investigation_pivots:
+                lines.append(f"Investigation Pivots: {', '.join(alert.investigation_pivots)}")
+            if alert.supporting_evidence:
+                lines.append("Supporting Evidence:")
+                lines.extend(self._format_evidence_items(alert.supporting_evidence))
+            if alert.contradictory_evidence:
+                lines.append("Contradictory Evidence:")
+                lines.extend(self._format_evidence_items(alert.contradictory_evidence))
+            if alert.entity_context:
+                lines.append("Entity Context:")
+                for key, value in alert.entity_context.items():
+                    if value is not None:
+                        lines.append(f"  {key}: {value}")
+
             if alert.metadata:
                 # Show key metadata
                 confidence = alert.metadata.get("confidence")
-                if confidence is not None:
+                if confidence is not None and alert.detector_confidence is None:
                     lines.append(f"Confidence: {confidence:.2f}")
 
                 evidence = alert.metadata.get("evidence")
                 if evidence:
                     lines.append("Evidence:")
-                    for key, value in evidence.items():
-                        lines.append(f"  {key}: {value}")
+                    lines.extend(self._format_evidence_items(evidence))
 
             # Print to console
             print("\n".join(lines))
@@ -104,6 +125,38 @@ class ConsoleAlertProvider(AlertProvider):
         except Exception as exc:
             print(f"Error displaying alert to console: {exc}", file=sys.stderr)
             return False
+
+    @staticmethod
+    def _format_evidence_items(evidence: Any) -> list[str]:
+        """Format structured or mapping evidence for console display.
+
+        Detector evidence is a list of ``{field, observed, condition}``
+        entries. Fusion evidence is a list of mappings with category /
+        description / weight. Legacy payloads may still be a dict.
+        """
+        lines: list[str] = []
+        if isinstance(evidence, dict):
+            for key, value in evidence.items():
+                lines.append(f"  {key}: {value}")
+            return lines
+        if isinstance(evidence, (list, tuple)):
+            for item in evidence:
+                if not isinstance(item, dict):
+                    lines.append(f"  {item}")
+                    continue
+                field = item.get("field")
+                if field is not None:
+                    lines.append(f"  {field}: {item.get('observed')}")
+                    continue
+                category = item.get("category", "evidence")
+                description = item.get("description", "")
+                weight = item.get("weight")
+                suffix = f" (weight {weight})" if weight is not None else ""
+                if description:
+                    lines.append(f"  {category}: {description}{suffix}")
+                else:
+                    lines.append(f"  {category}{suffix}")
+        return lines
 
     def is_available(self) -> bool:
         """Check if console is available.
