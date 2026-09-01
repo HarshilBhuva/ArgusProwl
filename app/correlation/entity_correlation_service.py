@@ -47,6 +47,28 @@ class EntityCorrelationService:
             groups[key].sort(key=lambda a: str(a.alert_id))
         return groups
 
+    def compute_entity_key(self, alert: Alert) -> str:
+        """Compute deterministic entity key from alert.
+
+        This is the public canonical entity-key algorithm used by both
+        incident correlation and queue entity queries. It must remain the
+        single source of truth for entity identity.
+
+        Precedence:
+        1. host + process_name
+        2. host + dst_ip
+        3. host alone
+        4. dst_ip alone
+        5. stable fallback
+
+        Args:
+            alert: The alert to compute the entity key for.
+
+        Returns:
+            Deterministic entity key string.
+        """
+        return self._compute_entity_key(alert)
+
     @staticmethod
     def _compute_entity_key(alert: Alert) -> str:
         """Compute deterministic entity key from alert.

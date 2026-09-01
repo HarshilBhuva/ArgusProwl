@@ -27,7 +27,7 @@ Hard invariants
 from __future__ import annotations
 
 from threading import RLock
-from typing import Iterable
+from typing import TYPE_CHECKING, Iterable
 from uuid import UUID
 
 from app.constants.lifecycle import AlertLifecycleState
@@ -37,6 +37,9 @@ from app.lifecycle.filtering import filter_alerts
 from app.lifecycle.sorting import sort_alerts
 from app.lifecycle.transition import transition_lifecycle
 from app.models.alert import Alert
+
+if TYPE_CHECKING:
+    from app.correlation.entity_correlation_service import EntityCorrelationService
 
 __all__ = ["AlertQueue", "AlertQueueError", "AlertQueueFull", "AlertNotFound"]
 
@@ -67,7 +70,11 @@ class AlertQueue:
             rejected with :class:`AlertQueueFull` (reject-newest policy).
     """
 
-    def __init__(self, max_size: int = 10_000) -> None:
+    def __init__(
+        self,
+        max_size: int = 10_000,
+        entity_correlation_service: EntityCorrelationService | None = None,
+    ) -> None:
         if not isinstance(max_size, int) or max_size <= 0:
             raise ValueError(f"max_size must be a positive integer, got {max_size!r}")
         self._max_size = max_size
@@ -75,6 +82,7 @@ class AlertQueue:
         # the oldest alert is the first inserted and can be evicted if needed.
         self._alerts: dict[UUID, Alert] = {}
         self._lock = RLock()
+        self._entity_correlation_service = entity_correlation_service
 
     # ------------------------------------------------------------------
     # Properties
@@ -199,6 +207,89 @@ class AlertQueue:
         """
         with self._lock:
             return list(self._alerts.values())
+
+    # ------------------------------------------------------------------
+    # Entity-centric and incident-centric queries (Phase 4.8.3)
+    # ------------------------------------------------------------------
+    def list_by_entity(
+        self,
+        entity_key: str,
+        *,
+        sort: bool = True,
+    ) -> list[Alert]:
+        """Return alerts matching the given entity key.
+
+        Uses the canonical entity-key algorithm from
+        :class:`~app.correlation.entity_correlation_service.EntityCorrelationService`
+        when available. The entity key is computed from each alert's
+        ``entity_context`` using the same precedence rules as incident
+        association:
+
+        1. host + process_name
+        2. host + dst_ip
+        3. host alone
+        4. dst_ip alone
+        5. stable fallback (unknown:<alert_id>)
+
+        Args:
+            entity_key: The deterministic entity key to match.
+            sort: If ``True`` (default), apply :func:`sort_alerts` for
+                deterministic ordering. If ``False``, return alerts in
+                insertion order after filtering.
+
+        Returns:
+            A new list of alerts matching the entity key.
+            Returns an empty list when there are no matches.
+        """
+        with self._lock:
+            snapshot: list[Alert] = list(self._alerts.values())
+
+        if self._entity_correlation_service is not None:
+            filtered = [
+                alert for alert in snapshot
+                if self._entity_correlation_service.compute_entity_key(alert) == entity_key
+            ]
+        else:
+            # Fallback: no service available, return empty
+            filtered = []
+
+        if sort:
+            return sort_alerts(filtered)
+        return filtered
+
+    def list_by_incident(
+        self,
+        incident_id: UUID,
+        *,
+        sort: bool = True,
+    ) -> list[Alert]:
+        """Return alerts belonging to the given incident.
+
+        Uses ``Alert.incident_id`` as the authoritative association.
+        Does not derive incident membership from entity key or any other
+        field.
+
+        Args:
+            incident_id: The incident ID to filter by.
+            sort: If ``True`` (default), apply :func:`sort_alerts` for
+                deterministic ordering. If ``False``, return alerts in
+                insertion order after filtering.
+
+        Returns:
+            A new list of alerts whose ``incident_id`` matches.
+            Returns an empty list when there are no matches.
+        """
+        with self._lock:
+            snapshot: list[Alert] = list(self._alerts.values())
+
+        filtered = [
+            alert for alert in snapshot
+            if alert.incident_id == incident_id
+        ]
+
+        if sort:
+            return sort_alerts(filtered)
+        return filtered
 
     # ------------------------------------------------------------------
     # Analyst workflow (delegates to transition_lifecycle)

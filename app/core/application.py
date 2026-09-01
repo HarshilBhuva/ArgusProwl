@@ -162,7 +162,10 @@ class Application:
         # Phase 4.7.6: Register AlertQueue as singleton
         self._container.register_singleton(
             AlertQueue,
-            lambda: AlertQueue(max_size=self._config.reliability.alert_queue.max_size),
+            lambda: AlertQueue(
+                max_size=self._config.reliability.alert_queue.max_size,
+                entity_correlation_service=self._container.resolve(EntityCorrelationService),
+            ),
         )
         # Register AlertManager with queue dependency
         self._container.register_singleton(
