@@ -58,6 +58,8 @@ class Alert:
     priority: AlertPriority | None = None
     # --- Phase 4.7.5A: Alert lifecycle state ---
     lifecycle_state: AlertLifecycleState = AlertLifecycleState.OPEN
+    # --- Phase 4.8.1: Incident association (optional) ---
+    incident_id: UUID | None = None
 
     def __post_init__(self) -> None:
         """Validate required fields after construction."""
@@ -94,6 +96,7 @@ class Alert:
             "contradictory_evidence": list(self.contradictory_evidence),
             "investigation_pivots": list(self.investigation_pivots),
             "entity_context": dict(self.entity_context) if self.entity_context else None,
+            "incident_id": str(self.incident_id) if self.incident_id else None,
         }
 
     @classmethod
@@ -136,6 +139,7 @@ class Alert:
                     if "lifecycle_state" in data and data["lifecycle_state"] is not None
                     else AlertLifecycleState.OPEN
                 ),
+                incident_id=UUID(str(data["incident_id"])) if data.get("incident_id") else None,
             )
         except (KeyError, ValueError, TypeError) as exc:
             raise ValueError(f"Invalid Alert mapping: {exc}") from exc

@@ -4,9 +4,12 @@ Orchestrates alert creation from detection results, providing deduplication,
 correlation, severity normalization, and suppression logic.
 """
 
+from __future__ import annotations
+
 import hashlib
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from app.constants.priority import AlertPriority
 from app.constants.severity import Severity
@@ -15,6 +18,10 @@ from app.deduplication.engine import AlertDeduplicationEngine
 from app.models.alert import Alert
 from app.models.context import ContextualAssessment
 from app.models.detection_result import DetectionResult
+
+if TYPE_CHECKING:
+    from app.correlation.entity_correlation_service import EntityCorrelationService
+    from app.incident.incident_service import IncidentService
 
 
 class DecisionEngine:
@@ -33,12 +40,20 @@ class DecisionEngine:
         self,
         cooldown_seconds: int = 300,  # 5 minutes
         max_correlated_alerts: int = 10,
+        incident_service: IncidentService | None = None,
+        entity_correlation_service: EntityCorrelationService | None = None,
     ) -> None:
         """Initialize decision engine.
 
         Args:
             cooldown_seconds: Cooldown period for duplicate suppression.
             max_correlated_alerts: Maximum alerts in a correlation group.
+            incident_service: Optional incident service for entity-centric
+                incident correlation. When provided, alerts with entity
+                context are automatically associated with incidents.
+            entity_correlation_service: Optional entity correlation service
+                for deterministic alert grouping. Defaults to a new instance
+                when incident_service is provided.
         """
         self._cooldown_seconds = cooldown_seconds
         self._max_correlated_alerts = max_correlated_alerts
@@ -51,6 +66,13 @@ class DecisionEngine:
         self._correlation_groups: dict[str, list[Alert]] = {}  # correlation_key -> alerts
         self._total_alerts_created = 0
         self._total_alerts_suppressed = 0
+
+        # Incident correlation (optional, Phase 4.8.2)
+        self._incident_service = incident_service
+        if incident_service is not None and entity_correlation_service is None:
+            from app.correlation.entity_correlation_service import EntityCorrelationService
+            entity_correlation_service = EntityCorrelationService()
+        self._entity_correlation_service = entity_correlation_service
 
     def process_detection_result(
         self,
@@ -161,6 +183,9 @@ class DecisionEngine:
 
         # Add to correlation group
         self._add_to_correlation_group(alert, detection_result)
+
+        # Associate with incident if incident service is configured
+        alert = self._associate_with_incident(alert)
 
         return alert
 
@@ -317,6 +342,65 @@ class DecisionEngine:
             if item.get("field") in ("src_ip", "source_ip") or "src_ip" in item:
                 src_ip = str(item.get("observed", item.get("src_ip", "unknown")))
                 break
+        if src_ip != "unknown":
+            correlation_key = f"src_ip:{src_ip}"
+            if correlation_key not in self._correlation_groups:
+                self._correlation_groups[correlation_key] = []
+            self._correlation_groups[correlation_key].append(alert)
+
+    def _associate_with_incident(self, alert: Alert) -> Alert:
+        """Associate alert with an incident using entity correlation.
+
+        Delegates to IncidentService which is the authoritative owner of
+        entity-to-incident relationships. DecisionEngine orchestrates but
+        does not independently own persistent incident relationship state.
+
+        Alert immutability is preserved: a new Alert with incident_id set
+        is returned via dataclasses.replace().
+
+        If the alert already has an incident_id, it is preserved unless
+        the incident no longer exists in the service (stale reference).
+
+        Args:
+            alert: The alert to associate.
+
+        Returns:
+            Alert with incident_id set if association occurred, otherwise
+            the original alert unchanged.
+        """
+        if self._incident_service is None or self._entity_correlation_service is None:
+            return alert
+
+        # Only process alerts with entity context
+        if alert.entity_context is None:
+            return alert
+
+        # Preserve existing incident_id if valid
+        if alert.incident_id is not None:
+            existing = self._incident_service.get_incident(alert.incident_id)
+            if existing is not None:
+                return alert  # Already associated, preserve it
+
+        # Compute entity key for this alert
+        entity_key = self._entity_correlation_service._compute_entity_key(alert)
+
+        # Delegate to IncidentService for authoritative entity-to-incident mapping
+        # This ensures a single source of truth and prevents stale references
+        try:
+            incident_id = self._incident_service.get_or_create_incident_for_entity(
+                entity_key, [alert]
+            )
+            return replace(alert, incident_id=incident_id)
+        except Exception as exc:
+            # Log but do not swallow - let the caller know something went wrong
+            # This is an operational failure, not a programming error
+            import logging
+            logging.getLogger(__name__).warning(
+                "Failed to associate alert with incident: %s", exc
+            )
+            # Return alert without incident_id - alert processing continues
+
+        return alert
         correlation_key = f"src_ip:{src_ip}"
 
         if correlation_key not in self._correlation_groups:

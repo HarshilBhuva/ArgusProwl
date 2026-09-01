@@ -27,6 +27,8 @@ from app.storage.sqlite_storage import SQLiteAdapter
 from app.decision_engine.decision_engine import DecisionEngine
 from app.alerting.alert_manager import AlertManager
 from app.correlation.correlator import EndpointCorrelator
+from app.correlation.entity_correlation_service import EntityCorrelationService
+from app.incident.incident_service import IncidentService
 from app.feature_engineering.feature_extractor import FeatureExtractor
 from app.temporal.engine import TemporalEngine
 from app.detection.detectors.beaconing_detector import BeaconingDetector
@@ -176,6 +178,23 @@ class Application:
             lambda: ContextualIntelligenceService(),
         )
 
+        # Phase 4.8.2: Register incident correlation services
+        self._container.register_singleton(
+            EntityCorrelationService,
+            lambda: EntityCorrelationService(),
+        )
+        self._container.register_singleton(
+            IncidentService,
+            lambda: IncidentService(),
+        )
+        # Update DecisionEngine to use incident services
+        self._container.register_singleton(
+            DecisionEngine,
+            lambda: DecisionEngine(
+                incident_service=self._container.resolve(IncidentService),
+                entity_correlation_service=self._container.resolve(EntityCorrelationService),
+            ),
+        )
         # Phase 4.3: Register beaconing detector if temporal is enabled
         if temporal_cfg.enabled:
             self._container.register_singleton(
