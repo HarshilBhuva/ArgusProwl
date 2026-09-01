@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid4
 
+from app.constants.lifecycle import AlertLifecycleState
 from app.constants.priority import AlertPriority
 from app.constants.severity import Severity
 
@@ -55,6 +56,8 @@ class Alert:
     entity_context: dict[str, Any] | None = None
     # --- Phase 4.7.4: Operational priority (derived from severity) ---
     priority: AlertPriority | None = None
+    # --- Phase 4.7.5A: Alert lifecycle state ---
+    lifecycle_state: AlertLifecycleState = AlertLifecycleState.OPEN
 
     def __post_init__(self) -> None:
         """Validate required fields after construction."""
@@ -77,6 +80,7 @@ class Alert:
             "description": self.description,
             "severity": self.severity.name,
             "priority": self.priority.value if self.priority else None,
+            "lifecycle_state": self.lifecycle_state.value,
             "source": self.source,
             "created_at": self.created_at.isoformat(),
             "tags": list(self.tags),
@@ -126,6 +130,11 @@ class Alert:
                     AlertPriority.from_string(str(data["priority"]))
                     if "priority" in data and data["priority"] is not None
                     else None
+                ),
+                lifecycle_state=(
+                    AlertLifecycleState.from_string(str(data["lifecycle_state"]))
+                    if "lifecycle_state" in data and data["lifecycle_state"] is not None
+                    else AlertLifecycleState.OPEN
                 ),
             )
         except (KeyError, ValueError, TypeError) as exc:
