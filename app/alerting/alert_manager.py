@@ -5,11 +5,14 @@ Orchestrates alert dispatch to registered alert providers.
 
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
+import time
 
 from app.interfaces.alert_provider import AlertProvider
 from app.lifecycle.queue import AlertQueue, AlertQueueError, AlertQueueFull, AlertNotFound
 from app.models.alert import Alert
 from app.deduplication.engine import AlertDeduplicationEngine
+from app.logging.logger_factory import LoggerFactory
+from app.constants.log_names import LogName
 
 if TYPE_CHECKING:
     from app.constants.lifecycle import AlertLifecycleState
@@ -45,6 +48,9 @@ class AlertManager:
         self._total_delivery_failures = 0
         self._deduplication_engine = deduplication_engine
         self._alert_queue = alert_queue
+        self._queue_dropped = 0
+        self._last_queue_full_log_time = 0.0
+        self._logger = LoggerFactory.get_logger(LogName.ALERT)
 
     def register_provider(self, provider: AlertProvider) -> None:
         """Register an alert provider.
@@ -103,7 +109,14 @@ class AlertManager:
                 self._alert_queue.enqueue(alert)
             except AlertQueueFull:
                 # Queue full — log and continue. Provider delivery must not be blocked.
-                pass
+                self._queue_dropped += 1
+                now = time.time()
+                if now - self._last_queue_full_log_time > 60:
+                    self._logger.warning(
+                        "Alert queue is full (%d dropped); provider delivery continuing.",
+                        self._queue_dropped
+                    )
+                    self._last_queue_full_log_time = now
 
         results: dict[str, bool] = {}
 
@@ -210,6 +223,7 @@ class AlertManager:
             "total_alerts_dispatched": self._total_alerts_dispatched,
             "total_delivery_failures": self._total_delivery_failures,
             "success_rate": success_rate,
+            "queue_dropped": self._queue_dropped,
         }
 
         # Queue statistics (operational view)
