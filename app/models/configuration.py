@@ -99,11 +99,23 @@ class DeduplicationConfig:
 
 
 @dataclass(slots=True)
+class AlertQueueConfig:
+    """Alert queue configuration.
+
+    Attributes:
+        max_size: Maximum number of alerts in the queue. Must be positive.
+    """
+
+    max_size: int = 10_000
+
+
+@dataclass(slots=True)
 class ReliabilityConfig:
     buffer: BufferConfig = field(default_factory=BufferConfig)
     retry: RetryConfig = field(default_factory=RetryConfig)
 
     deduplication: DeduplicationConfig = field(default_factory=DeduplicationConfig)
+    alert_queue: AlertQueueConfig = field(default_factory=AlertQueueConfig)
 
 
 @dataclass(slots=True)

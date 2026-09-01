@@ -40,6 +40,9 @@ reliability:
     default_cooldown: 300.0
     max_fingerprints: 10000
 
+  alert_queue:
+    max_size: 10000
+
 temporal:
   enabled: true
   max_keys: 10000

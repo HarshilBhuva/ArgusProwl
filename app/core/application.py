@@ -32,6 +32,7 @@ from app.temporal.engine import TemporalEngine
 from app.detection.detectors.beaconing_detector import BeaconingDetector
 from app.detection.detectors.correlation_detector import CorrelationDetector
 from app.intelligence.service import ContextualIntelligenceService
+from app.lifecycle.queue import AlertQueue
 from app.models.normalized_event import NormalizedEvent
 from app.models.detection_result import DetectionResult
 from app.models.alert import Alert
@@ -156,13 +157,18 @@ class Application:
             DecisionEngine,
             lambda: DecisionEngine(),
         )
+        # Phase 4.7.6: Register AlertQueue as singleton
         self._container.register_singleton(
-            AlertDeduplicationEngine,
-            AlertDeduplicationEngine(cooldown=self._config.reliability.deduplication.default_cooldown, max_fingerprints=self._config.reliability.deduplication.max_fingerprints, metrics_collector=metrics),
+            AlertQueue,
+            lambda: AlertQueue(max_size=self._config.reliability.alert_queue.max_size),
         )
+        # Register AlertManager with queue dependency
         self._container.register_singleton(
             AlertManager,
-            lambda: AlertManager(self._container.resolve(AlertDeduplicationEngine)),
+            lambda: AlertManager(
+                deduplication_engine=self._container.resolve(AlertDeduplicationEngine),
+                alert_queue=self._container.resolve(AlertQueue),
+            ),
         )
         # Phase 4.6D: Register ContextualIntelligenceService
         self._container.register_singleton(

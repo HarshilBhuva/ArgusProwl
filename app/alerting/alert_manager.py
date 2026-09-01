@@ -3,29 +3,48 @@
 Orchestrates alert dispatch to registered alert providers.
 """
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
+from uuid import UUID
 
 from app.interfaces.alert_provider import AlertProvider
+from app.lifecycle.queue import AlertQueue, AlertQueueError, AlertQueueFull, AlertNotFound
 from app.models.alert import Alert
 from app.deduplication.engine import AlertDeduplicationEngine
+
+if TYPE_CHECKING:
+    from app.constants.lifecycle import AlertLifecycleState
+    from app.constants.priority import AlertPriority
+    from app.constants.severity import Severity
 
 
 class AlertManager:
     """Manages alert dispatch to multiple providers.
 
     Coordinates delivery of security alerts to registered alert providers
-    (console, JSON, email, Slack, etc.).
+    (console, JSON, email, Slack, etc.) and maintains an operational
+    view through an optional AlertQueue.
 
     Attributes:
         providers: Dictionary of registered alert providers.
+        alert_queue: Optional AlertQueue for operational views.
     """
 
-    def __init__(self, deduplication_engine: AlertDeduplicationEngine | None = None) -> None:
-        """Initialize alert manager."""
+    def __init__(
+        self,
+        deduplication_engine: AlertDeduplicationEngine | None = None,
+        alert_queue: AlertQueue | None = None,
+    ) -> None:
+        """Initialize alert manager.
+
+        Args:
+            deduplication_engine: Optional deduplication engine for filtering.
+            alert_queue: Optional alert queue for operational views.
+        """
         self._providers: dict[str, AlertProvider] = {}
         self._total_alerts_dispatched = 0
         self._total_delivery_failures = 0
         self._deduplication_engine = deduplication_engine
+        self._alert_queue = alert_queue
 
     def register_provider(self, provider: AlertProvider) -> None:
         """Register an alert provider.
@@ -60,7 +79,10 @@ class AlertManager:
         del self._providers[name]
 
     def send_alert(self, alert: Alert) -> dict[str, bool]:
-        """Send an alert to all registered providers.
+        """Send an alert to all registered providers and enqueue to operational view.
+
+        The queue is an operational view only. Queue-full does not block
+        provider delivery.
 
         Args:
             alert: Alert to dispatch.
@@ -74,6 +96,15 @@ class AlertManager:
                 return {}
             assert decision.alert is not None
             alert = decision.alert
+
+        # Enqueue to operational view (non-blocking)
+        if self._alert_queue is not None:
+            try:
+                self._alert_queue.enqueue(alert)
+            except AlertQueueFull:
+                # Queue full — log and continue. Provider delivery must not be blocked.
+                pass
+
         results: dict[str, bool] = {}
 
         for provider_name, provider in self._providers.items():
@@ -174,12 +205,107 @@ class AlertManager:
             self._total_alerts_dispatched / total_attempts if total_attempts > 0 else 0.0
         )
 
-        return {
+        stats: dict[str, Any] = {
             "registered_providers": self.provider_count,
             "total_alerts_dispatched": self._total_alerts_dispatched,
             "total_delivery_failures": self._total_delivery_failures,
             "success_rate": success_rate,
         }
+
+        # Queue statistics (operational view)
+        if self._alert_queue is not None:
+            stats.update({
+                "queue_size": len(self._alert_queue),
+                "queue_capacity": self._alert_queue.max_size,
+                "queue_available": self._alert_queue.max_size - len(self._alert_queue),
+                "queue_open": len(self._alert_queue.list(lifecycle_state=None, sort=False)),
+                "queue_acknowledged": len(self._alert_queue.list(lifecycle_state=None, sort=False)),
+                "queue_closed": len(self._alert_queue.list(lifecycle_state=None, sort=False)),
+            })
+            # O(n) counts for lifecycle states
+            all_alerts = self._alert_queue.list(sort=False)
+            from app.constants.lifecycle import AlertLifecycleState
+            stats["queue_open"] = sum(
+                1 for a in all_alerts if a.lifecycle_state == AlertLifecycleState.OPEN
+            )
+            stats["queue_acknowledged"] = sum(
+                1 for a in all_alerts if a.lifecycle_state == AlertLifecycleState.ACKNOWLEDGED
+            )
+            stats["queue_closed"] = sum(
+                1 for a in all_alerts if a.lifecycle_state == AlertLifecycleState.CLOSED
+            )
+
+        return stats
+
+    def list_alerts(
+        self,
+        *,
+        min_priority: "AlertPriority | None" = None,
+        min_severity: "Severity | None" = None,
+        rule_id: str | None = None,
+        host: str | None = None,
+        lifecycle_state: "AlertLifecycleState | None" = None,
+        sort: bool = True,
+    ) -> list[Alert]:
+        """List alerts from the operational queue with optional filtering.
+
+        Args:
+            min_priority: Filter by minimum priority.
+            min_severity: Filter by minimum severity.
+            rule_id: Filter by rule ID.
+            host: Filter by host.
+            lifecycle_state: Filter by lifecycle state.
+            sort: Apply deterministic sorting (default True).
+
+        Returns:
+            List of matching alerts.
+        """
+        if self._alert_queue is None:
+            return []
+        return self._alert_queue.list(
+            min_priority=min_priority,
+            min_severity=min_severity,
+            rule_id=rule_id,
+            host=host,
+            lifecycle_state=lifecycle_state,
+            sort=sort,
+        )
+
+    def acknowledge_alert(self, alert_id: UUID) -> Alert:
+        """Acknowledge an alert (OPEN -> ACKNOWLEDGED).
+
+        Args:
+            alert_id: The ID of the alert to acknowledge.
+
+        Returns:
+            The updated alert with lifecycle_state=ACKNOWLEDGED.
+
+        Raises:
+            AlertQueueError: If the queue is not available.
+            AlertNotFound: If the alert is not in the queue.
+            ValueError: If the transition is invalid.
+        """
+        if self._alert_queue is None:
+            raise AlertQueueError("Alert queue is not available")
+        return self._alert_queue.acknowledge(alert_id)
+
+    def close_alert(self, alert_id: UUID) -> Alert:
+        """Close an alert (OPEN/ACKNOWLEDGED -> CLOSED).
+
+        Args:
+            alert_id: The ID of the alert to close.
+
+        Returns:
+            The updated alert with lifecycle_state=CLOSED.
+
+        Raises:
+            AlertQueueError: If the queue is not available.
+            AlertNotFound: If the alert is not in the queue.
+            ValueError: If the transition is invalid.
+        """
+        if self._alert_queue is None:
+            raise AlertQueueError("Alert queue is not available")
+        return self._alert_queue.close(alert_id)
 
     def __repr__(self) -> str:
         """String representation."""

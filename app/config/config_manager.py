@@ -18,6 +18,7 @@ from app.models.configuration import (
     BufferConfig,
     RetryConfig,
     DeduplicationConfig,
+    AlertQueueConfig,
     TemporalConfig,
     EndpointCorrelationConfig,
     SysmonConfig,
@@ -124,6 +125,7 @@ class ConfigManager:
         buffer_data = reliability_data.get("buffer", {})
         retry_data = reliability_data.get("retry", {})
         deduplication_data = reliability_data.get("deduplication", {})
+        alert_queue_data = reliability_data.get("alert_queue", {})
         reliability_cfg = ReliabilityConfig(
             buffer=BufferConfig(
                 max_size=buffer_data.get("max_size", 1000),
@@ -139,6 +141,9 @@ class ConfigManager:
                 enabled=deduplication_data.get("enabled", True),
                 default_cooldown=deduplication_data.get("default_cooldown", 300.0),
                 max_fingerprints=deduplication_data.get("max_fingerprints", 10000),
+            ),
+            alert_queue=AlertQueueConfig(
+                max_size=alert_queue_data.get("max_size", 10_000),
             ),
         )
         temporal_data = raw.get("temporal", {})

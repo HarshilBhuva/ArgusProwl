@@ -40,7 +40,7 @@ class ConfigValidator:
         self._validate_logging_section(config.get("logging"))
         self._validate_storage_section(config.get("storage"))
         self._validate_events_section(config.get("events"))
-        self._validate_reliability_section(config.get("reliability", {}))
+        self._validate_reliability_section(config.get("reliability", {}), config.get("reliability", {}).get("alert_queue", {}))
         self._validate_temporal_section(config.get("temporal", {}))
         self._validate_endpoint_correlation_section(config.get("endpoint_correlation", {}))
         self._validate_sysmon_section(config.get("sysmon", {}))
@@ -146,12 +146,22 @@ class ConfigValidator:
         ):
             raise ValidationError("events.worker_count must be a positive integer.")
 
-    def _validate_reliability_section(self, reliability: Any) -> None:
+    def _validate_reliability_section(self, reliability: Any, alert_queue: Any) -> None:
         if not isinstance(reliability, dict):
             raise ValidationError("reliability section must be a dictionary.")
         buffer = reliability.get("buffer", {})
         retry = reliability.get("retry", {})
         deduplication = reliability.get("deduplication", {})
+
+        # Alert queue validation
+        if not isinstance(alert_queue, dict):
+            raise ValidationError("reliability.alert_queue must be a dictionary.")
+        max_size = alert_queue.get("max_size", 10_000)
+        if not isinstance(max_size, int) or max_size <= 0:
+            raise ValidationError(
+                "reliability.alert_queue.max_size must be a positive integer.",
+                details={"max_size": max_size},
+            )
         if (
             not isinstance(buffer, dict)
             or not isinstance(buffer.get("max_size", 1000), int)
