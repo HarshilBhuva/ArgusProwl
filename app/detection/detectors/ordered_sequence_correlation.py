@@ -55,6 +55,9 @@ class OrderedSequenceDetector(Detector):
         "process_name",
     }
 
+    # Maximum allowed sequence duration (e.g., 30 days) to prevent unbounded state
+    MAX_ALLOWED_TIMESPAN = timedelta(days=30)
+
     # Timespan pattern: number followed by unit (s/m/h/d)
     _TIMESPAN_PATTERN = re.compile(r"^(\d+)([smhd])$")
 
@@ -127,6 +130,9 @@ class OrderedSequenceDetector(Detector):
         """
         if len(steps) < 2:
             raise ValueError("OrderedSequenceDetector requires at least 2 steps")
+
+        if timespan > OrderedSequenceDetector.MAX_ALLOWED_TIMESPAN:
+            raise ValueError(f"Timespan exceeds maximum allowed duration of {OrderedSequenceDetector.MAX_ALLOWED_TIMESPAN}")
 
         self._steps = steps
         self._timespan = timespan

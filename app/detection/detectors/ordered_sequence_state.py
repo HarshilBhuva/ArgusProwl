@@ -94,6 +94,9 @@ class OrderedSequenceState:
             max_steps: Maximum steps to retain (bounded per sequence).
             total_steps: Number of steps required to complete sequence.
         """
+        if total_steps < 2:
+            raise ValueError("OrderedSequenceState requires at least 2 steps")
+
         self._group_key = group_key
         self._window_duration = window_duration
         self._max_steps = max_steps
@@ -135,7 +138,7 @@ class OrderedSequenceState:
         """Remove sequences that have expired from the window.
 
         A sequence expires if:
-        1. Its last event is older than the window duration from reference_time
+        1. Its start time is older than the window duration from reference_time
         2. It has been completed and the completion event has expired
 
         Must be called with lock held.
@@ -145,10 +148,10 @@ class OrderedSequenceState:
 
         cutoff = reference_time - self._window_duration
 
-        # Expire sequences whose last event is before the cutoff
-        while self._sequences and self._sequences[0].last_event_time is not None:
+        # Expire sequences whose start time is before the cutoff
+        while self._sequences and self._sequences[0].started_at is not None:
             seq = self._sequences[0]
-            if seq.last_event_time < cutoff:
+            if seq.started_at < cutoff:
                 self._sequences.popleft()
             else:
                 break
@@ -168,7 +171,10 @@ class OrderedSequenceState:
         with self._lock:
             self._expire_old_sequences(event.timestamp)
 
-            # Find the first incomplete sequence that can accept this event
+            advanced_any = False
+            completed_seq = None
+
+            # Advance all incomplete sequences that can accept this event
             for seq in self._sequences:
                 if len(seq.steps) >= self._total_steps:
                     continue  # Already complete
@@ -181,16 +187,19 @@ class OrderedSequenceState:
                 if self._matches_condition(event, condition):
                     # This event advances this sequence
                     seq.add_step(event, event.timestamp)
+                    advanced_any = True
 
                     if len(seq.steps) >= self._total_steps:
                         # Sequence completed!
+                        if completed_seq is None:
+                            completed_seq = seq
+                            self._completed_sequence = seq
+
                         self._triggered = True
                         self._trigger_event_id = event.event_id
-                        self._completed_sequence = seq
-                        return True, seq
-                    return True, None
 
-            # No existing sequence matched - start a new one if event matches step 0
+            # Always check if we should start a new sequence
+            started_new = False
             if 0 < len(step_conditions):
                 condition = step_conditions[0]
                 if self._matches_condition(event, condition):
@@ -200,17 +209,10 @@ class OrderedSequenceState:
                     )
                     new_seq.add_step(event, event.timestamp)
 
-                    if self._total_steps == 1:
-                        # Single-step sequence completes immediately
-                        self._triggered = True
-                        self._trigger_event_id = event.event_id
-                        self._completed_sequence = new_seq
-                        return True, new_seq
-
                     self._sequences.append(new_seq)
-                    return True, None
+                    started_new = True
 
-            return False, None
+            return advanced_any or started_new, completed_seq
 
     def _matches_condition(self, event: NormalizedEvent, condition: dict[str, Any]) -> bool:
         """Check if an event matches a step condition.

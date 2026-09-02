@@ -55,6 +55,82 @@ class TestOrderedSequenceState:
         assert completed is not None
         assert len(completed.steps) == 2
 
+    def test_multiple_matching_partial_sequences(self):
+        """Test that overlapping valid sequences can progress independently."""
+        state = OrderedSequenceState(
+            group_key=("192.168.1.1",),
+            window_duration=timedelta(minutes=5),
+            total_steps=2,
+        )
+        t0 = datetime.now(UTC)
+
+        # Step 1: login event starts sequence 1
+        event1 = create_event(t0, event_type="login")
+        advanced, completed = state.try_advance(event1, [{"event_type": "login"}, {"event_type": "login"}])
+        assert advanced
+        assert completed is None
+
+        # Step 2: login event completes sequence 1 AND starts sequence 2
+        event2 = create_event(t0 + timedelta(seconds=1), event_type="login")
+        advanced, completed = state.try_advance(event2, [{"event_type": "login"}, {"event_type": "login"}])
+        assert advanced
+        assert completed is not None
+        assert len(completed.steps) == 2
+        assert completed.steps[0].event.event_id == event1.event_id
+        assert completed.steps[1].event.event_id == event2.event_id
+
+        # Clear trigger
+        state.check_and_clear_trigger(event2)
+
+        # Step 3: login event completes sequence 2 AND starts sequence 3
+        event3 = create_event(t0 + timedelta(seconds=2), event_type="login")
+        advanced, completed = state.try_advance(event3, [{"event_type": "login"}, {"event_type": "login"}])
+        assert advanced
+        assert completed is not None
+        assert len(completed.steps) == 2
+        assert completed.steps[0].event.event_id == event2.event_id
+        assert completed.steps[1].event.event_id == event3.event_id
+
+    def test_single_event_advances_multiple_sequences(self):
+        """Test that a single event can advance multiple valid sequences."""
+        state = OrderedSequenceState(
+            group_key=("192.168.1.1",),
+            window_duration=timedelta(minutes=5),
+            total_steps=3,
+        )
+        t0 = datetime.now(UTC)
+
+        # Start sequence 1
+        event1 = create_event(t0, event_type="login")
+        state.try_advance(event1, [{"event_type": "login"}, {"event_type": "login"}, {"event_type": "data_access"}])
+
+        # Start sequence 2 and advance sequence 1
+        event2 = create_event(t0 + timedelta(seconds=1), event_type="login")
+        state.try_advance(event2, [{"event_type": "login"}, {"event_type": "login"}, {"event_type": "data_access"}])
+
+        # Now we have two sequences:
+        # Seq 1 is at step 2 (waiting for data_access)
+        # Seq 2 is at step 1 (waiting for login)
+
+        # Start sequence 3 and advance sequence 2
+        event3 = create_event(t0 + timedelta(seconds=2), event_type="login")
+        state.try_advance(event3, [{"event_type": "login"}, {"event_type": "login"}, {"event_type": "data_access"}])
+
+        # Now we have three sequences:
+        # Seq 1 is at step 2 (waiting for data_access)
+        # Seq 2 is at step 2 (waiting for data_access)
+        # Seq 3 is at step 1 (waiting for login)
+
+        # This single event should complete BOTH Seq 1 and Seq 2
+        event4 = create_event(t0 + timedelta(seconds=3), event_type="data_access")
+        advanced, completed = state.try_advance(event4, [{"event_type": "login"}, {"event_type": "login"}, {"event_type": "data_access"}])
+
+        assert advanced
+        assert completed is not None
+        # The first completed sequence is returned
+        assert completed.steps[0].event.event_id == event1.event_id
+        assert completed.steps[2].event.event_id == event4.event_id
+
     def test_wrong_order_no_completion(self):
         """Test that events in wrong order don't complete the sequence."""
         state = OrderedSequenceState(
@@ -380,6 +456,24 @@ class TestOrderedSequenceDetector:
         res = detector.detect(event2)
         # Should start new sequence but not complete (only step 1)
         assert not res.matched
+
+    def test_maximum_timespan_consistency(self):
+        """Test that maximum timespan is enforced."""
+        # Exactly 30 days -> accepted
+        detector = OrderedSequenceDetector(
+            steps=[{"event_type": "login"}, {"event_type": "data_access"}],
+            timespan=timedelta(days=30),
+            group_by=["src_ip"],
+        )
+        assert detector._timespan == timedelta(days=30)
+
+        # Greater than 30 days -> rejected
+        with pytest.raises(ValueError, match="Timespan exceeds maximum allowed duration"):
+            OrderedSequenceDetector(
+                steps=[{"event_type": "login"}, {"event_type": "data_access"}],
+                timespan=timedelta(days=30, seconds=1),
+                group_by=["src_ip"],
+            )
 
     def test_unmatched_event_does_not_start_sequence(self):
         """Test that events not matching any step don't start sequences."""
