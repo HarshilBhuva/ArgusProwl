@@ -3,12 +3,15 @@
 Orchestrates log replay through the production detection pipeline.
 """
 
+from __future__ import annotations
+
 from pathlib import Path
-from typing import Any, Callable
+from typing import TYPE_CHECKING, Any, Callable
 
 from app.decision_engine.decision_engine import DecisionEngine
 from app.detection.detection_manager import DetectionManager
 from app.detection.detectors.beaconing_detector import BeaconingDetector
+from app.detection.detectors.event_count_correlation import EventCountCorrelationDetector
 from app.detection.rule_loader import RuleLoader
 from app.feature_engineering.feature_extractor import FeatureExtractor
 from app.intelligence.service import ContextualIntelligenceService
@@ -18,6 +21,10 @@ from app.models.detection_result import DetectionResult
 from app.models.normalized_event import NormalizedEvent
 from app.replay.replay_reader import ReplayReader
 from app.temporal.engine import TemporalEngine
+
+if TYPE_CHECKING:
+    from app.correlation.entity_correlation_service import EntityCorrelationService
+    from app.incident.incident_service import IncidentService
 
 
 class ReplayEngine:
@@ -30,6 +37,12 @@ class ReplayEngine:
     When a TemporalEngine is provided, replay uses the same observe()
     path as live processing. BeaconingDetector is optional and evaluated
     per event after temporal observation.
+
+    When incident_service and entity_correlation_service are provided,
+    replay constructs an isolated DecisionEngine wired to those services,
+    enabling incident-aware replay with full entity correlation semantics
+    while guaranteeing that replay cannot mutate or observe live incident
+    state.
 
     Attributes:
         reader: ReplayReader for log file access.
@@ -44,8 +57,11 @@ class ReplayEngine:
         detection_manager: DetectionManager | None = None,
         temporal_engine: TemporalEngine | None = None,
         beaconing_detector: BeaconingDetector | None = None,
+        event_count_correlator: EventCountCorrelationDetector | None = None,
         intelligence_service: ContextualIntelligenceService | None = None,
         decision_engine: DecisionEngine | None = None,
+        incident_service: IncidentService | None = None,
+        entity_correlation_service: EntityCorrelationService | None = None,
     ) -> None:
         """Initialize replay engine.
 
@@ -56,18 +72,44 @@ class ReplayEngine:
             temporal_engine: Optional TemporalEngine used for the same
                 observe() path as live processing.
             beaconing_detector: Optional BeaconingDetector evaluated per event.
+            event_count_correlator: Optional EventCountCorrelationDetector for
+                event-count correlation during replay.
             intelligence_service: Optional ContextualIntelligenceService used
                 for the same assessment path as live processing.
             decision_engine: Optional DecisionEngine used to synthesize alerts
-                from detections and assessments.
+                from detections and assessments. When not provided but
+                incident_service and entity_correlation_service are, an
+                isolated DecisionEngine is constructed automatically.
+            incident_service: Optional isolated IncidentService for incident
+                correlation during replay. When provided with
+                entity_correlation_service, enables incident-aware replay.
+            entity_correlation_service: Optional isolated EntityCorrelationService
+                for deterministic entity grouping during replay.
         """
         self._reader = ReplayReader(log_path)
         self._feature_extractor = feature_extractor or FeatureExtractor()
         self._detection_manager = detection_manager or RuleLoader().build_detection_manager()
+        self._event_count_correlator = event_count_correlator
         self._temporal_engine = temporal_engine
         self._beaconing_detector = beaconing_detector
         self._intelligence_service = intelligence_service
-        self._decision_engine = decision_engine
+        self._incident_service = incident_service
+        self._entity_correlation_service = entity_correlation_service
+
+        # Construct isolated DecisionEngine if not explicitly provided but
+        # incident-aware replay is requested via isolated services.
+        if decision_engine is None:
+            if incident_service is not None and entity_correlation_service is not None:
+                self._decision_engine = DecisionEngine(
+                    incident_service=incident_service,
+                    entity_correlation_service=entity_correlation_service,
+                )
+            elif intelligence_service is not None:
+                self._decision_engine = DecisionEngine()
+            else:
+                self._decision_engine = None
+        else:
+            self._decision_engine = decision_engine
 
         self._logger = LoggerFactory.get_logger("replay")
         self._events_processed = 0
@@ -98,6 +140,12 @@ class ReplayEngine:
 
         if self._beaconing_detector is not None and self._beaconing_detector.is_enabled():
             result = self._beaconing_detector.detect(event)
+            if result.matched:
+                detection_results.append(result)
+
+        if self._event_count_correlator is not None and self._event_count_correlator.is_enabled():
+            self._event_count_correlator.observe(event)
+            result = self._event_count_correlator.detect(event)
             if result.matched:
                 detection_results.append(result)
 

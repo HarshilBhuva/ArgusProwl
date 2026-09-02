@@ -204,6 +204,29 @@ class EndpointCorrelationConfig:
 
 
 @dataclass(slots=True)
+class EventCountCorrelationConfig:
+    """Event-count correlation configuration.
+
+    Attributes:
+        enabled: Whether event-count correlation is active.
+        max_keys: Maximum number of group keys to track.
+        max_observations_per_key: Maximum observations per group key.
+        default_count: Default event count threshold.
+        default_timespan_seconds: Default time window in seconds.
+        default_group_by: Default fields to group by.
+        default_confidence: Default confidence score for detections.
+    """
+
+    enabled: bool = True
+    max_keys: int = 10000
+    max_observations_per_key: int = 1000
+    default_count: int = 5
+    default_timespan_seconds: float = 300.0
+    default_group_by: tuple[str, ...] = ("src_ip",)
+    default_confidence: float = 0.7
+
+
+@dataclass(slots=True)
 class AppConfiguration:
     """Top-level application configuration container.
 
@@ -227,6 +250,7 @@ class AppConfiguration:
     reliability: ReliabilityConfig = field(default_factory=ReliabilityConfig)
     temporal: TemporalConfig = field(default_factory=TemporalConfig)
     endpoint_correlation: EndpointCorrelationConfig = field(default_factory=EndpointCorrelationConfig)
+    event_count_correlation: EventCountCorrelationConfig = field(default_factory=EventCountCorrelationConfig)
     sysmon: SysmonConfig = field(default_factory=SysmonConfig)
     windows_event_log: WindowsEventLogConfig = field(default_factory=WindowsEventLogConfig)
     linux_audit: LinuxAuditConfig = field(default_factory=LinuxAuditConfig)

@@ -33,6 +33,7 @@ from app.feature_engineering.feature_extractor import FeatureExtractor
 from app.temporal.engine import TemporalEngine
 from app.detection.detectors.beaconing_detector import BeaconingDetector
 from app.detection.detectors.correlation_detector import CorrelationDetector
+from app.detection.detectors.event_count_correlation import EventCountCorrelationDetector
 from app.intelligence.service import ContextualIntelligenceService
 from app.lifecycle.queue import AlertQueue
 from app.models.normalized_event import NormalizedEvent
@@ -226,6 +227,20 @@ class Application:
                     correlator=self._container.resolve(EndpointCorrelator),
                 ),
             )
+        # Phase 4.9.2: Register event-count correlation detector
+        event_count_corr_cfg = self._config.event_count_correlation
+        if event_count_corr_cfg.enabled:
+            self._container.register_singleton(
+                EventCountCorrelationDetector,
+                lambda: EventCountCorrelationDetector(
+                    count=event_count_corr_cfg.default_count,
+                    timespan=timedelta(seconds=event_count_corr_cfg.default_timespan_seconds),
+                    group_by=list(event_count_corr_cfg.default_group_by),
+                    confidence=event_count_corr_cfg.default_confidence,
+                    max_keys=event_count_corr_cfg.max_keys,
+                    max_observations_per_key=event_count_corr_cfg.max_observations_per_key,
+                ),
+            )
 
     def health_check(self) -> SystemStatus:
         if not self._running:
@@ -312,6 +327,16 @@ class Application:
                         detection_results.append(result)
             except Exception as exc:
                 self._logger.error("Error in correlation detector: %s", exc, exc_info=True)
+
+            try:
+                event_count_detector = self._container.resolve(EventCountCorrelationDetector)
+                if event_count_detector.is_enabled():
+                    event_count_detector.observe(event)
+                    result = event_count_detector.detect(event)
+                    if result.matched:
+                        detection_results.append(result)
+            except Exception:
+                pass  # EventCountCorrelationDetector not registered
 
             # Decision and alerting
             for result in detection_results:

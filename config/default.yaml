@@ -58,6 +58,16 @@ endpoint_correlation:
   max_processes: 10000
   max_observations: 1000
 
+event_count_correlation:
+  enabled: true
+  max_keys: 10000
+  max_observations_per_key: 1000
+  default_count: 5
+  default_timespan_seconds: 300.0
+  default_group_by:
+    - src_ip
+  default_confidence: 0.7
+
 sysmon:
   enabled: false
   channel: "Microsoft-Windows-Sysmon/Operational"

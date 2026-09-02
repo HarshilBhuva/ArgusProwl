@@ -5,15 +5,20 @@ rule file therefore supplies configuration, rather than executable code.
 """
 
 from dataclasses import dataclass
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
+import re
 
 import yaml
 
 from app.constants.paths import ProjectPath
 from app.detection.detection_manager import DetectionManager
 from app.detection.detector_registry import DetectorRegistry
+from app.detection.detectors.beaconing_detector import BeaconingDetector
 from app.detection.detectors.connection_flood import ConnectionFloodDetector
+from app.detection.detectors.correlation_detector import CorrelationDetector
+from app.detection.detectors.event_count_correlation import EventCountCorrelationDetector
 from app.detection.detectors.failed_connections import FailedConnectionsDetector
 from app.detection.detectors.horizontal_scan import HorizontalScanDetector
 from app.detection.detectors.long_connection import LongConnectionDetector
@@ -43,7 +48,10 @@ class RuleLoader:
     """Load validated YAML rules and construct configured detectors."""
 
     DETECTORS: dict[str, type[Detector]] = {
+        "BeaconingDetector": BeaconingDetector,
         "ConnectionFloodDetector": ConnectionFloodDetector,
+        "CorrelationDetector": CorrelationDetector,
+        "EventCountCorrelationDetector": EventCountCorrelationDetector,
         "FailedConnectionsDetector": FailedConnectionsDetector,
         "HorizontalScanDetector": HorizontalScanDetector,
         "LongConnectionDetector": LongConnectionDetector,
@@ -119,13 +127,24 @@ class RuleLoader:
         """Create the detector selected by *rule* with its YAML parameters."""
         detector_class = self.DETECTORS[rule.detector]
         try:
-            detector = detector_class(
-                enabled=rule.enabled,
-                config=rule.parameters,
-                confidence=rule.confidence,
-                version=rule.version,
-                **rule.parameters,
-            )
+            # Special handling for EventCountCorrelationDetector
+            if detector_class is EventCountCorrelationDetector:
+                params = self._parse_event_count_params(rule.parameters, rule.path)
+                detector = detector_class(
+                    enabled=rule.enabled,
+                    config=rule.parameters,
+                    confidence=rule.confidence,
+                    version=rule.version,
+                    **params,
+                )
+            else:
+                detector = detector_class(
+                    enabled=rule.enabled,
+                    config=rule.parameters,
+                    confidence=rule.confidence,
+                    version=rule.version,
+                    **rule.parameters,
+                )
         except (TypeError, ValueError) as exc:
             raise DetectionError(
                 "Invalid detector parameters.",
@@ -138,6 +157,87 @@ class RuleLoader:
                 details={"rule_id": rule.rule_id, "detector_name": detector.name},
             )
         return detector
+
+    @staticmethod
+    def _parse_event_count_params(parameters: dict[str, Any], rule_path: Path) -> dict[str, Any]:
+        """Parse event-count correlation parameters from rule YAML.
+
+        Args:
+            parameters: Raw parameters from the rule file.
+            rule_path: Path to the rule file (for error messages).
+
+        Returns:
+            Parsed parameters suitable for EventCountCorrelationDetector constructor.
+
+        Raises:
+            DetectionError: If parameters are invalid.
+        """
+        correlation = parameters.get("correlation", {})
+        if not isinstance(correlation, dict):
+            raise DetectionError(
+                "correlation must be a mapping.",
+                details={"path": str(rule_path)},
+            )
+
+        if correlation.get("type") != "event_count":
+            raise DetectionError(
+                "only 'event_count' correlation type is supported.",
+                details={"path": str(rule_path)},
+            )
+
+        # Parse count
+        count = correlation.get("count")
+        if not isinstance(count, int) or count <= 0:
+            raise DetectionError(
+                "correlation.count must be a positive integer.",
+                details={"path": str(rule_path), "count": count},
+            )
+
+        # Parse timespan
+        timespan_str = correlation.get("timespan")
+        if not timespan_str:
+            raise DetectionError(
+                "correlation.timespan is required.",
+                details={"path": str(rule_path)},
+            )
+        timespan = EventCountCorrelationDetector.parse_timespan(timespan_str, rule_path)
+
+        # Parse group_by
+        group_by = correlation.get("group_by", ["src_ip"])
+        if not isinstance(group_by, list) or not group_by:
+            raise DetectionError(
+                "correlation.group_by must be a non-empty list.",
+                details={"path": str(rule_path)},
+            )
+        valid_fields = EventCountCorrelationDetector.VALID_GROUP_BY_FIELDS
+        for field in group_by:
+            if field not in valid_fields:
+                raise DetectionError(
+                    f"Invalid group_by field: {field}. Valid fields: {sorted(valid_fields)}",
+                    details={"path": str(rule_path)},
+                )
+
+        # Parse filter
+        filter_config = correlation.get("filter", {})
+        if not isinstance(filter_config, dict):
+            raise DetectionError(
+                "correlation.filter must be a mapping.",
+                details={"path": str(rule_path)},
+            )
+        valid_filter_fields = EventCountCorrelationDetector.VALID_FILTER_FIELDS
+        for field in filter_config:
+            if field not in valid_filter_fields:
+                raise DetectionError(
+                    f"Invalid filter field: {field}. Valid fields: {sorted(valid_filter_fields)}",
+                    details={"path": str(rule_path)},
+                )
+
+        return {
+            "count": count,
+            "timespan": timespan,
+            "group_by": group_by,
+            "filter_config": filter_config,
+        }
 
     def build_detection_manager(self) -> DetectionManager:
         """Create a manager containing every configured detector rule."""

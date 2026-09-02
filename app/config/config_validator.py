@@ -43,6 +43,7 @@ class ConfigValidator:
         self._validate_reliability_section(config.get("reliability", {}), config.get("reliability", {}).get("alert_queue", {}))
         self._validate_temporal_section(config.get("temporal", {}))
         self._validate_endpoint_correlation_section(config.get("endpoint_correlation", {}))
+        self._validate_event_count_correlation_section(config.get("event_count_correlation", {}))
         self._validate_sysmon_section(config.get("sysmon", {}))
         self._validate_windows_event_log_section(config.get("windows_event_log", {}))
         self._validate_linux_audit_section(config.get("linux_audit", {}))
@@ -346,3 +347,33 @@ class ConfigValidator:
             or any(not isinstance(value, str) or value not in allowed for value in types)
         ):
             raise ValidationError("linux_audit.supported_record_types contains unsupported values.")
+
+    def _validate_event_count_correlation_section(self, event_count_corr: Any) -> None:
+        if not isinstance(event_count_corr, dict):
+            raise ValidationError("event_count_correlation section must be a dictionary.")
+        if not isinstance(event_count_corr.get("enabled", True), bool):
+            raise ValidationError("event_count_correlation.enabled must be a boolean.")
+        max_keys = event_count_corr.get("max_keys", 10000)
+        if not isinstance(max_keys, int) or max_keys <= 0:
+            raise ValidationError("event_count_correlation.max_keys must be a positive integer.")
+        max_obs = event_count_corr.get("max_observations_per_key", 1000)
+        if not isinstance(max_obs, int) or max_obs <= 0:
+            raise ValidationError("event_count_correlation.max_observations_per_key must be a positive integer.")
+        count = event_count_corr.get("default_count", 5)
+        if not isinstance(count, int) or count <= 0:
+            raise ValidationError("event_count_correlation.default_count must be a positive integer.")
+        timespan = event_count_corr.get("default_timespan_seconds", 300.0)
+        if not isinstance(timespan, (int, float)) or timespan <= 0:
+            raise ValidationError("event_count_correlation.default_timespan_seconds must be positive.")
+        confidence = event_count_corr.get("default_confidence", 0.7)
+        if not isinstance(confidence, (int, float)) or not 0.0 <= confidence <= 1.0:
+            raise ValidationError("event_count_correlation.default_confidence must be between 0.0 and 1.0.")
+        group_by = event_count_corr.get("default_group_by", ["src_ip"])
+        if not isinstance(group_by, list) or not group_by:
+            raise ValidationError("event_count_correlation.default_group_by must be a non-empty list.")
+        valid_fields = {"src_ip", "dst_ip", "hostname", "username", "event_type"}
+        for field in group_by:
+            if field not in valid_fields:
+                raise ValidationError(
+                    f"event_count_correlation.default_group_by contains invalid field: {field}"
+                )

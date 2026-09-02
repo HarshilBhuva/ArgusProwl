@@ -401,17 +401,6 @@ class DecisionEngine:
             # Return alert without incident_id - alert processing continues
 
         return alert
-        correlation_key = f"src_ip:{src_ip}"
-
-        if correlation_key not in self._correlation_groups:
-            self._correlation_groups[correlation_key] = []
-
-        group = self._correlation_groups[correlation_key]
-        group.append(alert)
-
-        # Enforce max size
-        if len(group) > self._max_correlated_alerts:
-            group.pop(0)
 
     def get_correlated_alerts(self, src_ip: str) -> list[Alert]:
         """Get all alerts correlated to a source IP.
