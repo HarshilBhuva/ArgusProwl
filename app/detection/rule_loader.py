@@ -13,6 +13,7 @@ import re
 import yaml
 
 from app.constants.paths import ProjectPath
+from app.detection.cross_detector_correlator import CrossDetectorCorrelator
 from app.detection.detection_manager import DetectionManager
 from app.detection.detector_registry import DetectorRegistry
 from app.detection.detectors.beaconing_detector import BeaconingDetector
@@ -443,6 +444,103 @@ class RuleLoader:
     def build_detection_manager(self) -> DetectionManager:
         """Create a manager containing every configured detector rule."""
         registry = DetectorRegistry()
+        correlators: list[CrossDetectorCorrelator] = []
         for rule in self.load_rules():
-            registry.register(self.create_detector(rule))
-        return DetectionManager(registry)
+            if rule.detector == "CrossDetectorCorrelator":
+                correlators.append(self.create_correlator(rule))
+            else:
+                registry.register(self.create_detector(rule))
+        manager = DetectionManager(registry)
+        for correlator in correlators:
+            manager.register_correlator(correlator)
+        return manager
+
+    def create_correlator(self, rule: RuleDefinition) -> CrossDetectorCorrelator:
+        """Create a CrossDetectorCorrelator from a rule definition."""
+        try:
+            params = self._parse_cross_detector_params(rule.parameters, rule.path)
+            correlator = CrossDetectorCorrelator(
+                name=rule.rule_id,
+                enabled=rule.enabled,
+                config=rule.parameters,
+                confidence=rule.confidence,
+                version=rule.version,
+                **params,
+            )
+        except (TypeError, ValueError) as exc:
+            raise DetectionError(
+                "Invalid correlator parameters.",
+                details={"rule_id": rule.rule_id, "error": str(exc)},
+            ) from exc
+
+        if correlator.name != rule.rule_id:
+            raise DetectionError(
+                "Rule ID must match its correlator name.",
+                details={"rule_id": rule.rule_id, "correlator_name": correlator.name},
+            )
+        return correlator
+
+    @staticmethod
+    def _parse_cross_detector_params(parameters: dict[str, Any], rule_path: Path) -> dict[str, Any]:
+        """Parse cross-detector correlation parameters from rule YAML.
+
+        Args:
+            parameters: Raw parameters from the rule file.
+            rule_path: Path to the rule file (for error messages).
+
+        Returns:
+            Parsed parameters suitable for CrossDetectorCorrelator constructor.
+
+        Raises:
+            DetectionError: If parameters are invalid.
+        """
+        correlation = parameters.get("correlation", {})
+        if not isinstance(correlation, dict):
+            raise DetectionError(
+                "correlation must be a mapping.",
+                details={"path": str(rule_path)},
+            )
+
+        if correlation.get("type") != "cross_detector":
+            raise DetectionError(
+                "only 'cross_detector' correlation type is supported for this correlator.",
+                details={"path": str(rule_path)},
+            )
+
+        # Parse sequence (list of rule_ids)
+        sequence = correlation.get("sequence", [])
+        if not isinstance(sequence, list) or len(sequence) < 2:
+            raise DetectionError(
+                "correlation.sequence must be a list with at least 2 rule_ids.",
+                details={"path": str(rule_path), "sequence": sequence},
+            )
+
+        # Parse timespan
+        timespan_str = correlation.get("timespan")
+        if not timespan_str:
+            raise DetectionError(
+                "correlation.timespan is required.",
+                details={"path": str(rule_path)},
+            )
+        timespan = CrossDetectorCorrelator.parse_timespan(timespan_str, rule_path)
+
+        # Parse group_by
+        group_by = correlation.get("group_by", ["src_ip"])
+        if not isinstance(group_by, list) or not group_by:
+            raise DetectionError(
+                "correlation.group_by must be a non-empty list.",
+                details={"path": str(rule_path)},
+            )
+        valid_fields = CrossDetectorCorrelator.VALID_GROUP_BY_FIELDS
+        for field in group_by:
+            if field not in valid_fields:
+                raise DetectionError(
+                    f"Invalid group_by field: {field}. Valid fields: {sorted(valid_fields)}",
+                    details={"path": str(rule_path)},
+                )
+
+        return {
+            "sequence": sequence,
+            "timespan": timespan,
+            "group_by": group_by,
+        }

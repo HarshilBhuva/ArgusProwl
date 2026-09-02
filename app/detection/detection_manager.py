@@ -7,6 +7,7 @@ processing through registered detectors.
 from typing import Any
 
 from app.detection.detector_registry import DetectorRegistry
+from app.detection.cross_detector_correlator import CrossDetectorCorrelator
 from app.feature_engineering.feature_vector import FeatureVector
 from app.interfaces.detector import Detector
 from app.models.detection_result import DetectionResult
@@ -33,6 +34,7 @@ class DetectionManager:
         self._registry = registry or DetectorRegistry()
         self._processed_count = 0
         self._detection_count = 0
+        self._correlators: list[CrossDetectorCorrelator] = []
 
     def register_detector(self, detector: Detector) -> None:
         """Register a detector with the manager.
@@ -41,6 +43,14 @@ class DetectionManager:
             detector: Detector instance to register.
         """
         self._registry.register(detector)
+
+    def register_correlator(self, correlator: CrossDetectorCorrelator) -> None:
+        """Register a cross-detector correlator.
+
+        Args:
+            correlator: CrossDetectorCorrelator instance to register.
+        """
+        self._correlators.append(correlator)
 
     def process_feature_vector(self, feature_vector: FeatureVector) -> list[DetectionResult]:
         """Process a feature vector through all enabled detectors.
@@ -107,6 +117,19 @@ class DetectionManager:
                             detector._increment_detections()
                 except Exception as exc:
                     print(f"Error in event detector '{detector_name}': {exc}")
+
+        # Process cross-detector correlation
+        for correlator in self._correlators:
+            if correlator.is_enabled():
+                try:
+                    correlation_results = correlator.process(event, results)
+                    for result in correlation_results:
+                        results.append(result)
+                        self._detection_count += 1
+                        if hasattr(correlator, "_increment_detections"):
+                            correlator._increment_detections()
+                except Exception as exc:
+                    print(f"Error in correlator '{correlator.name}': {exc}")
 
         return results
 
