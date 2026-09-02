@@ -131,6 +131,7 @@ class RuleLoader:
             if detector_class is EventCountCorrelationDetector:
                 params = self._parse_event_count_params(rule.parameters, rule.path)
                 detector = detector_class(
+                    name=rule.rule_id,
                     enabled=rule.enabled,
                     config=rule.parameters,
                     confidence=rule.confidence,

@@ -12,6 +12,8 @@ from app.interfaces.detector import Detector
 from app.models.detection_result import DetectionResult
 
 
+from app.models.normalized_event import NormalizedEvent
+
 class DetectionManager:
     """Orchestrates threat detection across multiple detectors.
 
@@ -56,6 +58,10 @@ class DetectionManager:
         enabled_detectors = self._registry.get_enabled()
 
         for detector_name, detector in enabled_detectors.items():
+            # Skip event-based detectors
+            if hasattr(detector, "observe"):
+                continue
+
             try:
                 result = detector.detect(feature_vector)
                 results.append(result)
@@ -71,6 +77,37 @@ class DetectionManager:
                 print(f"Error in detector '{detector_name}': {exc}")
 
         self._processed_count += 1
+        return results
+
+    def process_event(self, event: NormalizedEvent) -> list[DetectionResult]:
+        """Process a normalized event through all enabled event-based detectors.
+
+        Args:
+            event: NormalizedEvent to analyze.
+
+        Returns:
+            List of DetectionResults from all enabled event-based detectors.
+        """
+        if not isinstance(event, NormalizedEvent):
+            raise TypeError(f"Expected NormalizedEvent, got {type(event)}")
+
+        results: list[DetectionResult] = []
+        enabled_detectors = self._registry.get_enabled()
+
+        for detector_name, detector in enabled_detectors.items():
+            # Only process detectors that have an observe method (event-based)
+            if hasattr(detector, "observe"):
+                try:
+                    detector.observe(event)
+                    result = detector.detect(event)
+                    if result and result.matched:
+                        results.append(result)
+                        self._detection_count += 1
+                        if hasattr(detector, "_increment_detections"):
+                            detector._increment_detections()
+                except Exception as exc:
+                    print(f"Error in event detector '{detector_name}': {exc}")
+
         return results
 
     def process_batch(self, feature_vectors: list[FeatureVector]) -> list[DetectionResult]:

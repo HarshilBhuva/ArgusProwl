@@ -12,8 +12,8 @@ from app.exceptions.exceptions import DetectionError
 def test_load_default_rules_builds_configured_manager() -> None:
     manager = RuleLoader().build_detection_manager()
 
-    assert manager.detector_count == 7
-    assert manager.enabled_detector_count == 7
+    assert manager.detector_count == 8
+    assert manager.enabled_detector_count == 8
     assert isinstance(manager.get_registry().get("port_scan"), PortScanDetector)
 
 
@@ -45,4 +45,98 @@ def test_rule_id_must_match_detector_name(tmp_path: Path) -> None:
     )
 
     with pytest.raises(DetectionError, match="must match"):
+        RuleLoader(tmp_path).build_detection_manager()
+
+
+def test_event_count_rule_valid(tmp_path: Path) -> None:
+    (tmp_path / "event_count.yaml").write_text(
+        "rule_id: my_event_count\n"
+        "detector: EventCountCorrelationDetector\n"
+        "parameters:\n"
+        "  correlation:\n"
+        "    type: event_count\n"
+        "    count: 10\n"
+        "    timespan: 1h\n"
+        "    group_by: [src_ip, dst_ip]\n"
+        "    filter:\n"
+        "      event_type: auth\n"
+    )
+    detector = RuleLoader(tmp_path).build_detection_manager().get_registry().get("my_event_count")
+    assert detector.name == "my_event_count"
+    assert detector._count == 10
+    assert detector._timespan.total_seconds() == 3600
+    assert detector._group_by == ["src_ip", "dst_ip"]
+    assert detector._filter_config == {"event_type": "auth"}
+
+
+def test_event_count_rule_invalid_correlation_type(tmp_path: Path) -> None:
+    (tmp_path / "event_count.yaml").write_text(
+        "rule_id: my_event_count\n"
+        "detector: EventCountCorrelationDetector\n"
+        "parameters:\n"
+        "  correlation:\n"
+        "    type: unknown_type\n"
+        "    count: 10\n"
+        "    timespan: 1h\n"
+    )
+    with pytest.raises(DetectionError, match="only 'event_count' correlation type is supported"):
+        RuleLoader(tmp_path).build_detection_manager()
+
+
+def test_event_count_rule_invalid_count(tmp_path: Path) -> None:
+    (tmp_path / "event_count.yaml").write_text(
+        "rule_id: my_event_count\n"
+        "detector: EventCountCorrelationDetector\n"
+        "parameters:\n"
+        "  correlation:\n"
+        "    type: event_count\n"
+        "    count: 0\n"
+        "    timespan: 1h\n"
+    )
+    with pytest.raises(DetectionError, match="correlation.count must be a positive integer"):
+        RuleLoader(tmp_path).build_detection_manager()
+
+
+def test_event_count_rule_invalid_timespan(tmp_path: Path) -> None:
+    (tmp_path / "event_count.yaml").write_text(
+        "rule_id: my_event_count\n"
+        "detector: EventCountCorrelationDetector\n"
+        "parameters:\n"
+        "  correlation:\n"
+        "    type: event_count\n"
+        "    count: 10\n"
+        "    timespan: 1x\n"
+    )
+    with pytest.raises(DetectionError, match="Invalid timespan format"):
+        RuleLoader(tmp_path).build_detection_manager()
+
+
+def test_event_count_rule_invalid_group_by(tmp_path: Path) -> None:
+    (tmp_path / "event_count.yaml").write_text(
+        "rule_id: my_event_count\n"
+        "detector: EventCountCorrelationDetector\n"
+        "parameters:\n"
+        "  correlation:\n"
+        "    type: event_count\n"
+        "    count: 10\n"
+        "    timespan: 1h\n"
+        "    group_by: [invalid_field]\n"
+    )
+    with pytest.raises(DetectionError, match="Invalid group_by field"):
+        RuleLoader(tmp_path).build_detection_manager()
+
+
+def test_event_count_rule_invalid_filter(tmp_path: Path) -> None:
+    (tmp_path / "event_count.yaml").write_text(
+        "rule_id: my_event_count\n"
+        "detector: EventCountCorrelationDetector\n"
+        "parameters:\n"
+        "  correlation:\n"
+        "    type: event_count\n"
+        "    count: 10\n"
+        "    timespan: 1h\n"
+        "    filter:\n"
+        "      invalid_field: value\n"
+    )
+    with pytest.raises(DetectionError, match="Invalid filter field"):
         RuleLoader(tmp_path).build_detection_manager()

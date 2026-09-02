@@ -517,10 +517,6 @@ class TestEventCountCorrelationDetector:
         detector = EventCountCorrelationDetector()
         assert detector.name == "event_count_correlation"
 
-    def test_rule_id_property(self) -> None:
-        detector = EventCountCorrelationDetector()
-        assert detector.rule_id == "TH-CORR-EVENT-COUNT-001"
-
     def test_is_enabled(self) -> None:
         detector = EventCountCorrelationDetector()
         assert detector.is_enabled() is True
@@ -686,6 +682,7 @@ class TestEventCountReplay:
         """Test that replay produces event-count detections."""
         from app.replay.replay_engine import ReplayEngine
         from app.models.normalized_event import NormalizedEvent
+        from app.detection.detection_manager import DetectionManager
 
         # Create a temporary log file with events
         log_path = Path("/tmp/test_event_count_replay.log")
@@ -696,9 +693,11 @@ class TestEventCountReplay:
 
         try:
             correlator = EventCountCorrelationDetector(count=5, timespan=timedelta(minutes=5))
+            manager = DetectionManager()
+            manager.register_detector(correlator)
             replay = ReplayEngine(
                 log_path=log_path,
-                event_count_correlator=correlator,
+                detection_manager=manager,
             )
             alerts = replay.run()
             # Should produce at least one detection
@@ -709,6 +708,7 @@ class TestEventCountReplay:
     def test_replay_state_isolated(self) -> None:
         """Test that replay state is isolated between runs."""
         from app.replay.replay_engine import ReplayEngine
+        from app.detection.detection_manager import DetectionManager
 
         log_path = Path("/tmp/test_event_count_isolation.log")
         events = _make_events(5, src_ip="192.168.1.1", interval_seconds=10.0)
@@ -718,21 +718,124 @@ class TestEventCountReplay:
 
         try:
             correlator1 = EventCountCorrelationDetector(count=5, timespan=timedelta(minutes=5))
+            manager1 = DetectionManager()
+            manager1.register_detector(correlator1)
             replay1 = ReplayEngine(
                 log_path=log_path,
-                event_count_correlator=correlator1,
+                detection_manager=manager1,
             )
             replay1.run()
 
             correlator2 = EventCountCorrelationDetector(count=5, timespan=timedelta(minutes=5))
+            manager2 = DetectionManager()
+            manager2.register_detector(correlator2)
             replay2 = ReplayEngine(
                 log_path=log_path,
-                event_count_correlator=correlator2,
+                detection_manager=manager2,
             )
             replay2.run()
 
             # Both should have fresh state
             assert correlator1.get_state_keys() == correlator2.get_state_keys()
+        finally:
+            log_path.unlink(missing_ok=True)
+
+    def test_semantic_replay_sequence(self) -> None:
+        """Test semantic replay sequence with threshold crossing, re-arming, and evidence."""
+        from app.replay.replay_engine import ReplayEngine
+        from app.detection.detection_manager import DetectionManager
+
+        log_path = Path("/tmp/test_event_count_semantic.log")
+        base_time = datetime.now(UTC)
+
+        # 1. produces fewer than threshold events (2 events, threshold is 3)
+        events = [
+            _make_event(src_ip="10.0.0.1", timestamp=base_time, event_type="authentication_failed"),
+            _make_event(src_ip="10.0.0.1", timestamp=base_time + timedelta(seconds=10), event_type="authentication_failed"),
+        ]
+
+        # 2. reaches threshold (3rd event)
+        events.append(_make_event(src_ip="10.0.0.1", timestamp=base_time + timedelta(seconds=20), event_type="authentication_failed"))
+
+        # 3. adds another event while already triggered (4th event)
+        events.append(_make_event(src_ip="10.0.0.1", timestamp=base_time + timedelta(seconds=30), event_type="authentication_failed"))
+
+        # 4. lets the window clear (wait 6 minutes, window is 5 minutes)
+        clear_time = base_time + timedelta(minutes=6)
+
+        # 5. reaches threshold again (3 more events)
+        events.extend([
+            _make_event(src_ip="10.0.0.1", timestamp=clear_time, event_type="authentication_failed"),
+            _make_event(src_ip="10.0.0.1", timestamp=clear_time + timedelta(seconds=10), event_type="authentication_failed"),
+            _make_event(src_ip="10.0.0.1", timestamp=clear_time + timedelta(seconds=20), event_type="authentication_failed"),
+        ])
+
+        # Mock ReplayReader to yield our events directly instead of parsing a file
+        class MockReplayReader:
+            def __init__(self, log_path):
+                self._log_path = log_path
+            def read_events(self):
+                yield from events
+
+        try:
+            correlator = EventCountCorrelationDetector(
+                count=3,
+                timespan=timedelta(minutes=5),
+                filter_config={"event_type": "authentication_failed"}
+            )
+            manager = DetectionManager()
+            manager.register_detector(correlator)
+
+            # We need to capture DetectionResults, not just Alerts
+            # ReplayEngine._process_replay_event returns DetectionResults
+            results = []
+
+            # Mock ReplayEngine to capture results and use MockReplayReader
+            class CapturingReplayEngine(ReplayEngine):
+                def __init__(self, *args, **kwargs):
+                    super().__init__(*args, **kwargs)
+                    self._reader = MockReplayReader(kwargs.get("log_path"))
+
+                def _process_replay_event(self, event, on_feature_vector=None):
+                    res = super()._process_replay_event(event, on_feature_vector)
+                    results.extend([r for r in res if r.matched])
+                    return res
+
+            # Create a dummy file so ReplayReader init doesn't fail before we replace it
+            with log_path.open("w") as f:
+                f.write("")
+
+            replay = CapturingReplayEngine(
+                log_path=log_path,
+                detection_manager=manager,
+            )
+            replay.run()
+
+            # Verify the expected DetectionResults
+            assert len(results) == 2
+
+            # First threshold crossing
+            res1 = results[0]
+            assert res1.event_id == events[2].event_id
+            assert len(res1.contributing_event_ids) == 3
+            assert set(res1.contributing_event_ids) == {e.event_id for e in events[0:3]}
+
+            # Check evidence
+            evidence_dict1 = {e["field"]: e["observed"] for e in res1.evidence}
+            assert evidence_dict1["group_key"] == "src_ip=10.0.0.1"
+            assert evidence_dict1["event_count"] == 3
+
+            # Second detection after re-arm
+            res2 = results[1]
+            assert res2.event_id == events[6].event_id
+            assert len(res2.contributing_event_ids) == 3
+            assert set(res2.contributing_event_ids) == {e.event_id for e in events[4:7]}
+
+            # Check evidence
+            evidence_dict2 = {e["field"]: e["observed"] for e in res2.evidence}
+            assert evidence_dict2["group_key"] == "src_ip=10.0.0.1"
+            assert evidence_dict2["event_count"] == 3
+
         finally:
             log_path.unlink(missing_ok=True)
 

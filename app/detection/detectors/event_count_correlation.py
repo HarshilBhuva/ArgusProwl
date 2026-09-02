@@ -112,6 +112,7 @@ class EventCountCorrelationDetector(Detector):
         version: int = 1,
         enabled: bool = True,
         config: dict[str, Any] | None = None,
+        name: str = "event_count_correlation",
     ) -> None:
         """Initialize event-count correlation detector.
 
@@ -126,6 +127,7 @@ class EventCountCorrelationDetector(Detector):
             version: Rule version.
             enabled: Whether detector is active.
             config: Optional configuration dictionary.
+            name: Detector name/rule ID.
         """
         self._count = count
         self._timespan = timespan
@@ -137,6 +139,7 @@ class EventCountCorrelationDetector(Detector):
         self._version = version
         self._enabled = enabled
         self._config = config or {}
+        self._name = name
         self._detections_count = 0
 
         # Bounded state storage
@@ -145,15 +148,11 @@ class EventCountCorrelationDetector(Detector):
 
     @property
     def name(self) -> str:
-        return "event_count_correlation"
+        return self._name
 
     @property
     def description(self) -> str:
         return "Detects event count thresholds within sliding time windows"
-
-    @property
-    def rule_id(self) -> str:
-        return "TH-CORR-EVENT-COUNT-001"
 
     @property
     def version(self) -> int:
@@ -358,7 +357,7 @@ class EventCountCorrelationDetector(Detector):
         }
 
         return DetectionResult(
-            rule_id=self.rule_id,
+            rule_id=self.name,
             event_id=trigger_event_id,
             matched=True,
             severity=Severity.HIGH,
@@ -374,7 +373,7 @@ class EventCountCorrelationDetector(Detector):
     def _no_match(self, event: NormalizedEvent) -> DetectionResult:
         """Return non-matching detection result."""
         return DetectionResult(
-            rule_id=self.rule_id,
+            rule_id=self.name,
             event_id=event.event_id,
             matched=False,
         )

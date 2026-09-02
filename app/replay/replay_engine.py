@@ -57,7 +57,6 @@ class ReplayEngine:
         detection_manager: DetectionManager | None = None,
         temporal_engine: TemporalEngine | None = None,
         beaconing_detector: BeaconingDetector | None = None,
-        event_count_correlator: EventCountCorrelationDetector | None = None,
         intelligence_service: ContextualIntelligenceService | None = None,
         decision_engine: DecisionEngine | None = None,
         incident_service: IncidentService | None = None,
@@ -72,8 +71,6 @@ class ReplayEngine:
             temporal_engine: Optional TemporalEngine used for the same
                 observe() path as live processing.
             beaconing_detector: Optional BeaconingDetector evaluated per event.
-            event_count_correlator: Optional EventCountCorrelationDetector for
-                event-count correlation during replay.
             intelligence_service: Optional ContextualIntelligenceService used
                 for the same assessment path as live processing.
             decision_engine: Optional DecisionEngine used to synthesize alerts
@@ -89,7 +86,6 @@ class ReplayEngine:
         self._reader = ReplayReader(log_path)
         self._feature_extractor = feature_extractor or FeatureExtractor()
         self._detection_manager = detection_manager or RuleLoader().build_detection_manager()
-        self._event_count_correlator = event_count_correlator
         self._temporal_engine = temporal_engine
         self._beaconing_detector = beaconing_detector
         self._intelligence_service = intelligence_service
@@ -138,14 +134,11 @@ class ReplayEngine:
                 self._detection_manager.process_feature_vector(feature_vector)
             )
 
+        # Process event-based detectors loaded by RuleLoader
+        detection_results.extend(self._detection_manager.process_event(event))
+
         if self._beaconing_detector is not None and self._beaconing_detector.is_enabled():
             result = self._beaconing_detector.detect(event)
-            if result.matched:
-                detection_results.append(result)
-
-        if self._event_count_correlator is not None and self._event_count_correlator.is_enabled():
-            self._event_count_correlator.observe(event)
-            result = self._event_count_correlator.detect(event)
             if result.matched:
                 detection_results.append(result)
 
