@@ -16,7 +16,9 @@ from app.constants.paths import ProjectPath
 from app.detection.detection_manager import DetectionManager
 from app.detection.detector_registry import DetectorRegistry
 from app.detection.detectors.beaconing_detector import BeaconingDetector
+from app.detection.detectors.cardinality_correlation import CardinalityCorrelationDetector
 from app.detection.detectors.connection_flood import ConnectionFloodDetector
+from app.detection.detectors.ordered_sequence_correlation import OrderedSequenceDetector
 from app.detection.detectors.correlation_detector import CorrelationDetector
 from app.detection.detectors.event_count_correlation import EventCountCorrelationDetector
 from app.detection.detectors.failed_connections import FailedConnectionsDetector
@@ -49,12 +51,14 @@ class RuleLoader:
 
     DETECTORS: dict[str, type[Detector]] = {
         "BeaconingDetector": BeaconingDetector,
+        "CardinalityCorrelationDetector": CardinalityCorrelationDetector,
         "ConnectionFloodDetector": ConnectionFloodDetector,
         "CorrelationDetector": CorrelationDetector,
         "EventCountCorrelationDetector": EventCountCorrelationDetector,
         "FailedConnectionsDetector": FailedConnectionsDetector,
         "HorizontalScanDetector": HorizontalScanDetector,
         "LongConnectionDetector": LongConnectionDetector,
+        "OrderedSequenceDetector": OrderedSequenceDetector,
         "PortScanDetector": PortScanDetector,
         "SynScanDetector": SynScanDetector,
         "VerticalScanDetector": VerticalScanDetector,
@@ -130,6 +134,26 @@ class RuleLoader:
             # Special handling for EventCountCorrelationDetector
             if detector_class is EventCountCorrelationDetector:
                 params = self._parse_event_count_params(rule.parameters, rule.path)
+                detector = detector_class(
+                    name=rule.rule_id,
+                    enabled=rule.enabled,
+                    config=rule.parameters,
+                    confidence=rule.confidence,
+                    version=rule.version,
+                    **params,
+                )
+            elif detector_class is CardinalityCorrelationDetector:
+                params = self._parse_cardinality_params(rule.parameters, rule.path)
+                detector = detector_class(
+                    name=rule.rule_id,
+                    enabled=rule.enabled,
+                    config=rule.parameters,
+                    confidence=rule.confidence,
+                    version=rule.version,
+                    **params,
+                )
+            elif detector_class is OrderedSequenceDetector:
+                params = self._parse_sequence_params(rule.parameters, rule.path)
                 detector = detector_class(
                     name=rule.rule_id,
                     enabled=rule.enabled,
@@ -238,6 +262,182 @@ class RuleLoader:
             "timespan": timespan,
             "group_by": group_by,
             "filter_config": filter_config,
+        }
+
+    @staticmethod
+    def _parse_cardinality_params(parameters: dict[str, Any], rule_path: Path) -> dict[str, Any]:
+        """Parse cardinality correlation parameters from rule YAML.
+
+        Args:
+            parameters: Raw parameters from the rule file.
+            rule_path: Path to the rule file (for error messages).
+
+        Returns:
+            Parsed parameters suitable for CardinalityCorrelationDetector constructor.
+
+        Raises:
+            DetectionError: If parameters are invalid.
+        """
+        correlation = parameters.get("correlation", {})
+        if not isinstance(correlation, dict):
+            raise DetectionError(
+                "correlation must be a mapping.",
+                details={"path": str(rule_path)},
+            )
+
+        if correlation.get("type") != "cardinality":
+            raise DetectionError(
+                "only 'cardinality' correlation type is supported for this detector.",
+                details={"path": str(rule_path)},
+            )
+
+        # Parse threshold
+        threshold = correlation.get("threshold")
+        if not isinstance(threshold, int) or threshold <= 0:
+            raise DetectionError(
+                "correlation.threshold must be a positive integer.",
+                details={"path": str(rule_path), "threshold": threshold},
+            )
+
+        # Parse cardinality_field
+        cardinality_field = correlation.get("cardinality_field")
+        if not isinstance(cardinality_field, str) or not cardinality_field:
+            raise DetectionError(
+                "correlation.cardinality_field must be a non-empty string.",
+                details={"path": str(rule_path)},
+            )
+
+        # Parse timespan
+        timespan_str = correlation.get("timespan")
+        if not timespan_str:
+            raise DetectionError(
+                "correlation.timespan is required.",
+                details={"path": str(rule_path)},
+            )
+        timespan = CardinalityCorrelationDetector.parse_timespan(timespan_str, rule_path)
+
+        # Parse group_by
+        group_by = correlation.get("group_by", ["src_ip"])
+        if not isinstance(group_by, list) or not group_by:
+            raise DetectionError(
+                "correlation.group_by must be a non-empty list.",
+                details={"path": str(rule_path)},
+            )
+        valid_fields = CardinalityCorrelationDetector.VALID_GROUP_BY_FIELDS
+        for field in group_by:
+            if field not in valid_fields:
+                raise DetectionError(
+                    f"Invalid group_by field: {field}. Valid fields: {sorted(valid_fields)}",
+                    details={"path": str(rule_path)},
+                )
+
+        # Parse filter
+        filter_config = correlation.get("filter", {})
+        if not isinstance(filter_config, dict):
+            raise DetectionError(
+                "correlation.filter must be a mapping.",
+                details={"path": str(rule_path)},
+            )
+        valid_filter_fields = CardinalityCorrelationDetector.VALID_FILTER_FIELDS
+        for field in filter_config:
+            if field not in valid_filter_fields:
+                raise DetectionError(
+                    f"Invalid filter field: {field}. Valid fields: {sorted(valid_filter_fields)}",
+                    details={"path": str(rule_path)},
+                )
+
+        return {
+            "threshold": threshold,
+            "cardinality_field": cardinality_field,
+            "timespan": timespan,
+            "group_by": group_by,
+            "filter_config": filter_config,
+        }
+
+    @staticmethod
+    def _parse_sequence_params(parameters: dict[str, Any], rule_path: Path) -> dict[str, Any]:
+        """Parse ordered sequence parameters from rule YAML.
+
+        Args:
+            parameters: Raw parameters from the rule file.
+            rule_path: Path to the rule file (for error messages).
+
+        Returns:
+            Parsed parameters suitable for OrderedSequenceDetector constructor.
+
+        Raises:
+            DetectionError: If parameters are invalid.
+        """
+        correlation = parameters.get("correlation", {})
+        if not isinstance(correlation, dict):
+            raise DetectionError(
+                "correlation must be a mapping.",
+                details={"path": str(rule_path)},
+            )
+
+        if correlation.get("type") != "sequence":
+            raise DetectionError(
+                "only 'sequence' correlation type is supported for this detector.",
+                details={"path": str(rule_path)},
+            )
+
+        # Parse sequence steps
+        sequence = correlation.get("sequence", {})
+        if not isinstance(sequence, dict):
+            raise DetectionError(
+                "correlation.sequence must be a mapping.",
+                details={"path": str(rule_path)},
+            )
+
+        steps = sequence.get("steps", [])
+        if not isinstance(steps, list) or len(steps) < 2:
+            raise DetectionError(
+                "correlation.sequence.steps must be a list with at least 2 steps.",
+                details={"path": str(rule_path), "steps": steps},
+            )
+
+        # Validate each step
+        valid_filter_fields = OrderedSequenceDetector.VALID_FILTER_FIELDS
+        for i, step in enumerate(steps):
+            if not isinstance(step, dict):
+                raise DetectionError(
+                    f"Step {i} must be a mapping.",
+                    details={"path": str(rule_path)},
+                )
+            for field in step:
+                if field not in valid_filter_fields:
+                    raise DetectionError(
+                        f"Invalid step field '{field}' in step {i}. Valid fields: {sorted(valid_filter_fields)}",
+                        details={"path": str(rule_path)},
+                    )
+
+        # Parse timespan
+        timespan_str = sequence.get("timespan")
+        if not timespan_str:
+            raise DetectionError(
+                "correlation.sequence.timespan is required.",
+                details={"path": str(rule_path)},
+            )
+        timespan = OrderedSequenceDetector.parse_timespan(timespan_str, rule_path)
+
+        # Parse group_by
+        group_by = sequence.get("group_by", ["src_ip"])
+        if not isinstance(group_by, list) or not group_by:
+            raise DetectionError(
+                "correlation.sequence.group_by must be a non-empty list.",
+                details={"path": str(rule_path)},
+            )
+        for field in group_by:
+            if field not in OrderedSequenceDetector.VALID_GROUP_BY_FIELDS:
+                raise DetectionError(
+                    f"Invalid group_by field: {field}. Valid fields: {sorted(OrderedSequenceDetector.VALID_GROUP_BY_FIELDS)}",
+                    details={"path": str(rule_path)},
+                )
+
+        return {
+            "steps": steps,
+            "timespan": timespan,
+            "group_by": group_by,
         }
 
     def build_detection_manager(self) -> DetectionManager:
