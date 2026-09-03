@@ -116,6 +116,135 @@ class TestEntityBehaviorRuleLoader:
         with pytest.raises(DetectionError, match="Invalid dimension.field"):
             loader.create_detector(rules[0])
 
+    def test_load_valid_rare_rule(self, tmp_path: Path) -> None:
+        """Test loading a valid rare-value rule."""
+        rule_data = {
+            "rule_id": "rare_host_process",
+            "detector": "EntityBehaviorDetector",
+            "enabled": True,
+            "version": 1,
+            "confidence_threshold": 1.0,
+            "parameters": {
+                "entity": {"type": "hostname"},
+                "dimension": {"field": "process_name"},
+                "rare": {
+                    "threshold": 3,
+                    "min_observations": 5,
+                },
+            },
+        }
+
+        rule_file = tmp_path / "rare_rule.yaml"
+        with rule_file.open("w") as f:
+            yaml.dump(rule_data, f)
+
+        loader = RuleLoader(rules_dir=tmp_path)
+        rules = loader.load_rules()
+
+        assert len(rules) == 1
+        assert rules[0].rule_id == "rare_host_process"
+        assert rules[0].detector == "EntityBehaviorDetector"
+
+        detector = loader.create_detector(rules[0])
+        assert detector.name == "rare_host_process"
+        assert detector.entity_type == "hostname"
+        assert detector.dimension_field == "process_name"
+        assert detector.is_enabled() is True
+        assert detector._rare_threshold == 3
+        assert detector._rare_min_observations == 5
+
+    def test_create_rare_detector(self, tmp_path: Path) -> None:
+        """Test creating EntityBehaviorDetector with rare parameters."""
+        rule_data = {
+            "rule_id": "rare_host_process",
+            "detector": "EntityBehaviorDetector",
+            "enabled": True,
+            "version": 1,
+            "confidence_threshold": 1.0,
+            "parameters": {
+                "entity": {"type": "hostname"},
+                "dimension": {"field": "process_name"},
+                "rare": {
+                    "threshold": 3,
+                    "min_observations": 5,
+                },
+            },
+        }
+
+        rule_file = tmp_path / "rare_rule.yaml"
+        with rule_file.open("w") as f:
+            yaml.dump(rule_data, f)
+
+        loader = RuleLoader(rules_dir=tmp_path)
+        rules = loader.load_rules()
+
+        detector = loader.create_detector(rules[0])
+
+        assert detector.name == "rare_host_process"
+        assert detector.entity_type == "hostname"
+        assert detector.dimension_field == "process_name"
+        assert detector.is_enabled() is True
+        assert detector._rare_threshold == 3
+        assert detector._rare_min_observations == 5
+
+    def test_invalid_rare_threshold(self, tmp_path: Path) -> None:
+        """Test creating detector with invalid rare threshold raises."""
+        rule_data = {
+            "rule_id": "invalid_rare_rule",
+            "detector": "EntityBehaviorDetector",
+            "enabled": True,
+            "version": 1,
+            "confidence_threshold": 1.0,
+            "parameters": {
+                "entity": {"type": "hostname"},
+                "dimension": {"field": "process_name"},
+                "rare": {
+                    "threshold": -1,
+                    "min_observations": 5,
+                },
+            },
+        }
+
+        rule_file = tmp_path / "invalid_rare_rule.yaml"
+        with rule_file.open("w") as f:
+            yaml.dump(rule_data, f)
+
+        loader = RuleLoader(rules_dir=tmp_path)
+        rules = loader.load_rules()
+
+        # Error raised when creating detector, not loading rule
+        with pytest.raises(DetectionError, match="rare.threshold must be a positive integer"):
+            loader.create_detector(rules[0])
+
+    def test_invalid_min_observations(self, tmp_path: Path) -> None:
+        """Test creating detector with invalid min_observations raises."""
+        rule_data = {
+            "rule_id": "invalid_rare_rule",
+            "detector": "EntityBehaviorDetector",
+            "enabled": True,
+            "version": 1,
+            "confidence_threshold": 1.0,
+            "parameters": {
+                "entity": {"type": "hostname"},
+                "dimension": {"field": "process_name"},
+                "rare": {
+                    "threshold": 3,
+                    "min_observations": 0,
+                },
+            },
+        }
+
+        rule_file = tmp_path / "invalid_rare_rule.yaml"
+        with rule_file.open("w") as f:
+            yaml.dump(rule_data, f)
+
+        loader = RuleLoader(rules_dir=tmp_path)
+        rules = loader.load_rules()
+
+        # Error raised when creating detector, not loading rule
+        with pytest.raises(DetectionError, match="rare.min_observations must be a positive integer"):
+            loader.create_detector(rules[0])
+
     def test_missing_entity_type(self, tmp_path: Path) -> None:
         """Test creating detector with missing entity type raises."""
         rule_data = {

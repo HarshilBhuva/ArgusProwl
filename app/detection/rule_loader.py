@@ -137,12 +137,17 @@ class RuleLoader:
             # Special handling for EntityBehaviorDetector
             if detector_class is EntityBehaviorDetector:
                 params = self._parse_behavior_params(rule.parameters, rule.path)
+                rare_params = rule.parameters.get("rare", {})
+                rare_threshold = rare_params.get("threshold", 3)
+                rare_min_observations = rare_params.get("min_observations", 5)
                 detector = detector_class(
                     name=rule.rule_id,
                     enabled=rule.enabled,
                     config=rule.parameters,
                     confidence=rule.confidence,
                     version=rule.version,
+                    rare_threshold=rare_threshold,
+                    rare_min_observations=rare_min_observations,
                     **params,
                 )
             # Special handling for EventCountCorrelationDetector
@@ -355,6 +360,27 @@ class RuleLoader:
                 f"Invalid dimension.field: {dimension_field}. Valid fields: {sorted(valid_dimension_fields)}",
                 details={"path": str(rule_path)},
             )
+
+        # Parse rare configuration
+        rare = parameters.get("rare", {})
+        if rare:
+            if not isinstance(rare, dict):
+                raise DetectionError(
+                    "rare must be a mapping.",
+                    details={"path": str(rule_path)},
+                )
+            if "threshold" in rare:
+                if not isinstance(rare["threshold"], int) or rare["threshold"] <= 0:
+                    raise DetectionError(
+                        "rare.threshold must be a positive integer.",
+                        details={"path": str(rule_path)},
+                    )
+            if "min_observations" in rare:
+                if not isinstance(rare["min_observations"], int) or rare["min_observations"] <= 0:
+                    raise DetectionError(
+                        "rare.min_observations must be a positive integer.",
+                        details={"path": str(rule_path)},
+                    )
 
         return {
             "entity_type": entity_type,

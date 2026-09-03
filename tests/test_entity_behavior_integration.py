@@ -98,6 +98,146 @@ class TestEntityBehaviorDetectionManagerIntegration:
         results1 = manager.process_event(event)
         assert len(results1) == 1
 
+    def test_rare_detection_through_detection_manager(self) -> None:
+        """Test rare detection through DetectionManager."""
+        service = EntityBehaviorService(rare_threshold=3, rare_min_observations=1)
+        detector = EntityBehaviorDetector(
+            name="rare_rule",
+            entity_type="hostname",
+            dimension_field="process_name",
+            behavior_service=service,
+            rare_threshold=3,
+            rare_min_observations=1,
+        )
+
+        manager = DetectionManager()
+        manager.register_detector(detector)
+
+        # First occurrence - first-seen
+        event1 = create_event(hostname="server01", process_name="python")
+        results1 = manager.process_event(event1)
+        assert len(results1) == 1
+        assert results1[0].matched is True
+        assert results1[0].metadata.get("detection_type") == "first_seen"
+
+        # Second occurrence - rare
+        event2 = create_event(hostname="server01", process_name="python")
+        results2 = manager.process_event(event2)
+        assert len(results2) == 1
+        assert results2[0].matched is True
+        assert results2[0].metadata.get("detection_type") == "rare"
+        assert results2[0].metadata.get("value_count") == 2
+
+        # Third occurrence - no detection
+        event3 = create_event(hostname="server01", process_name="python")
+        results3 = manager.process_event(event3)
+        assert len(results3) == 0
+
+    def test_replay_parity_direct_vs_manager(self) -> None:
+        """Test identical event sequences produce same results through direct and manager paths."""
+        # Create fresh service and detector for direct path
+        service_direct = EntityBehaviorService(rare_threshold=3, rare_min_observations=1)
+        detector_direct = EntityBehaviorDetector(
+            name="replay_test",
+            entity_type="hostname",
+            dimension_field="process_name",
+            behavior_service=service_direct,
+            rare_threshold=3,
+            rare_min_observations=1,
+        )
+
+        # Create fresh service and detector for manager path
+        service_manager = EntityBehaviorService(rare_threshold=3, rare_min_observations=1)
+        detector_manager = EntityBehaviorDetector(
+            name="replay_test",
+            entity_type="hostname",
+            dimension_field="process_name",
+            behavior_service=service_manager,
+            rare_threshold=3,
+            rare_min_observations=1,
+        )
+        manager = DetectionManager()
+        manager.register_detector(detector_manager)
+
+        # Create identical event sequence
+        events = [
+            create_event(hostname="server01", process_name="python"),
+            create_event(hostname="server01", process_name="python"),
+            create_event(hostname="server01", process_name="java"),
+            create_event(hostname="server01", process_name="python"),
+            create_event(hostname="server01", process_name="java"),
+        ]
+
+        # Process through direct detector
+        direct_results = []
+        for event in events:
+            result = detector_direct.detect(event)
+            if result.matched:
+                direct_results.append(result)
+
+        # Process through DetectionManager
+        manager_results = []
+        for event in events:
+            results = manager.process_event(event)
+            for result in results:
+                if result.matched:
+                    manager_results.append(result)
+
+        # Verify same number of detections
+        assert len(direct_results) == len(manager_results)
+
+        # Verify same detection types
+        for direct, manager in zip(direct_results, manager_results):
+            assert direct.metadata.get("detection_type") == manager.metadata.get("detection_type")
+            assert direct.metadata.get("value_count") == manager.metadata.get("value_count")
+
+    def test_security_distinct_value_flooding(self) -> None:
+        """Test security: distinct value flooding behavior.
+
+        Document that an attacker can generate many distinct rare values.
+        This is a known limitation.
+        """
+        service = EntityBehaviorService(rare_threshold=3, rare_min_observations=1)
+        detector = EntityBehaviorDetector(
+            name="flood_test",
+            entity_type="hostname",
+            dimension_field="process_name",
+            behavior_service=service,
+            rare_threshold=3,
+            rare_min_observations=1,
+        )
+
+        manager = DetectionManager()
+        manager.register_detector(detector)
+
+        # Generate 10 distinct values - each should be detected as first-seen
+        results = []
+        for i in range(10):
+            event = create_event(hostname="server01", process_name=f"python_{i}")
+            detector_results = manager.process_event(event)
+            for result in detector_results:
+                if result.matched:
+                    results.append(result)
+
+        # Each distinct value should be detected as first-seen (count=1 < threshold=3)
+        assert len(results) == 10
+        for result in results:
+            assert result.metadata.get("detection_type") == "first_seen"
+
+        # Second occurrence of each value should also be rare
+        rare_results = []
+        for i in range(10):
+            event = create_event(hostname="server01", process_name=f"python_{i}")
+            detector_results = manager.process_event(event)
+            for result in detector_results:
+                if result.matched:
+                    rare_results.append(result)
+
+        # Each distinct value should be detected as rare (count=2 < threshold=3)
+        assert len(rare_results) == 10
+        for result in rare_results:
+            assert result.metadata.get("detection_type") == "rare"
+
         # Second event - should not detect
         results2 = manager.process_event(event)
         assert len(results2) == 0

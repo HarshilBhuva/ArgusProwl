@@ -52,6 +52,8 @@ class EntityBehaviorService:
         max_values_per_profile: int = 1000,
         max_value_length: int = 256,
         stale_timeout: timedelta = timedelta(hours=24),
+        rare_threshold: int = 3,
+        rare_min_observations: int = 5,
     ) -> None:
         """Initialize entity behavior service.
 
@@ -67,17 +69,26 @@ class EntityBehaviorService:
             raise ValueError(f"max_values_per_profile must be positive, got {max_values_per_profile}")
         if max_value_length <= 0:
             raise ValueError(f"max_value_length must be positive, got {max_value_length}")
+        if rare_threshold <= 0:
+            raise ValueError(f"rare_threshold must be positive, got {rare_threshold}")
+        if rare_min_observations <= 0:
+            raise ValueError(f"rare_min_observations must be positive, got {rare_min_observations}")
 
         self._max_profiles = max_profiles
         self._max_values_per_profile = max_values_per_profile
         self._max_value_length = max_value_length
         self._stale_timeout = stale_timeout
+        self._rare_threshold = rare_threshold
+        self._rare_min_observations = rare_min_observations
 
         # Profile storage: profile_key -> EntityBehaviorProfile
         self._profiles: OrderedDict[str, EntityBehaviorProfile] = OrderedDict()
 
         # Value storage per profile: profile_key -> BoundedValueSet
         self._value_sets: OrderedDict[str, BoundedValueSet] = OrderedDict()
+
+        # Value counts per profile: profile_key -> {value: count}
+        self._value_counts: dict[str, dict[str, int]] = {}
 
         self._lock = Lock()
 
@@ -177,6 +188,7 @@ class EntityBehaviorService:
             if len(self._profiles) >= self._max_profiles:
                 evicted_key = self._profiles.popitem(last=False)
                 self._value_sets.pop(evicted_key[0], None)
+                self._value_counts.pop(evicted_key[0], None)
 
             profile = EntityBehaviorProfile.create(
                 entity_type=entity_type,
@@ -220,6 +232,7 @@ class EntityBehaviorService:
                 if len(self._profiles) >= self._max_profiles:
                     evicted_key = self._profiles.popitem(last=False)
                     self._value_sets.pop(evicted_key[0], None)
+                    self._value_counts.pop(evicted_key[0], None)
 
                 profile = EntityBehaviorProfile.create(
                     entity_type=entity_type,
@@ -235,6 +248,12 @@ class EntityBehaviorService:
                 # New profile: value_set.add() hasn't been called yet, do it now
                 value_set = self._value_sets[profile_key]
                 is_new, _ = value_set.add(dimension_value)
+                # Initialize and increment value count
+                if profile_key not in self._value_counts:
+                    self._value_counts[profile_key] = {}
+                self._value_counts[profile_key][dimension_value] = (
+                    self._value_counts[profile_key].get(dimension_value, 0) + 1
+                )
                 return profile, is_new
 
             # Existing profile
@@ -244,6 +263,13 @@ class EntityBehaviorService:
             # Record value observation
             value_set = self._value_sets[profile_key]
             is_new, _ = value_set.add(dimension_value)
+
+            # Update value count atomically
+            if profile_key not in self._value_counts:
+                self._value_counts[profile_key] = {}
+            self._value_counts[profile_key][dimension_value] = (
+                self._value_counts[profile_key].get(dimension_value, 0) + 1
+            )
 
             # Update profile with observation
             updated_profile = profile.with_observation(timestamp, is_new)
@@ -260,6 +286,41 @@ class EntityBehaviorService:
 
             self._profiles[profile_key] = updated_profile
             return updated_profile, is_new
+
+    def get_value_count(
+        self,
+        entity_type: str,
+        entity_id: str,
+        dimension: str,
+        dimension_value: str,
+    ) -> int:
+        """Get the count for a specific value in a profile.
+
+        Args:
+            entity_type: Type of entity.
+            entity_id: Unique identifier of entity.
+            dimension: Behavioral dimension field.
+            dimension_value: The value to get the count for.
+
+        Returns:
+            The count of the value, or 0 if not found.
+        """
+        profile_key = self._build_profile_key(entity_type, entity_id, dimension)
+
+        with self._lock:
+            if profile_key not in self._value_counts:
+                return 0
+            return self._value_counts[profile_key].get(dimension_value, 0)
+
+    def clear_value_counts(self, profile_key: str) -> None:
+        """Clear all value counts for a profile.
+
+        Args:
+            profile_key: The profile key to clear counts for.
+        """
+        with self._lock:
+            if profile_key in self._value_counts:
+                self._value_counts[profile_key].clear()
 
     def has_value(
         self,
@@ -323,6 +384,7 @@ class EntityBehaviorService:
                 if len(self._profiles) >= self._max_profiles:
                     evicted_key = self._profiles.popitem(last=False)
                     self._value_sets.pop(evicted_key[0], None)
+                    self._value_counts.pop(evicted_key[0], None)
 
                 profile = EntityBehaviorProfile.create(
                     entity_type=entity_type,
@@ -342,6 +404,13 @@ class EntityBehaviorService:
             # Check and record value atomically
             value_set = self._value_sets[profile_key]
             is_new, _ = value_set.add(dimension_value)
+
+            # Update value count atomically
+            if profile_key not in self._value_counts:
+                self._value_counts[profile_key] = {}
+            self._value_counts[profile_key][dimension_value] = (
+                self._value_counts[profile_key].get(dimension_value, 0) + 1
+            )
 
             # Update profile with observation
             updated_profile = profile.with_observation(timestamp, is_new)
@@ -428,6 +497,7 @@ class EntityBehaviorService:
         with self._lock:
             self._profiles.clear()
             self._value_sets.clear()
+            self._value_counts.clear()
 
     def __len__(self) -> int:
         """Return the number of profiles."""

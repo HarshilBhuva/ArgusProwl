@@ -67,6 +67,8 @@ class EntityBehaviorDetector(Detector):
         version: int = 1,
         config: dict[str, Any] | None = None,
         behavior_service: EntityBehaviorService | None = None,
+        rare_threshold: int = 3,
+        rare_min_observations: int = 5,
     ) -> None:
         """Initialize entity behavior detector.
 
@@ -107,6 +109,8 @@ class EntityBehaviorDetector(Detector):
         self._config = config or {}
         self._behavior_service = behavior_service or EntityBehaviorService()
         self._detections_count = 0
+        self._rare_threshold = rare_threshold
+        self._rare_min_observations = rare_min_observations
 
     @property
     def name(self) -> str:
@@ -202,16 +206,17 @@ class EntityBehaviorDetector(Detector):
         )
 
     def detect(self, event: NormalizedEvent) -> DetectionResult:
-        """Evaluate an event for first-seen behavior.
+        """Evaluate an event for first-seen and rare behavior.
 
         Checks if the dimension value is new for the entity and emits a detection
-        result if it is. Uses atomic check-and-record to ensure consistency.
+        result if it is. Also checks for rare values based on the configured threshold.
+        Uses atomic check-and-record to ensure consistency.
 
         Args:
             event: The normalized event to evaluate.
 
         Returns:
-            DetectionResult indicating first-seen detection.
+            DetectionResult indicating first-seen or rare detection.
         """
         if not self._enabled:
             return self._no_match_result(event)
@@ -234,6 +239,21 @@ class EntityBehaviorDetector(Detector):
             dimension_value=dimension_value,
             timestamp=event.timestamp,
         )
+
+        # Check for rare detection
+        if profile is not None:
+            value_count = self._behavior_service.get_value_count(
+                entity_type=self._entity_type,
+                entity_id=entity_value,
+                dimension=self._dimension_field,
+                dimension_value=dimension_value,
+            )
+            is_rare = value_count < self._rare_threshold
+            is_mature = profile.observation_count >= self._rare_min_observations
+
+            if is_rare and is_mature and not is_first_seen:
+                self._detections_count += 1
+                return self._build_rare_result(event, entity_value, dimension_value, profile, value_count)
 
         if is_first_seen:
             self._detections_count += 1
@@ -304,6 +324,7 @@ class EntityBehaviorDetector(Detector):
             "first_value": dimension_value,
             "profile_maturity": profile.maturity.value,
             "observation_count": profile.observation_count,
+            "detection_type": "first_seen",
         }
 
         # Build description
@@ -319,6 +340,80 @@ class EntityBehaviorDetector(Detector):
             f"This is the first occurrence in this behavioral profile "
             f"(observation count: {profile.observation_count}, "
             f"maturity: {profile.maturity.value})."
+        )
+
+        return DetectionResult(
+            rule_id=self._name,
+            event_id=event.event_id,
+            matched=True,
+            severity=Severity.INFO,
+            confidence=self._confidence,
+            description=description,
+            explanation=explanation,
+            evidence=evidence,
+            contributing_event_ids=(event.event_id,),
+            metadata=metadata,
+        )
+
+    def _build_rare_result(
+        self,
+        event: NormalizedEvent,
+        entity_value: str,
+        dimension_value: str,
+        profile,
+        value_count: int,
+    ) -> DetectionResult:
+        """Build a rare DetectionResult.
+
+        Args:
+            event: The event that triggered the detection.
+            entity_value: The entity identifier.
+            dimension_value: The observed dimension value.
+            profile: The entity behavior profile.
+            value_count: The count of the observed value.
+
+        Returns:
+            DetectionResult with matched=True.
+        """
+        # Build evidence
+        evidence = [
+            {"field": "entity_type", "observed": self._entity_type, "condition": "equals"},
+            {"field": "entity_id", "observed": entity_value, "condition": "equals"},
+            {"field": "dimension", "observed": self._dimension_field, "condition": "equals"},
+            {"field": "rare_value", "observed": dimension_value, "condition": "equals"},
+            {"field": "value_count", "observed": value_count, "condition": "equals"},
+            {"field": "rare_threshold", "observed": self._rare_threshold, "condition": "equals"},
+            {"field": "total_observations", "observed": profile.observation_count, "condition": "equals"},
+            {"field": "rare_min_observations", "observed": self._rare_min_observations, "condition": "equals"},
+            {"field": "profile_maturity", "observed": profile.maturity.value, "condition": "equals"},
+        ]
+
+        # Build metadata
+        metadata = {
+            "entity_type": self._entity_type,
+            "entity_id": entity_value,
+            "dimension": self._dimension_field,
+            "rare_value": dimension_value,
+            "value_count": value_count,
+            "rare_threshold": self._rare_threshold,
+            "total_observations": profile.observation_count,
+            "rare_min_observations": self._rare_min_observations,
+            "profile_maturity": profile.maturity.value,
+            "detection_type": "rare",
+        }
+
+        # Build description
+        description = (
+            f"Rare {self._dimension_field} value: {dimension_value} for "
+            f"{self._entity_type} {entity_value}"
+        )
+
+        # Build explanation
+        explanation = (
+            f"The {self._dimension_field} value '{dimension_value}' was observed "
+            f"{value_count} times, which is below the rare threshold of {self._rare_threshold}. "
+            f"The profile has {profile.observation_count} total observations, "
+            f"satisfying the minimum requirement of {self._rare_min_observations}."
         )
 
         return DetectionResult(

@@ -56,6 +56,7 @@ class EntityBehaviorProfile:
     first_seen: datetime | None = None
     last_seen: datetime | None = None
     observation_count: int = 0
+    distinct_value_count: int = 0
     maturity: ProfileMaturity = ProfileMaturity.EMPTY
     profile_version: int = 1
     last_update: datetime = field(default_factory=lambda: datetime.now(UTC))
@@ -148,6 +149,7 @@ class EntityBehaviorProfile:
             first_seen=new_first_seen,
             last_seen=new_last_seen,
             observation_count=self.observation_count + 1,
+            distinct_value_count=self.distinct_value_count + (1 if new_observation else 0),
             maturity=self.maturity,
             profile_version=self.profile_version,
             last_update=datetime.now(UTC),
@@ -170,10 +172,16 @@ class EntityBehaviorProfile:
             first_seen=self.first_seen,
             last_seen=self.last_seen,
             observation_count=self.observation_count,
+            distinct_value_count=self.distinct_value_count,
             maturity=maturity,
             profile_version=self.profile_version,
             last_update=datetime.now(UTC),
         )
+
+    @property
+    def total_observations(self) -> int:
+        """Return total observation count (alias for observation_count)."""
+        return self.observation_count
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize the profile to a dictionary.
@@ -189,6 +197,7 @@ class EntityBehaviorProfile:
             "first_seen": self.first_seen.isoformat() if self.first_seen else None,
             "last_seen": self.last_seen.isoformat() if self.last_seen else None,
             "observation_count": self.observation_count,
+            "distinct_value_count": self.distinct_value_count,
             "maturity": self.maturity.value,
             "profile_version": self.profile_version,
             "last_update": self.last_update.isoformat(),
@@ -228,6 +237,7 @@ class EntityBehaviorProfile:
             first_seen=first_seen,
             last_seen=last_seen,
             observation_count=data.get("observation_count", 0),
+            distinct_value_count=data.get("distinct_value_count", 0),
             maturity=ProfileMaturity(data.get("maturity", ProfileMaturity.EMPTY.value)),
             profile_version=data.get("profile_version", 1),
             last_update=last_update,
