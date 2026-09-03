@@ -114,6 +114,7 @@ class EntityBehaviorProfile:
             first_seen=timestamp,
             last_seen=timestamp,
             observation_count=1,
+            distinct_value_count=1,
             maturity=ProfileMaturity.WARMING,
             profile_version=1,
             last_update=datetime.now(UTC),

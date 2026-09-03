@@ -11,8 +11,15 @@ from datetime import UTC, datetime, timedelta
 from threading import Lock
 from typing import Iterator
 
+from hashlib import sha256
+from typing import TYPE_CHECKING, Iterator
+
+if TYPE_CHECKING:
+    from app.metrics.collector import MetricsCollector
+
 from app.behavior.bounded_value_set import BoundedValueSet
 from app.behavior.entity_behavior_profile import EntityBehaviorProfile, ProfileMaturity
+from app.behavior.entity_behavior_summary import EntityBehaviorSummary
 
 
 class EntityBehaviorService:
@@ -54,6 +61,7 @@ class EntityBehaviorService:
         stale_timeout: timedelta = timedelta(hours=24),
         rare_threshold: int = 3,
         rare_min_observations: int = 5,
+        metrics_collector: MetricsCollector | None = None,
     ) -> None:
         """Initialize entity behavior service.
 
@@ -62,6 +70,9 @@ class EntityBehaviorService:
             max_values_per_profile: Maximum distinct values per profile.
             max_value_length: Maximum length of value strings.
             stale_timeout: Duration after which a profile is considered stale.
+            rare_threshold: Threshold for rare value detection.
+            rare_min_observations: Minimum observations for rare detection.
+            metrics_collector: Optional MetricsCollector for telemetry.
         """
         if max_profiles <= 0:
             raise ValueError(f"max_profiles must be positive, got {max_profiles}")
@@ -80,6 +91,12 @@ class EntityBehaviorService:
         self._stale_timeout = stale_timeout
         self._rare_threshold = rare_threshold
         self._rare_min_observations = rare_min_observations
+        self._metrics_collector = metrics_collector
+
+        # Register counters
+        self._summary_queries_counter = self._register_counter("entity_behavior_summary_queries_total")
+        self._summary_generated_counter = self._register_counter("entity_behavior_summary_generated_total")
+        self._summary_missing_counter = self._register_counter("entity_behavior_summary_missing_total")
 
         # Profile storage: profile_key -> EntityBehaviorProfile
         self._profiles: OrderedDict[str, EntityBehaviorProfile] = OrderedDict()
@@ -91,6 +108,16 @@ class EntityBehaviorService:
         self._value_counts: dict[str, dict[str, int]] = {}
 
         self._lock = Lock()
+
+    def _register_counter(self, name: str) -> Any:
+        """Register or retrieve a counter metric."""
+        if self._metrics_collector is None:
+            from app.metrics.metrics import Counter
+            return Counter(name)
+        try:
+            return self._metrics_collector.get_counter(name)
+        except KeyError:
+            return self._metrics_collector.register_counter(name)
 
     @property
     def max_profiles(self) -> int:
@@ -202,6 +229,75 @@ class EntityBehaviorService:
                 max_value_length=self._max_value_length,
             )
             return profile
+
+    def get_summary(
+        self,
+        entity_type: str,
+        entity_id: str,
+        dimension: str,
+        max_top_values: int = 10,
+    ) -> EntityBehaviorSummary | None:
+        """Get a descriptive summary of an entity's behavior.
+
+        Args:
+            entity_type: Type of entity.
+            entity_id: Unique identifier of entity.
+            dimension: Behavioral dimension field.
+            max_top_values: Maximum number of top values to include.
+
+        Returns:
+            The summary if the profile exists, None otherwise.
+        """
+        if self._summary_queries_counter is not None:
+            self._summary_queries_counter.increment()
+
+        profile_key = self._build_profile_key(entity_type, entity_id, dimension)
+
+        with self._lock:
+            profile = self._profiles.get(profile_key)
+            if profile is None:
+                if self._summary_missing_counter is not None:
+                    self._summary_missing_counter.increment()
+                return None
+
+            value_counts = self._value_counts.get(profile_key, {})
+
+            # Convert keys to hash representation if they are oversized
+            def get_key(value: str) -> str:
+                if len(value) > self._max_value_length:
+                    return sha256(value.encode("utf-8")).hexdigest()
+                return value
+
+            # Aggregate counts by key (to handle collisions if any, though unlikely)
+            aggregated_counts: dict[str, int] = {}
+            for value, count in value_counts.items():
+                key = get_key(value)
+                aggregated_counts[key] = aggregated_counts.get(key, 0) + count
+
+            # Sort top values: count (desc), then value (asc)
+            sorted_values = sorted(
+                aggregated_counts.items(),
+                key=lambda item: (-item[1], item[0])
+            )
+
+            top_values = sorted_values[:max_top_values]
+
+            summary = EntityBehaviorSummary(
+                entity_type=profile.entity_type,
+                entity_id=profile.entity_id,
+                dimension=profile.dimension,
+                observation_count=profile.observation_count,
+                distinct_value_count=profile.distinct_value_count,
+                first_seen=profile.first_seen,
+                last_seen=profile.last_seen,
+                maturity=profile.maturity,
+                top_values=top_values,
+            )
+
+            if self._summary_generated_counter is not None:
+                self._summary_generated_counter.increment()
+
+            return summary
 
     def record_observation(
         self,
