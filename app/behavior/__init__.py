@@ -1,0 +1,23 @@
+"""Entity behavior tracking module.
+
+Provides bounded first-seen behavioral detection through entity profiles.
+"""
+
+from app.behavior.entity_behavior_profile import (
+    EntityBehaviorProfile,
+    ProfileMaturity,
+)
+
+from app.behavior.bounded_value_set import BoundedValueSet
+
+from app.behavior.entity_behavior_service import EntityBehaviorService
+
+from app.behavior.entity_behavior_detector import EntityBehaviorDetector
+
+__all__ = [
+    "EntityBehaviorProfile",
+    "ProfileMaturity",
+    "BoundedValueSet",
+    "EntityBehaviorService",
+    "EntityBehaviorDetector",
+]

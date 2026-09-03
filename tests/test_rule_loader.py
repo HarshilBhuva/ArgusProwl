@@ -12,8 +12,9 @@ from app.exceptions.exceptions import DetectionError
 def test_load_default_rules_builds_configured_manager() -> None:
     manager = RuleLoader().build_detection_manager()
 
-    assert manager.detector_count == 8
-    assert manager.enabled_detector_count == 8
+    # Should have 8 original rules + 2 behavior rules = 10
+    assert manager.detector_count == 10
+    assert manager.enabled_detector_count == 10
     assert isinstance(manager.get_registry().get("port_scan"), PortScanDetector)
 
 

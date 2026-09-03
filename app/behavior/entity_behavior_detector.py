@@ -1,0 +1,354 @@
+"""Entity behavior detector implementation.
+
+Detects first-seen values for configured entity+dimension combinations.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+from uuid import uuid4
+
+from app.behavior.entity_behavior_service import EntityBehaviorService
+from app.constants.severity import Severity
+from app.models.detection_result import DetectionResult
+from app.models.normalized_event import NormalizedEvent
+from app.interfaces.detector import Detector
+
+
+# Valid entity types that can be extracted from NormalizedEvent
+VALID_ENTITY_TYPES: set[str] = {
+    "hostname",
+    "src_ip",
+    "dst_ip",
+    "username",
+    "process_name",
+    "pid",
+}
+
+# Valid dimension fields that can be extracted from NormalizedEvent
+VALID_DIMENSION_FIELDS: set[str] = {
+    "process_name",
+    "dst_ip",
+    "dst_port",
+    "protocol",
+    "username",
+    "event_type",
+    "source_type",
+    "command_line",
+    "hostname",
+    "src_ip",
+}
+
+
+class EntityBehaviorDetector(Detector):
+    """Detects first-seen values for entity+dimension combinations.
+
+    Monitors events for a specific entity type and dimension field, tracking
+    which dimension values have been observed. When a new value is seen for
+    an entity, emits a DetectionResult with severity INFO.
+
+    Thread-safe via the EntityBehaviorService.
+
+    Attributes:
+        name: Unique rule identifier.
+        entity_type: Type of entity to track (e.g., 'hostname', 'src_ip').
+        dimension_field: Field to track for first-seen (e.g., 'process_name', 'dst_ip').
+        confidence: Confidence score for detections.
+        version: Rule version.
+    """
+
+    def __init__(
+        self,
+        name: str,
+        entity_type: str,
+        dimension_field: str,
+        enabled: bool = True,
+        confidence: float = 1.0,
+        version: int = 1,
+        config: dict[str, Any] | None = None,
+        behavior_service: EntityBehaviorService | None = None,
+    ) -> None:
+        """Initialize entity behavior detector.
+
+        Args:
+            name: Unique rule identifier.
+            entity_type: Type of entity to track (e.g., 'hostname', 'src_ip').
+            dimension_field: Field to track for first-seen (e.g., 'process_name', 'dst_ip').
+            enabled: Whether the detector is active.
+            confidence: Confidence score for detections.
+            version: Rule version.
+            config: Optional configuration dictionary.
+            behavior_service: Optional EntityBehaviorService instance.
+
+        Raises:
+            ValueError: If entity_type or dimension_field is invalid.
+        """
+        if entity_type not in VALID_ENTITY_TYPES:
+            raise ValueError(
+                f"Invalid entity_type: {entity_type}. "
+                f"Valid types: {sorted(VALID_ENTITY_TYPES)}"
+            )
+        if dimension_field not in VALID_DIMENSION_FIELDS:
+            raise ValueError(
+                f"Invalid dimension_field: {dimension_field}. "
+                f"Valid fields: {sorted(VALID_DIMENSION_FIELDS)}"
+            )
+        if not 0.0 <= confidence <= 1.0:
+            raise ValueError(
+                f"Confidence must be between 0.0 and 1.0, got {confidence}"
+            )
+
+        self._name = name
+        self._entity_type = entity_type
+        self._dimension_field = dimension_field
+        self._enabled = enabled
+        self._confidence = confidence
+        self._version = version
+        self._config = config or {}
+        self._behavior_service = behavior_service or EntityBehaviorService()
+        self._detections_count = 0
+
+    @property
+    def name(self) -> str:
+        """Return the detector name."""
+        return self._name
+
+    @property
+    def entity_type(self) -> str:
+        """Return the entity type being tracked."""
+        return self._entity_type
+
+    @property
+    def dimension_field(self) -> str:
+        """Return the dimension field being tracked."""
+        return self._dimension_field
+
+    def is_enabled(self) -> bool:
+        """Return whether the detector is enabled."""
+        return self._enabled
+
+    def enable(self) -> None:
+        """Enable this detector."""
+        self._enabled = True
+
+    def disable(self) -> None:
+        """Disable this detector."""
+        self._enabled = False
+
+    def configure(self, config: dict[str, Any]) -> None:
+        """Update detector configuration."""
+        self._config.update(config)
+
+    def get_config(self, key: str, default: Any = None) -> Any:
+        """Get a configuration value."""
+        return self._config.get(key, default)
+
+    def _extract_entity_value(self, event: NormalizedEvent) -> str | None:
+        """Extract the entity value from an event.
+
+        Args:
+            event: The normalized event.
+
+        Returns:
+            The entity value or None if not present.
+        """
+        value = getattr(event, self._entity_type, None)
+        if value is not None:
+            return str(value)
+        return None
+
+    def _extract_dimension_value(self, event: NormalizedEvent) -> str | None:
+        """Extract the dimension value from an event.
+
+        Args:
+            event: The normalized event.
+
+        Returns:
+            The dimension value or None if not present.
+        """
+        value = getattr(event, self._dimension_field, None)
+        if value is not None:
+            return str(value)
+        return None
+
+    def observe(self, event: NormalizedEvent) -> None:
+        """Pre-process an event before detection.
+
+        Records the event observation in the behavior service for state tracking.
+        This is called by DetectionManager before detect().
+
+        Note: For first-seen detection, observe() does NOT record the value to the
+        value set. It only creates the profile if needed. The actual first-seen
+        check and value recording is done in detect() to ensure atomicity.
+
+        Args:
+            event: The normalized event to observe.
+        """
+        if not self._enabled:
+            return
+
+        entity_value = self._extract_entity_value(event)
+        dimension_value = self._extract_dimension_value(event)
+
+        if entity_value is None or dimension_value is None:
+            return
+
+        # Only create the profile if it doesn't exist (don't record the value yet)
+        self._behavior_service.get_or_create_profile(
+            entity_type=self._entity_type,
+            entity_id=entity_value,
+            dimension=self._dimension_field,
+            timestamp=event.timestamp,
+        )
+
+    def detect(self, event: NormalizedEvent) -> DetectionResult:
+        """Evaluate an event for first-seen behavior.
+
+        Checks if the dimension value is new for the entity and emits a detection
+        result if it is. Uses atomic check-and-record to ensure consistency.
+
+        Args:
+            event: The normalized event to evaluate.
+
+        Returns:
+            DetectionResult indicating first-seen detection.
+        """
+        if not self._enabled:
+            return self._no_match_result(event)
+
+        # Extract entity and dimension values
+        entity_value = self._extract_entity_value(event)
+        dimension_value = self._extract_dimension_value(event)
+
+        # Missing entity or dimension: no detection
+        if entity_value is None:
+            return self._no_match_result(event, "missing_entity")
+        if dimension_value is None:
+            return self._no_match_result(event, "missing_dimension")
+
+        # Check and record atomically - this is the first-seen check
+        profile, is_first_seen = self._behavior_service.check_and_record_first_seen(
+            entity_type=self._entity_type,
+            entity_id=entity_value,
+            dimension=self._dimension_field,
+            dimension_value=dimension_value,
+            timestamp=event.timestamp,
+        )
+
+        if is_first_seen:
+            self._detections_count += 1
+            return self._build_first_seen_result(event, entity_value, dimension_value, profile)
+        else:
+            return self._no_match_result(event)
+
+    def _no_match_result(
+        self,
+        event: NormalizedEvent,
+        reason: str = "no_match",
+    ) -> DetectionResult:
+        """Build a no-match DetectionResult.
+
+        Args:
+            event: The event being evaluated.
+            reason: Reason code for no match.
+
+        Returns:
+            DetectionResult with matched=False.
+        """
+        return DetectionResult(
+            rule_id=self._name,
+            event_id=event.event_id,
+            matched=False,
+            severity=Severity.INFO,
+            confidence=self._confidence,
+            description="",
+            explanation="",
+            evidence=[],
+            metadata={"reason": reason},
+        )
+
+    def _build_first_seen_result(
+        self,
+        event: NormalizedEvent,
+        entity_value: str,
+        dimension_value: str,
+        profile,
+    ) -> DetectionResult:
+        """Build a first-seen DetectionResult.
+
+        Args:
+            event: The event that triggered the detection.
+            entity_value: The entity identifier.
+            dimension_value: The newly observed dimension value.
+            profile: The entity behavior profile.
+
+        Returns:
+            DetectionResult with matched=True.
+        """
+        # Build evidence
+        evidence = [
+            {"field": "entity_type", "observed": self._entity_type, "condition": "equals"},
+            {"field": "entity_id", "observed": entity_value, "condition": "equals"},
+            {"field": "dimension", "observed": self._dimension_field, "condition": "equals"},
+            {"field": "first_value", "observed": dimension_value, "condition": "equals"},
+            {"field": "first_seen_timestamp", "observed": event.timestamp.isoformat(), "condition": "equals"},
+            {"field": "profile_maturity", "observed": profile.maturity.value, "condition": "equals"},
+            {"field": "observation_count", "observed": profile.observation_count, "condition": "equals"},
+        ]
+
+        # Build metadata
+        metadata = {
+            "entity_type": self._entity_type,
+            "entity_id": entity_value,
+            "dimension": self._dimension_field,
+            "first_value": dimension_value,
+            "profile_maturity": profile.maturity.value,
+            "observation_count": profile.observation_count,
+        }
+
+        # Build description
+        description = (
+            f"First seen: {dimension_value} for {self._entity_type} {entity_value} "
+            f"at {event.timestamp.isoformat()}"
+        )
+
+        # Build explanation
+        explanation = (
+            f"New {self._dimension_field} value '{dimension_value}' observed "
+            f"for {self._entity_type} '{entity_value}'. "
+            f"This is the first occurrence in this behavioral profile "
+            f"(observation count: {profile.observation_count}, "
+            f"maturity: {profile.maturity.value})."
+        )
+
+        return DetectionResult(
+            rule_id=self._name,
+            event_id=event.event_id,
+            matched=True,
+            severity=Severity.INFO,
+            confidence=self._confidence,
+            description=description,
+            explanation=explanation,
+            evidence=evidence,
+            contributing_event_ids=(event.event_id,),
+            metadata=metadata,
+        )
+
+    def _increment_detections(self) -> None:
+        """Increment the detection counter (called by DetectionManager)."""
+        self._detections_count += 1
+
+    def get_stats(self) -> dict[str, Any]:
+        """Get detector statistics.
+
+        Returns:
+            Dictionary of statistics.
+        """
+        return {
+            "name": self._name,
+            "entity_type": self._entity_type,
+            "dimension_field": self._dimension_field,
+            "enabled": self._enabled,
+            "detections_count": self._detections_count,
+            "profile_count": self._behavior_service.profile_count,
+        }

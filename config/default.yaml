@@ -93,3 +93,10 @@ linux_audit:
   grouping_timeout: 1.0
   max_pending_groups: 1000
   supported_record_types: [SYSCALL, EXECVE, USER_LOGIN, USER_START, USER_ACCT, USER_CMD, USER_ROLE_CHANGE, USER_CHAUTHTOK, CRED_ACQ, CRED_REFR, CRED_DISP, USER_END]
+
+behavior:
+  enabled: true
+  max_profiles: 100000
+  max_values_per_profile: 1000
+  max_value_length: 256
+  stale_timeout_hours: 24

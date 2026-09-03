@@ -13,6 +13,7 @@ import re
 import yaml
 
 from app.constants.paths import ProjectPath
+from app.behavior.entity_behavior_detector import EntityBehaviorDetector
 from app.detection.cross_detector_correlator import CrossDetectorCorrelator
 from app.detection.detection_manager import DetectionManager
 from app.detection.detector_registry import DetectorRegistry
@@ -55,6 +56,7 @@ class RuleLoader:
         "CardinalityCorrelationDetector": CardinalityCorrelationDetector,
         "ConnectionFloodDetector": ConnectionFloodDetector,
         "CorrelationDetector": CorrelationDetector,
+        "EntityBehaviorDetector": EntityBehaviorDetector,
         "EventCountCorrelationDetector": EventCountCorrelationDetector,
         "FailedConnectionsDetector": FailedConnectionsDetector,
         "HorizontalScanDetector": HorizontalScanDetector,
@@ -132,8 +134,19 @@ class RuleLoader:
         """Create the detector selected by *rule* with its YAML parameters."""
         detector_class = self.DETECTORS[rule.detector]
         try:
+            # Special handling for EntityBehaviorDetector
+            if detector_class is EntityBehaviorDetector:
+                params = self._parse_behavior_params(rule.parameters, rule.path)
+                detector = detector_class(
+                    name=rule.rule_id,
+                    enabled=rule.enabled,
+                    config=rule.parameters,
+                    confidence=rule.confidence,
+                    version=rule.version,
+                    **params,
+                )
             # Special handling for EventCountCorrelationDetector
-            if detector_class is EventCountCorrelationDetector:
+            elif detector_class is EventCountCorrelationDetector:
                 params = self._parse_event_count_params(rule.parameters, rule.path)
                 detector = detector_class(
                     name=rule.rule_id,
@@ -263,6 +276,89 @@ class RuleLoader:
             "timespan": timespan,
             "group_by": group_by,
             "filter_config": filter_config,
+        }
+
+    @staticmethod
+    def _parse_behavior_params(parameters: dict[str, Any], rule_path: Path) -> dict[str, Any]:
+        """Parse entity behavior detection parameters from rule YAML.
+
+        Args:
+            parameters: Raw parameters from the rule file.
+            rule_path: Path to the rule file (for error messages).
+
+        Returns:
+            Parsed parameters suitable for EntityBehaviorDetector constructor.
+
+        Raises:
+            DetectionError: If parameters are invalid.
+        """
+        # Valid entity types
+        valid_entity_types = {
+            "hostname",
+            "src_ip",
+            "dst_ip",
+            "username",
+            "process_name",
+            "pid",
+        }
+
+        # Valid dimension fields
+        valid_dimension_fields = {
+            "process_name",
+            "dst_ip",
+            "dst_port",
+            "protocol",
+            "username",
+            "event_type",
+            "source_type",
+            "command_line",
+            "hostname",
+            "src_ip",
+        }
+
+        # Parse entity configuration
+        entity = parameters.get("entity", {})
+        if not isinstance(entity, dict):
+            raise DetectionError(
+                "entity must be a mapping.",
+                details={"path": str(rule_path)},
+            )
+
+        entity_type = entity.get("type")
+        if not isinstance(entity_type, str) or not entity_type:
+            raise DetectionError(
+                "entity.type must be a non-empty string.",
+                details={"path": str(rule_path)},
+            )
+        if entity_type not in valid_entity_types:
+            raise DetectionError(
+                f"Invalid entity.type: {entity_type}. Valid types: {sorted(valid_entity_types)}",
+                details={"path": str(rule_path)},
+            )
+
+        # Parse dimension configuration
+        dimension = parameters.get("dimension", {})
+        if not isinstance(dimension, dict):
+            raise DetectionError(
+                "dimension must be a mapping.",
+                details={"path": str(rule_path)},
+            )
+
+        dimension_field = dimension.get("field")
+        if not isinstance(dimension_field, str) or not dimension_field:
+            raise DetectionError(
+                "dimension.field must be a non-empty string.",
+                details={"path": str(rule_path)},
+            )
+        if dimension_field not in valid_dimension_fields:
+            raise DetectionError(
+                f"Invalid dimension.field: {dimension_field}. Valid fields: {sorted(valid_dimension_fields)}",
+                details={"path": str(rule_path)},
+            )
+
+        return {
+            "entity_type": entity_type,
+            "dimension_field": dimension_field,
         }
 
     @staticmethod
