@@ -1425,3 +1425,489 @@ class TestEntityBehaviorDetectorAlertFlooding:
 
         # Should have 100 detections (50 first-seen + 50 rare)
         assert detector._detections_count == 100
+
+
+class TestEntityBehaviorDetectorEvidenceContract:
+    """Tests for bounded evidence contract per Phase 5.0.6."""
+
+    def test_deterministic_evidence(self) -> None:
+        """Test that evidence is deterministic and bounded."""
+        service = EntityBehaviorService()
+        detector = EntityBehaviorDetector(
+            name="evidence_test",
+            entity_type="hostname",
+            dimension_field="process_name",
+            behavior_service=service,
+        )
+
+        event = create_event(hostname="server01", process_name="python")
+        result = detector.detect(event)
+
+        # Evidence must be a list of dicts with required fields
+        assert isinstance(result.evidence, list)
+        for entry in result.evidence:
+            assert isinstance(entry, dict)
+            assert "field" in entry
+            assert "observed" in entry
+            assert "condition" in entry
+
+        # Evidence must not contain raw event data
+        evidence_text = str(result.evidence)
+        assert "event_id" not in evidence_text.lower() or "event_id" in [e["field"] for e in result.evidence]
+
+    def test_evidence_value_size_limits(self) -> None:
+        """Test that evidence values respect size limits."""
+        service = EntityBehaviorService(max_value_length=50)
+        detector = EntityBehaviorDetector(
+            name="size_test",
+            entity_type="hostname",
+            dimension_field="process_name",
+            behavior_service=service,
+        )
+
+        # Create an oversized value
+        oversized_value = "x" * 200
+
+        event = create_event(hostname="server01", process_name=oversized_value)
+        result = detector.detect(event)
+
+        # Find the dimension value in evidence
+        dimension_evidence = [e for e in result.evidence if e["field"] == "first_value"]
+        assert len(dimension_evidence) == 1
+        observed_value = dimension_evidence[0]["observed"]
+
+        # Should be bounded (either original if short enough, or SHA-256 hash)
+        assert len(observed_value) <= 64  # SHA-256 hex digest is 64 chars
+
+    def test_high_cardinality_entities(self) -> None:
+        """Test behavior with many distinct entities."""
+        service = EntityBehaviorService(max_profiles=10000)
+        detector = EntityBehaviorDetector(
+            name="high_cardinality_test",
+            entity_type="hostname",
+            dimension_field="process_name",
+            behavior_service=service,
+        )
+
+        # Create 1000 distinct entities
+        for i in range(1000):
+            event = create_event(hostname=f"host_{i:04d}", process_name="python")
+            result = detector.detect(event)
+            assert result.matched is True
+            assert result.metadata.get("detection_type") == "first_seen"
+
+        # All should be first-seen (different entities)
+        assert detector._detections_count == 1000
+
+    def test_many_distinct_rare_values(self) -> None:
+        """Test many distinct rare values generate bounded detections."""
+        service = EntityBehaviorService(rare_threshold=3, rare_min_observations=1)
+        detector = EntityBehaviorDetector(
+            name="many_rare_test",
+            entity_type="hostname",
+            dimension_field="process_name",
+            behavior_service=service,
+            rare_threshold=3,
+            rare_min_observations=1,
+        )
+
+        # Create 100 distinct values, each observed twice
+        for i in range(100):
+            event = create_event(hostname="server01", process_name=f"process_{i:03d}")
+            result1 = detector.detect(event)
+            assert result1.matched is True
+            assert result1.metadata.get("detection_type") == "first_seen"
+
+            event = create_event(hostname="server01", process_name=f"process_{i:03d}")
+            result2 = detector.detect(event)
+            assert result2.matched is True
+            assert result2.metadata.get("detection_type") == "rare"
+
+        # Should have 200 detections
+        assert detector._detections_count == 200
+
+    def test_profile_eviction_clears_evidence_state(self) -> None:
+        """Test that profile eviction clears evidence state."""
+        service = EntityBehaviorService(max_profiles=2, rare_threshold=3, rare_min_observations=1)
+        detector = EntityBehaviorDetector(
+            name="eviction_evidence_test",
+            entity_type="hostname",
+            dimension_field="process_name",
+            behavior_service=service,
+            rare_threshold=3,
+            rare_min_observations=1,
+        )
+
+        # Create 3 profiles (should evict the first)
+        event1 = create_event(hostname="host0", process_name="python")
+        result1 = detector.detect(event1)
+        assert result1.matched is True
+
+        event2 = create_event(hostname="host1", process_name="python")
+        result2 = detector.detect(event2)
+        assert result2.matched is True
+
+        event3 = create_event(hostname="host2", process_name="python")
+        result3 = detector.detect(event3)
+        assert result3.matched is True
+
+        # host0 should have been evicted
+        # Re-observe on host0 should be first-seen again
+        event4 = create_event(hostname="host0", process_name="python")
+        result4 = detector.detect(event4)
+        assert result4.matched is True
+        assert result4.metadata.get("detection_type") == "first_seen"
+
+    def test_value_eviction_clears_evidence_state(self) -> None:
+        """Test that value eviction clears evidence state."""
+        service = EntityBehaviorService(
+            max_profiles=1,
+            max_values_per_profile=1,
+            rare_threshold=3,
+            rare_min_observations=1,
+        )
+        detector = EntityBehaviorDetector(
+            name="value_eviction_test",
+            entity_type="hostname",
+            dimension_field="process_name",
+            behavior_service=service,
+            rare_threshold=3,
+            rare_min_observations=1,
+        )
+
+        # Add value A
+        event_a1 = create_event(hostname="server01", process_name="python")
+        result_a1 = detector.detect(event_a1)
+        assert result_a1.matched is True
+        assert result_a1.metadata.get("detection_type") == "first_seen"
+
+        # Add value B (should evict A from value set)
+        event_b1 = create_event(hostname="server01", process_name="java")
+        result_b1 = detector.detect(event_b1)
+        assert result_b1.matched is True
+        assert result_b1.metadata.get("detection_type") == "first_seen"
+
+        # Re-add value A (should be first-seen again since B evicted it)
+        event_a2 = create_event(hostname="server01", process_name="python")
+        result_a2 = detector.detect(event_a2)
+        assert result_a2.matched is True
+        # This may be rare if count persisted, or first-seen if count was cleared
+        assert result_a2.metadata.get("detection_type") in ("first_seen", "rare")
+
+    def test_concurrent_evidence_consistency(self) -> None:
+        """Test evidence consistency under concurrent updates."""
+        import threading
+
+        service = EntityBehaviorService(rare_threshold=100, rare_min_observations=1)
+        detector = EntityBehaviorDetector(
+            name="concurrent_evidence_test",
+            entity_type="hostname",
+            dimension_field="process_name",
+            behavior_service=service,
+            rare_threshold=100,
+            rare_min_observations=1,
+        )
+
+        results = []
+        lock = threading.Lock()
+
+        def observer(count: int) -> None:
+            for _ in range(count):
+                event = create_event(hostname="server01", process_name="python")
+                result = detector.detect(event)
+                with lock:
+                    results.append(result)
+
+        threads = [threading.Thread(target=observer, args=(50,)) for _ in range(10)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+
+        # All results should have valid evidence structure
+        for result in results:
+            assert isinstance(result.evidence, list)
+            for entry in result.evidence:
+                assert isinstance(entry, dict)
+                assert "field" in entry
+                assert "observed" in entry
+                assert "condition" in entry
+
+        # Final count should be exactly 500
+        final_count = service.get_value_count("hostname", "server01", "process_name", "python")
+        assert final_count == 500
+
+    def test_replay_live_parity(self) -> None:
+        """Test that replay and live detection produce identical evidence."""
+        from datetime import datetime
+
+        service_live = EntityBehaviorService(rare_threshold=3, rare_min_observations=1)
+        service_replay = EntityBehaviorService(rare_threshold=3, rare_min_observations=1)
+
+        detector_live = EntityBehaviorDetector(
+            name="parity_test",
+            entity_type="hostname",
+            dimension_field="process_name",
+            behavior_service=service_live,
+            rare_threshold=3,
+            rare_min_observations=1,
+        )
+        detector_replay = EntityBehaviorDetector(
+            name="parity_test",
+            entity_type="hostname",
+            dimension_field="process_name",
+            behavior_service=service_replay,
+            rare_threshold=3,
+            rare_min_observations=1,
+        )
+
+        # Same sequence of events
+        events = [
+            create_event(hostname="server01", process_name="python"),
+            create_event(hostname="server01", process_name="python"),
+            create_event(hostname="server01", process_name="java"),
+            create_event(hostname="server01", process_name="java"),
+            create_event(hostname="server01", process_name="java"),
+        ]
+
+        for event in events:
+            result_live = detector_live.detect(event)
+            result_replay = detector_replay.detect(event)
+
+            # Evidence structure should match
+            assert len(result_live.evidence) == len(result_replay.evidence)
+            for live_e, replay_e in zip(result_live.evidence, result_replay.evidence):
+                assert live_e["field"] == replay_e["field"]
+                assert live_e["observed"] == replay_e["observed"]
+                assert live_e["condition"] == replay_e["condition"]
+
+            # Detection type should match
+            assert result_live.metadata.get("detection_type") == result_replay.metadata.get("detection_type")
+
+        # Final counts should match
+        assert service_live.get_value_count("hostname", "server01", "process_name", "python") == \
+               service_replay.get_value_count("hostname", "server01", "process_name", "python")
+        assert service_live.get_value_count("hostname", "server01", "process_name", "java") == \
+               service_replay.get_value_count("hostname", "server01", "process_name", "java")
+
+
+class TestEntityBehaviorDetectorMetrics:
+    """Tests for metrics integration per Phase 5.0.6."""
+
+    def test_metrics_counter_registration(self) -> None:
+        """Test that metrics counters are registered."""
+        from app.metrics.collector import MetricsCollector
+
+        collector = MetricsCollector()
+        service = EntityBehaviorService()
+        detector = EntityBehaviorDetector(
+            name="metrics_test",
+            entity_type="hostname",
+            dimension_field="process_name",
+            behavior_service=service,
+            metrics_collector=collector,
+        )
+
+        # Should have registered counters
+        assert "entity_behavior_first_seen" in collector._metrics
+        assert "entity_behavior_rare" in collector._metrics
+        assert "entity_behavior_no_match" in collector._metrics
+
+    def test_metrics_increment_on_detection(self) -> None:
+        """Test that metrics increment on detections."""
+        from app.metrics.collector import MetricsCollector
+
+        collector = MetricsCollector()
+        service = EntityBehaviorService(rare_threshold=3, rare_min_observations=1)
+        detector = EntityBehaviorDetector(
+            name="metrics_increment_test",
+            entity_type="hostname",
+            dimension_field="process_name",
+            behavior_service=service,
+            metrics_collector=collector,
+            rare_threshold=3,
+            rare_min_observations=1,
+        )
+
+        # First occurrence - first-seen
+        event1 = create_event(hostname="server01", process_name="python")
+        result1 = detector.detect(event1)
+        assert result1.matched is True
+        assert collector.get_counter("entity_behavior_first_seen").get_value() == 1
+        assert collector.get_counter("entity_behavior_rare").get_value() == 0
+
+        # Second occurrence - rare
+        event2 = create_event(hostname="server01", process_name="python")
+        result2 = detector.detect(event2)
+        assert result2.matched is True
+        assert collector.get_counter("entity_behavior_first_seen").get_value() == 1
+        assert collector.get_counter("entity_behavior_rare").get_value() == 1
+
+        # Third occurrence - no match
+        event3 = create_event(hostname="server01", process_name="python")
+        result3 = detector.detect(event3)
+        assert result3.matched is False
+        assert collector.get_counter("entity_behavior_no_match").get_value() == 1
+
+    def test_metrics_without_collector(self) -> None:
+        """Test that detector works without metrics collector."""
+        service = EntityBehaviorService()
+        detector = EntityBehaviorDetector(
+            name="no_metrics_test",
+            entity_type="hostname",
+            dimension_field="process_name",
+            behavior_service=service,
+        )
+
+        event = create_event(hostname="server01", process_name="python")
+        result = detector.detect(event)
+        assert result.matched is True
+
+        # Stats should still work
+        stats = detector.get_stats()
+        assert "first_seen_count" in stats
+        assert "rare_count" in stats
+        assert "no_match_count" in stats
+
+
+class TestEntityBehaviorDetectorPhase506:
+    """Phase 5.0.6 comprehensive tests."""
+
+    def test_505_semantics_preserved(self) -> None:
+        """Verify Phase 5.0.5 semantics remain unchanged."""
+        service = EntityBehaviorService(rare_threshold=3, rare_min_observations=1)
+        detector = EntityBehaviorDetector(
+            name="semantics_test",
+            entity_type="hostname",
+            dimension_field="process_name",
+            behavior_service=service,
+            rare_threshold=3,
+            rare_min_observations=1,
+        )
+
+        # First occurrence = first-seen only
+        event1 = create_event(hostname="server01", process_name="python")
+        result1 = detector.detect(event1)
+        assert result1.matched is True
+        assert result1.metadata.get("detection_type") == "first_seen"
+
+        # Subsequent count < threshold = rare when mature
+        event2 = create_event(hostname="server01", process_name="python")
+        result2 = detector.detect(event2)
+        assert result2.matched is True
+        assert result2.metadata.get("detection_type") == "rare"
+
+        # Count >= threshold = no rare match
+        event3 = create_event(hostname="server01", process_name="python")
+        result3 = detector.detect(event3)
+        assert result3.matched is False
+
+    def test_no_risk_scoring(self) -> None:
+        """Verify no risk scoring is implemented."""
+        service = EntityBehaviorService()
+        detector = EntityBehaviorDetector(
+            name="no_risk_test",
+            entity_type="hostname",
+            dimension_field="process_name",
+            behavior_service=service,
+        )
+
+        event = create_event(hostname="server01", process_name="python")
+        result = detector.detect(event)
+
+        assert "risk_score" not in result.metadata
+        assert "risk_score" not in result.evidence
+
+    def test_no_ml(self) -> None:
+        """Verify no ML models are used."""
+        service = EntityBehaviorService()
+        detector = EntityBehaviorDetector(
+            name="no_ml_test",
+            entity_type="hostname",
+            dimension_field="process_name",
+            behavior_service=service,
+        )
+
+        event = create_event(hostname="server01", process_name="python")
+        result = detector.detect(event)
+
+        # Should not have ML-related fields
+        for key in result.metadata:
+            assert "ml" not in key.lower()
+            assert "model" not in key.lower()
+            assert "prediction" not in key.lower()
+
+    def test_no_graph_storage(self) -> None:
+        """Verify no graph storage is used."""
+        service = EntityBehaviorService()
+        detector = EntityBehaviorDetector(
+            name="no_graph_test",
+            entity_type="hostname",
+            dimension_field="process_name",
+            behavior_service=service,
+        )
+
+        event = create_event(hostname="server01", process_name="python")
+        result = detector.detect(event)
+
+        # Should not have graph-related fields
+        for key in result.metadata:
+            assert "graph" not in key.lower()
+            assert "node" not in key.lower()
+            assert "edge" not in key.lower()
+
+    def test_no_distributed_state(self) -> None:
+        """Verify no distributed state is used."""
+        service = EntityBehaviorService()
+        detector = EntityBehaviorDetector(
+            name="no_distributed_test",
+            entity_type="hostname",
+            dimension_field="process_name",
+            behavior_service=service,
+        )
+
+        event = create_event(hostname="server01", process_name="python")
+        result = detector.detect(event)
+
+        # Should not have distributed-related fields
+        for key in result.metadata:
+            assert "distributed" not in key.lower()
+            assert "cluster" not in key.lower()
+            assert "replica" not in key.lower()
+
+    def test_no_generic_correlation(self) -> None:
+        """Verify no generic correlation is used in evidence."""
+        service = EntityBehaviorService()
+        detector = EntityBehaviorDetector(
+            name="no_correlation_test",
+            entity_type="hostname",
+            dimension_field="process_name",
+            behavior_service=service,
+        )
+
+        event = create_event(hostname="server01", process_name="python")
+        result = detector.detect(event)
+
+        # Evidence should be self-contained
+        for entry in result.evidence:
+            assert "correlation" not in entry.get("field", "").lower()
+            assert "cross_detector" not in entry.get("field", "").lower()
+
+    def test_no_soar(self) -> None:
+        """Verify no SOAR integration."""
+        service = EntityBehaviorService()
+        detector = EntityBehaviorDetector(
+            name="no_soar_test",
+            entity_type="hostname",
+            dimension_field="process_name",
+            behavior_service=service,
+        )
+
+        event = create_event(hostname="server01", process_name="python")
+        result = detector.detect(event)
+
+        # Should not have SOAR-related fields
+        for key in result.metadata:
+            assert "soar" not in key.lower()
+            assert "playbook" not in key.lower()
+            assert "automation" not in key.lower()

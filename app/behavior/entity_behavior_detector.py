@@ -10,9 +10,11 @@ from uuid import uuid4
 
 from app.behavior.entity_behavior_service import EntityBehaviorService
 from app.constants.severity import Severity
+from app.metrics.collector import MetricsCollector
 from app.models.detection_result import DetectionResult
 from app.models.normalized_event import NormalizedEvent
 from app.interfaces.detector import Detector
+import hashlib
 
 
 # Valid entity types that can be extracted from NormalizedEvent
@@ -69,6 +71,7 @@ class EntityBehaviorDetector(Detector):
         behavior_service: EntityBehaviorService | None = None,
         rare_threshold: int = 3,
         rare_min_observations: int = 5,
+        metrics_collector: MetricsCollector | None = None,
     ) -> None:
         """Initialize entity behavior detector.
 
@@ -81,9 +84,9 @@ class EntityBehaviorDetector(Detector):
             version: Rule version.
             config: Optional configuration dictionary.
             behavior_service: Optional EntityBehaviorService instance.
-
-        Raises:
-            ValueError: If entity_type or dimension_field is invalid.
+            rare_threshold: Threshold for rare value detection.
+            rare_min_observations: Minimum observations before rare detection.
+            metrics_collector: Optional MetricsCollector for telemetry.
         """
         if entity_type not in VALID_ENTITY_TYPES:
             raise ValueError(
@@ -111,6 +114,12 @@ class EntityBehaviorDetector(Detector):
         self._detections_count = 0
         self._rare_threshold = rare_threshold
         self._rare_min_observations = rare_min_observations
+        self._metrics_collector = metrics_collector
+
+        # Register metrics through existing collector if provided
+        self._first_seen_count = self._register_counter("entity_behavior_first_seen")
+        self._rare_count = self._register_counter("entity_behavior_rare")
+        self._no_match_count = self._register_counter("entity_behavior_no_match")
 
     @property
     def name(self) -> str:
@@ -174,6 +183,44 @@ class EntityBehaviorDetector(Detector):
         if value is not None:
             return str(value)
         return None
+
+    def _get_bounded_representation(self, value: str) -> str:
+        """Return a bounded representation of a string for evidence and metadata.
+
+        If the value exceeds the maximum length, return its SHA-256 hash.
+        Otherwise, return the value as-is.
+
+        Args:
+            value: The string to bound.
+
+        Returns:
+            A string representation bounded by the service's max_value_length.
+        """
+        max_value_length = self._behavior_service.max_value_length
+        if len(value) > max_value_length:
+            return hashlib.sha256(value.encode("utf-8")).hexdigest()
+        return value
+
+    def _register_counter(self, name: str) -> Any:
+        """Register or retrieve a counter metric.
+
+        Args:
+            name: Metric name.
+
+        Returns:
+            Counter instance.
+        """
+        if self._metrics_collector is None:
+            from app.metrics.metrics import Counter
+            return Counter(name)
+        try:
+            return self._metrics_collector.get_counter(name)
+        except KeyError:
+            return self._metrics_collector.register_counter(name)
+
+    def _increment_detections(self) -> None:
+        """Increment the detection counter (called by DetectionManager)."""
+        self._detections_count += 1
 
     def observe(self, event: NormalizedEvent) -> None:
         """Pre-process an event before detection.
@@ -253,12 +300,15 @@ class EntityBehaviorDetector(Detector):
 
             if is_rare and is_mature and not is_first_seen:
                 self._detections_count += 1
+                self._rare_count.increment()
                 return self._build_rare_result(event, entity_value, dimension_value, profile, value_count)
 
         if is_first_seen:
             self._detections_count += 1
+            self._first_seen_count.increment()
             return self._build_first_seen_result(event, entity_value, dimension_value, profile)
         else:
+            self._no_match_count.increment()
             return self._no_match_result(event)
 
     def _no_match_result(
@@ -308,9 +358,9 @@ class EntityBehaviorDetector(Detector):
         # Build evidence
         evidence = [
             {"field": "entity_type", "observed": self._entity_type, "condition": "equals"},
-            {"field": "entity_id", "observed": entity_value, "condition": "equals"},
+            {"field": "entity_id", "observed": self._get_bounded_representation(entity_value), "condition": "equals"},
             {"field": "dimension", "observed": self._dimension_field, "condition": "equals"},
-            {"field": "first_value", "observed": dimension_value, "condition": "equals"},
+            {"field": "first_value", "observed": self._get_bounded_representation(dimension_value), "condition": "equals"},
             {"field": "first_seen_timestamp", "observed": event.timestamp.isoformat(), "condition": "equals"},
             {"field": "profile_maturity", "observed": profile.maturity.value, "condition": "equals"},
             {"field": "observation_count", "observed": profile.observation_count, "condition": "equals"},
@@ -319,9 +369,9 @@ class EntityBehaviorDetector(Detector):
         # Build metadata
         metadata = {
             "entity_type": self._entity_type,
-            "entity_id": entity_value,
+            "entity_id": self._get_bounded_representation(entity_value),
             "dimension": self._dimension_field,
-            "first_value": dimension_value,
+            "first_value": self._get_bounded_representation(dimension_value),
             "profile_maturity": profile.maturity.value,
             "observation_count": profile.observation_count,
             "detection_type": "first_seen",
@@ -378,9 +428,9 @@ class EntityBehaviorDetector(Detector):
         # Build evidence
         evidence = [
             {"field": "entity_type", "observed": self._entity_type, "condition": "equals"},
-            {"field": "entity_id", "observed": entity_value, "condition": "equals"},
+            {"field": "entity_id", "observed": self._get_bounded_representation(entity_value), "condition": "equals"},
             {"field": "dimension", "observed": self._dimension_field, "condition": "equals"},
-            {"field": "rare_value", "observed": dimension_value, "condition": "equals"},
+            {"field": "rare_value", "observed": self._get_bounded_representation(dimension_value), "condition": "equals"},
             {"field": "value_count", "observed": value_count, "condition": "equals"},
             {"field": "rare_threshold", "observed": self._rare_threshold, "condition": "equals"},
             {"field": "total_observations", "observed": profile.observation_count, "condition": "equals"},
@@ -391,9 +441,9 @@ class EntityBehaviorDetector(Detector):
         # Build metadata
         metadata = {
             "entity_type": self._entity_type,
-            "entity_id": entity_value,
+            "entity_id": self._get_bounded_representation(entity_value),
             "dimension": self._dimension_field,
-            "rare_value": dimension_value,
+            "rare_value": self._get_bounded_representation(dimension_value),
             "value_count": value_count,
             "rare_threshold": self._rare_threshold,
             "total_observations": profile.observation_count,
@@ -429,10 +479,6 @@ class EntityBehaviorDetector(Detector):
             metadata=metadata,
         )
 
-    def _increment_detections(self) -> None:
-        """Increment the detection counter (called by DetectionManager)."""
-        self._detections_count += 1
-
     def get_stats(self) -> dict[str, Any]:
         """Get detector statistics.
 
@@ -446,4 +492,7 @@ class EntityBehaviorDetector(Detector):
             "enabled": self._enabled,
             "detections_count": self._detections_count,
             "profile_count": self._behavior_service.profile_count,
+            "first_seen_count": self._first_seen_count.get_value(),
+            "rare_count": self._rare_count.get_value(),
+            "no_match_count": self._no_match_count.get_value(),
         }
