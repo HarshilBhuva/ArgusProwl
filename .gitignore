@@ -90,3 +90,4 @@ docs-internal/
 .github/
 test.txt
 AGENTS.md
+graphify-out/
