@@ -48,6 +48,7 @@ class ConfigValidator:
         self._validate_windows_event_log_section(config.get("windows_event_log", {}))
         self._validate_linux_audit_section(config.get("linux_audit", {}))
         self._validate_behavior_persistence_section(config.get("behavior_persistence", {}))
+        self._validate_analyst_annotations_section(config.get("analyst_annotations", {}))
 
     def _validate_app_section(self, config: dict[str, Any]) -> None:
         app_name = config.get("app_name")
@@ -364,6 +365,26 @@ class ConfigValidator:
         max_profiles = persistence.get("max_profiles", 100000)
         if not isinstance(max_profiles, int) or max_profiles <= 0:
             raise ValidationError("behavior_persistence.max_profiles must be a positive integer.")
+
+    def _validate_analyst_annotations_section(self, annotations: Any) -> None:
+        if not isinstance(annotations, dict):
+            raise ValidationError("analyst_annotations section must be a dictionary.")
+        # Skip validation if annotations are disabled
+        if not annotations.get("enabled", False):
+            return
+        db_path = annotations.get("db_path")
+        if not is_non_empty_string(db_path):
+            raise ValidationError("analyst_annotations.db_path must be a non-empty string.")
+        max_per_target = annotations.get("max_annotations_per_target", 50)
+        if not isinstance(max_per_target, int) or max_per_target <= 0:
+            raise ValidationError(
+                "analyst_annotations.max_annotations_per_target must be a positive integer."
+            )
+        max_total = annotations.get("max_total_annotations", 10000)
+        if not isinstance(max_total, int) or max_total <= 0:
+            raise ValidationError(
+                "analyst_annotations.max_total_annotations must be a positive integer."
+            )
 
     def _validate_event_count_correlation_section(self, event_count_corr: Any) -> None:
         if not isinstance(event_count_corr, dict):

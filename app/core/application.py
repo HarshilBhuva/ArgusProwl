@@ -42,6 +42,8 @@ from app.models.alert import Alert
 from app.models.context import ContextualAssessment
 from app.behavior.entity_behavior_service import EntityBehaviorService
 from app.behavior.entity_behavior_persistence import EntityBehaviorPersistence
+from app.behavior.analyst_annotation_service import AnalystAnnotationService
+from app.behavior.analyst_annotation_persistence import AnalystAnnotationPersistence
 from threading import Thread, Event
 import queue
 import time
@@ -242,6 +244,25 @@ class Application:
                 entity_behavior_service=self._container.resolve(EntityBehaviorService),
             ),
         )
+        # Phase 5.2: Register AnalystAnnotationService
+        annotation_cfg = self._config.analyst_annotations
+        annotation_persistence: AnalystAnnotationPersistence | None = None
+        if annotation_cfg.enabled:
+            annotation_persistence = AnalystAnnotationPersistence(
+                db_path=annotation_cfg.db_path,
+                max_total_annotations=annotation_cfg.max_total_annotations,
+            )
+            self._logger.info("Analyst annotation persistence enabled at %s", annotation_cfg.db_path)
+
+        self._container.register_singleton(
+            AnalystAnnotationService,
+            lambda: AnalystAnnotationService(
+                persistence=annotation_persistence,
+                max_annotations_per_target=annotation_cfg.max_annotations_per_target,
+                max_total_annotations=annotation_cfg.max_total_annotations,
+            ),
+        )
+
         # Phase 4.3: Register beaconing detector if temporal is enabled
         if temporal_cfg.enabled:
             self._container.register_singleton(

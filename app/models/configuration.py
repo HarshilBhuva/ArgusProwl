@@ -269,6 +269,23 @@ class BehaviorPersistenceConfig:
 
 
 @dataclass(slots=True)
+class AnalystAnnotationConfig:
+    """Analyst annotation configuration.
+
+    Attributes:
+        enabled: Whether analyst annotations are active.
+        db_path: Path to the SQLite database file for annotations.
+        max_annotations_per_target: Maximum annotations per target key.
+        max_total_annotations: Maximum total annotations in storage.
+    """
+
+    enabled: bool = False
+    db_path: str = "data/analyst_annotations.db"
+    max_annotations_per_target: int = 50
+    max_total_annotations: int = 10000
+
+
+@dataclass(slots=True)
 class AppConfiguration:
     """Top-level application configuration container.
 
@@ -295,6 +312,7 @@ class AppConfiguration:
     event_count_correlation: EventCountCorrelationConfig = field(default_factory=EventCountCorrelationConfig)
     baseline: BaselineConfig = field(default_factory=BaselineConfig)
     behavior_persistence: BehaviorPersistenceConfig = field(default_factory=BehaviorPersistenceConfig)
+    analyst_annotations: AnalystAnnotationConfig = field(default_factory=AnalystAnnotationConfig)
     sysmon: SysmonConfig = field(default_factory=SysmonConfig)
     windows_event_log: WindowsEventLogConfig = field(default_factory=WindowsEventLogConfig)
     linux_audit: LinuxAuditConfig = field(default_factory=LinuxAuditConfig)

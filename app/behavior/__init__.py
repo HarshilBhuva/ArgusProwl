@@ -33,6 +33,18 @@ from app.behavior.analyst_behavior_query_service import (
     AnalystBehaviorQueryService,
 )
 
+from app.behavior.analyst_annotation import (
+    AnalystAnnotation,
+)
+
+from app.behavior.analyst_annotation_persistence import (
+    AnalystAnnotationPersistence,
+)
+
+from app.behavior.analyst_annotation_service import (
+    AnalystAnnotationService,
+)
+
 __all__ = [
     "EntityBehaviorProfile",
     "ProfileMaturity",
@@ -46,4 +58,7 @@ __all__ = [
     "BaselineReasonCode",
     "EntityBehaviorPersistence",
     "AnalystBehaviorQueryService",
+    "AnalystAnnotation",
+    "AnalystAnnotationPersistence",
+    "AnalystAnnotationService",
 ]

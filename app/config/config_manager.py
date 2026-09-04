@@ -225,6 +225,16 @@ class ConfigManager:
             max_profiles=int(persistence_data.get("max_profiles", 100000)),
         )
 
+        # Analyst annotation configuration (Phase 5.2)
+        from app.models.configuration import AnalystAnnotationConfig
+        annotation_data = raw.get("analyst_annotations", {})
+        annotation_cfg = AnalystAnnotationConfig(
+            enabled=annotation_data.get("enabled", False),
+            db_path=annotation_data.get("db_path", "data/analyst_annotations.db"),
+            max_annotations_per_target=annotation_data.get("max_annotations_per_target", 50),
+            max_total_annotations=annotation_data.get("max_total_annotations", 10000),
+        )
+
         self._config = AppConfiguration(
             app_name=raw.get("app_name", "Threat Hunter"),
             debug=raw.get("debug", False),
@@ -238,6 +248,7 @@ class ConfigManager:
             endpoint_correlation=endpoint_corr_cfg,
             baseline=baseline_cfg,
             behavior_persistence=persistence_cfg,
+            analyst_annotations=annotation_cfg,
             sysmon=sysmon_cfg,
             windows_event_log=windows_cfg,
             linux_audit=audit_cfg,
