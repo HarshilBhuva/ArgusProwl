@@ -40,6 +40,7 @@ from app.models.normalized_event import NormalizedEvent
 from app.models.detection_result import DetectionResult
 from app.models.alert import Alert
 from app.models.context import ContextualAssessment
+from app.behavior.entity_behavior_service import EntityBehaviorService
 from threading import Thread, Event
 import queue
 import time
@@ -191,12 +192,18 @@ class Application:
             IncidentService,
             lambda: IncidentService(),
         )
-        # Update DecisionEngine to use incident services
+        # Phase 5.1.2: Register EntityBehaviorService for behavioral summaries
+        self._container.register_singleton(
+            EntityBehaviorService,
+            lambda: EntityBehaviorService(metrics_collector=metrics),
+        )
+        # Update DecisionEngine to use incident services and entity behavior
         self._container.register_singleton(
             DecisionEngine,
             lambda: DecisionEngine(
                 incident_service=self._container.resolve(IncidentService),
                 entity_correlation_service=self._container.resolve(EntityCorrelationService),
+                entity_behavior_service=self._container.resolve(EntityBehaviorService),
             ),
         )
         # Phase 4.3: Register beaconing detector if temporal is enabled
@@ -269,6 +276,7 @@ class Application:
         try:
             self._logger.debug("Processing event: %s, process_name=%s, pid=%s, dst_ip=%s", event.event_type, event.process_name, event.pid, event.dst_ip)
             feature_extractor = self._container.resolve(FeatureExtractor)
+            entity_behavior_service = self._container.resolve(EntityBehaviorService)
             temporal_engine = self._container.resolve(TemporalEngine)
             endpoint_correlator = self._container.resolve(EndpointCorrelator)
             detection_manager = self._container.resolve(DetectionManager)
@@ -322,7 +330,7 @@ class Application:
                 # Enrich with contextual intelligence
                 assessment = intelligence_service.evaluate(result, event)
 
-                # Process detection result with contextual assessment
+                # Process detection result with contextual assessment, event=event
                 alert = decision_engine.process_detection_result(result, assessment=assessment)
                 if alert is not None:
                     alert_manager.send_alert(alert)

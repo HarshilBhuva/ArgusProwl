@@ -23,6 +23,7 @@ from app.replay.replay_reader import ReplayReader
 from app.temporal.engine import TemporalEngine
 
 if TYPE_CHECKING:
+    from app.behavior.entity_behavior_service import EntityBehaviorService
     from app.correlation.entity_correlation_service import EntityCorrelationService
     from app.incident.incident_service import IncidentService
 
@@ -61,6 +62,7 @@ class ReplayEngine:
         decision_engine: DecisionEngine | None = None,
         incident_service: IncidentService | None = None,
         entity_correlation_service: EntityCorrelationService | None = None,
+        entity_behavior_service: EntityBehaviorService | None = None,
     ) -> None:
         """Initialize replay engine.
 
@@ -82,6 +84,8 @@ class ReplayEngine:
                 entity_correlation_service, enables incident-aware replay.
             entity_correlation_service: Optional isolated EntityCorrelationService
                 for deterministic entity grouping during replay.
+            entity_behavior_service: Optional EntityBehaviorService for
+                behavioral summary attachment during replay.
         """
         self._reader = ReplayReader(log_path)
         self._feature_extractor = feature_extractor or FeatureExtractor()
@@ -91,6 +95,7 @@ class ReplayEngine:
         self._intelligence_service = intelligence_service
         self._incident_service = incident_service
         self._entity_correlation_service = entity_correlation_service
+        self._entity_behavior_service = entity_behavior_service
 
         # Construct isolated DecisionEngine if not explicitly provided but
         # incident-aware replay is requested via isolated services.
@@ -99,9 +104,12 @@ class ReplayEngine:
                 self._decision_engine = DecisionEngine(
                     incident_service=incident_service,
                     entity_correlation_service=entity_correlation_service,
+                    entity_behavior_service=entity_behavior_service,
                 )
             elif intelligence_service is not None:
-                self._decision_engine = DecisionEngine()
+                self._decision_engine = DecisionEngine(
+                    entity_behavior_service=entity_behavior_service,
+                )
             else:
                 self._decision_engine = None
         else:
@@ -165,7 +173,7 @@ class ReplayEngine:
                 continue
             assessment = self._intelligence_service.evaluate(result, event)
             alert = self._decision_engine.process_detection_result(
-                result, assessment=assessment
+                result, assessment=assessment, event=event
             )
             if alert is None:
                 continue
@@ -188,6 +196,17 @@ class ReplayEngine:
             self._events_processed += 1
             if self._intelligence_service is not None:
                 self._intelligence_service.record_event(event)
+            if self._entity_behavior_service is not None:
+                # Record event for behavioral profiling
+                if event.hostname:
+                    self._entity_behavior_service.record_observation(
+                        "hostname", event.hostname, "process_name",
+                        event.process_name or "unknown", event.timestamp,
+                    )
+                    self._entity_behavior_service.record_observation(
+                        "hostname", event.hostname, "dst_ip",
+                        event.dst_ip or "unknown", event.timestamp,
+                    )
             detection_results = self._process_replay_event(event)
             alerts.extend(self._decide_alerts(event, detection_results))
 
@@ -228,6 +247,16 @@ class ReplayEngine:
 
             if self._intelligence_service is not None:
                 self._intelligence_service.record_event(event)
+            if self._entity_behavior_service is not None:
+                if event.hostname:
+                    self._entity_behavior_service.record_observation(
+                        "hostname", event.hostname, "process_name",
+                        event.process_name or "unknown", event.timestamp,
+                    )
+                    self._entity_behavior_service.record_observation(
+                        "hostname", event.hostname, "dst_ip",
+                        event.dst_ip or "unknown", event.timestamp,
+                    )
 
             detection_results = self._process_replay_event(
                 event,

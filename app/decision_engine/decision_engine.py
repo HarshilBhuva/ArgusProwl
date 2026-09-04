@@ -20,6 +20,7 @@ from app.models.context import ContextualAssessment
 from app.models.detection_result import DetectionResult
 
 if TYPE_CHECKING:
+    from app.behavior.entity_behavior_service import EntityBehaviorService
     from app.correlation.entity_correlation_service import EntityCorrelationService
     from app.incident.incident_service import IncidentService
 
@@ -42,6 +43,7 @@ class DecisionEngine:
         max_correlated_alerts: int = 10,
         incident_service: IncidentService | None = None,
         entity_correlation_service: EntityCorrelationService | None = None,
+        entity_behavior_service: EntityBehaviorService | None = None,
     ) -> None:
         """Initialize decision engine.
 
@@ -54,6 +56,9 @@ class DecisionEngine:
             entity_correlation_service: Optional entity correlation service
                 for deterministic alert grouping. Defaults to a new instance
                 when incident_service is provided.
+            entity_behavior_service: Optional EntityBehaviorService for
+                attaching behavioral summaries to alerts. Read-only access
+                only; does not affect detection or decision logic.
         """
         self._cooldown_seconds = cooldown_seconds
         self._max_correlated_alerts = max_correlated_alerts
@@ -74,10 +79,14 @@ class DecisionEngine:
             entity_correlation_service = EntityCorrelationService()
         self._entity_correlation_service = entity_correlation_service
 
+        # Entity behavior summary (optional, Phase 5.1.2)
+        self._entity_behavior_service = entity_behavior_service
+
     def process_detection_result(
         self,
         detection_result: DetectionResult,
         assessment: ContextualAssessment | None = None,
+        event: Any | None = None,
     ) -> Alert | None:
         """Process a detection result and create an alert if warranted.
 
@@ -91,6 +100,7 @@ class DecisionEngine:
             detection_result: DetectionResult from a detector.
             assessment: Optional ContextualAssessment produced by the
                 intelligence layer for this detection.
+            event: Optional NormalizedEvent for behavioral summary extraction.
 
         Returns:
             Alert if detection should generate an alert, None if suppressed.
@@ -137,6 +147,9 @@ class DecisionEngine:
             if assessment.entity_context is not None:
                 entity_context = assessment.entity_context.to_dict()
 
+        # Attach behavioral summary (read-only, Phase 5.1.2)
+        behavioral_summary = self._get_behavioral_summary(detection_result, event)
+
         # Create alert
         priority = determine_alert_priority(normalized_severity)
         alert = Alert(
@@ -152,6 +165,11 @@ class DecisionEngine:
                 "result_id": str(detection_result.result_id),
                 "confidence": detection_result.confidence,
                 "evidence": enriched_evidence,
+                **(
+                    {"behavioral_summary": behavioral_summary.to_dict()}
+                    if behavioral_summary is not None
+                    else {}
+                ),
             },
             assessment_id=assessment_id,
             detector_confidence=detector_confidence,
@@ -326,6 +344,80 @@ class DecisionEngine:
             tags.append("medium_confidence")
 
         return tuple(tags)
+
+    def _get_behavioral_summary(
+        self,
+        detection_result: DetectionResult,
+        event: Any | None = None,
+    ) -> Any | None:
+        """Extract a behavioral summary from the entity behavior service.
+
+        This is a read-only operation that does not affect detection,
+        decision, or alert generation logic. The summary is attached
+        to Alert.metadata for analyst reference only.
+
+        Args:
+            detection_result: The detection result that triggered.
+            event: Optional normalized event for entity context extraction.
+
+        Returns:
+            EntityBehaviorSummary if available, None otherwise.
+        """
+        if self._entity_behavior_service is None:
+            return None
+
+        # Extract entity context from detection result evidence first,
+        # then fall back to event if needed
+        entity_type = None
+        entity_id = None
+        dimension = None
+
+        # Priority 1: Extract from detection result evidence
+        for item in detection_result.evidence:
+            if not isinstance(item, dict):
+                continue
+            field = item.get("field", "")
+            observed = item.get("observed")
+
+            if field == "hostname" and entity_id is None and isinstance(observed, str):
+                entity_id = observed
+                entity_type = "hostname"
+            elif field == "process_name" and dimension is None and isinstance(observed, str):
+                dimension = "process_name"
+            elif field in ("dst_ip", "src_ip") and dimension is None:
+                dimension = field
+                if entity_type is None:
+                    entity_type = "ip"
+                    entity_id = str(observed) if observed else None
+
+        # Priority 2: Fall back to event if not found in evidence
+        if entity_id is None and event is not None:
+            entity_id = event.hostname or event.src_ip
+            if entity_id:
+                entity_type = "hostname" if event.hostname else "ip"
+
+        if dimension is None and event is not None:
+            # Determine dimension from event fields
+            if event.process_name:
+                dimension = "process_name"
+            elif event.dst_ip:
+                dimension = "dst_ip"
+            elif event.src_ip:
+                dimension = "src_ip"
+
+        # Validate we have all required fields
+        if entity_type is None or entity_id is None or dimension is None:
+            return None
+
+        try:
+            return self._entity_behavior_service.get_summary(
+                entity_type=entity_type,
+                entity_id=str(entity_id),
+                dimension=dimension,
+            )
+        except Exception:
+            # Return None on any error to avoid disrupting alert generation
+            return None
 
     def _add_to_correlation_group(self, alert: Alert, detection_result: DetectionResult) -> None:
         """Add alert to correlation group.

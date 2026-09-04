@@ -139,6 +139,12 @@ class ConsoleAlertProvider(AlertProvider):
                 for idx, pivot in enumerate(alert.investigation_pivots, start=1):
                     lines.append(f"  {idx}. {pivot}")
 
+            # Behavioral context — descriptive summary from entity behavior profile
+            behavioral_summary = alert.metadata.get("behavioral_summary")
+            if behavioral_summary:
+                lines.append("BEHAVIORAL CONTEXT:")
+                lines.extend(self._format_behavioral_summary(behavioral_summary))
+
             # Legacy fallback: metadata confidence / evidence when no assessment fields
             if alert.metadata:
                 confidence = alert.metadata.get("confidence")
@@ -156,6 +162,57 @@ class ConsoleAlertProvider(AlertProvider):
         except Exception as exc:
             print(f"Error displaying alert to console: {exc}", file=sys.stderr)
             return False
+
+    @staticmethod
+    def _format_behavioral_summary(summary: dict[str, Any]) -> list[str]:
+        """Format behavioral summary for console display.
+
+        Args:
+            summary: Dictionary representation of EntityBehaviorSummary.
+
+        Returns:
+            List of formatted lines for console output.
+        """
+        lines: list[str] = []
+        if not isinstance(summary, dict):
+            return lines
+
+        entity_type = summary.get("entity_type", "unknown")
+        entity_id = summary.get("entity_id", "unknown")
+        dimension = summary.get("dimension", "unknown")
+        observation_count = summary.get("observation_count", 0)
+        distinct_value_count = summary.get("distinct_value_count", 0)
+        maturity = summary.get("maturity", "unknown")
+        narrative = summary.get("narrative", "")
+        top_values = summary.get("top_values", [])
+
+        # Header line with entity and dimension
+        lines.append(f"  Entity: {entity_type}/{entity_id} [{dimension}]")
+        lines.append(f"  Observations: {observation_count} across {distinct_value_count} distinct values")
+        lines.append(f"  Maturity: {maturity}")
+
+        # First/last seen
+        first_seen = summary.get("first_seen")
+        last_seen = summary.get("last_seen")
+        if first_seen or last_seen:
+            seen_parts = []
+            if first_seen:
+                seen_parts.append(f"first: {first_seen}")
+            if last_seen:
+                seen_parts.append(f"last: {last_seen}")
+            if seen_parts:
+                lines.append(f"  Window: {', '.join(seen_parts)}")
+
+        # Top values (bounded)
+        if top_values:
+            value_strs = [str(v) for v, _ in top_values[:10]]
+            lines.append(f"  Top values: {', '.join(value_strs)}")
+
+        # Narrative
+        if narrative:
+            lines.append(f"  {narrative}")
+
+        return lines
 
     @staticmethod
     def _format_evidence_items(evidence: Any) -> list[str]:
