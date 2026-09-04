@@ -412,7 +412,8 @@ class TestEntityBehaviorServiceMaturity:
     def test_maturity_warming(self) -> None:
         """Test maturity for warming profile."""
         service = EntityBehaviorService()
-        timestamp = datetime(2026, 9, 3, 10, 0, 0, tzinfo=UTC)
+        # Use a recent timestamp to avoid staleness detection
+        timestamp = datetime.now(UTC)
 
         service.record_observation(
             entity_type="hostname",

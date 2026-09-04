@@ -201,6 +201,20 @@ class ConfigManager:
             ),
         )
 
+        # Baseline configuration (Phase 5.1.5)
+        from app.models.configuration import BaselineConfig
+        baseline_data = raw.get("baseline", {})
+        baseline_cfg = BaselineConfig(
+            enabled=baseline_data.get("enabled", True),
+            maturity_min_observations=baseline_data.get("maturity_min_observations", 20),
+            maturity_window_seconds=float(baseline_data.get("maturity_window_seconds", 3600.0)),
+            rare_threshold=baseline_data.get("rare_threshold", 5),
+            future_skew_threshold_seconds=float(baseline_data.get("future_skew_threshold_seconds", 60.0)),
+            max_distinct_values=baseline_data.get("max_distinct_values", 1000),
+            max_observations_retained=baseline_data.get("max_observations_retained", 10000),
+            stale_after_seconds=float(baseline_data.get("stale_after_seconds", 86400.0)),
+        )
+
         self._config = AppConfiguration(
             app_name=raw.get("app_name", "Threat Hunter"),
             debug=raw.get("debug", False),
@@ -212,6 +226,7 @@ class ConfigManager:
             reliability=reliability_cfg,
             temporal=temporal_cfg,
             endpoint_correlation=endpoint_corr_cfg,
+            baseline=baseline_cfg,
             sysmon=sysmon_cfg,
             windows_event_log=windows_cfg,
             linux_audit=audit_cfg,

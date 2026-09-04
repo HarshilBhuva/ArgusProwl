@@ -14,10 +14,19 @@ from app.behavior.entity_behavior_service import EntityBehaviorService
 
 from app.behavior.entity_behavior_detector import EntityBehaviorDetector
 
+from app.behavior.baseline import (
+    BaselineClassification,
+    BaselineClassificationResult,
+    BaselineMaturityState,
+)
+
 __all__ = [
     "EntityBehaviorProfile",
     "ProfileMaturity",
     "BoundedValueSet",
     "EntityBehaviorService",
     "EntityBehaviorDetector",
+    "BaselineClassification",
+    "BaselineClassificationResult",
+    "BaselineMaturityState",
 ]

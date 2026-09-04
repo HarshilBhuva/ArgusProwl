@@ -227,6 +227,31 @@ class EventCountCorrelationConfig:
 
 
 @dataclass(slots=True)
+class BaselineConfig:
+    """Baseline behavioral analysis configuration.
+
+    Attributes:
+        enabled: Whether baseline behavioral analysis is active.
+        maturity_min_observations: Minimum observation count for maturity.
+        maturity_window_seconds: Minimum wall-clock age for maturity.
+        rare_threshold: Historical count > this → ESTABLISHED.
+        future_skew_threshold_seconds: Clamp timestamps beyond this.
+        max_distinct_values: Per entity-field; excess evicted LRU-style.
+        max_observations_retained: Per entity-field; excess discarded.
+        stale_after_seconds: No event for this duration → STALE.
+    """
+
+    enabled: bool = True
+    maturity_min_observations: int = 20
+    maturity_window_seconds: float = 3600.0
+    rare_threshold: int = 5
+    future_skew_threshold_seconds: float = 60.0
+    max_distinct_values: int = 1000
+    max_observations_retained: int = 10000
+    stale_after_seconds: float = 86400.0
+
+
+@dataclass(slots=True)
 class AppConfiguration:
     """Top-level application configuration container.
 
@@ -251,6 +276,7 @@ class AppConfiguration:
     temporal: TemporalConfig = field(default_factory=TemporalConfig)
     endpoint_correlation: EndpointCorrelationConfig = field(default_factory=EndpointCorrelationConfig)
     event_count_correlation: EventCountCorrelationConfig = field(default_factory=EventCountCorrelationConfig)
+    baseline: BaselineConfig = field(default_factory=BaselineConfig)
     sysmon: SysmonConfig = field(default_factory=SysmonConfig)
     windows_event_log: WindowsEventLogConfig = field(default_factory=WindowsEventLogConfig)
     linux_audit: LinuxAuditConfig = field(default_factory=LinuxAuditConfig)

@@ -100,3 +100,13 @@ behavior:
   max_values_per_profile: 1000
   max_value_length: 256
   stale_timeout_hours: 24
+
+baseline:
+  enabled: true
+  maturity_min_observations: 20
+  maturity_window_seconds: 3600
+  rare_threshold: 5
+  future_skew_threshold_seconds: 60
+  max_distinct_values: 1000
+  max_observations_retained: 10000
+  stale_after_seconds: 86400

@@ -2,6 +2,8 @@
 
 Owns and manages entity behavior profiles with bounded state.
 Thread-safe profile storage and lookup.
+
+Phase 5.1.5: Adds baseline classification for behavioral state management.
 """
 
 from __future__ import annotations
@@ -9,14 +11,19 @@ from __future__ import annotations
 from collections import OrderedDict
 from datetime import UTC, datetime, timedelta
 from threading import Lock
-from typing import Iterator
+from typing import Any, Iterator
 
 from hashlib import sha256
-from typing import TYPE_CHECKING, Iterator
+from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from app.metrics.collector import MetricsCollector
 
+from app.behavior.baseline import (
+    BaselineClassification,
+    BaselineClassificationResult,
+    BaselineMaturityState,
+)
 from app.behavior.bounded_value_set import BoundedValueSet
 from app.behavior.entity_behavior_profile import EntityBehaviorProfile, ProfileMaturity
 from app.behavior.entity_behavior_summary import EntityBehaviorSummary
@@ -31,6 +38,11 @@ class EntityBehaviorService:
 
     Thread-safe for concurrent access.
 
+    Phase 5.1.5 Baseline State:
+        This service also owns baseline classification state. Classification
+        is computed BEFORE the current observation is recorded, and the result
+        is returned atomically along with the classification.
+
     TTL Semantics:
         TTL is defined as a FRESHNESS concept, not a retention guarantee.
         Profiles are NOT automatically expired and removed after TTL.
@@ -38,13 +50,17 @@ class EntityBehaviorService:
         - TTL defines when a profile is considered STALE (not current)
         - Stale profiles still participate in detection
         - Stale profiles are evicted via LRU when the service is at capacity
-        - New observations on stale profiles transition them back to active
+        - New observations on stale profiles transition them back to WARMING
 
-    This model is chosen because:
-        1. First-seen detection is stateless per event — stale profiles still work
-        2. Removing profiles could cause repeated first-seen alerts for legitimate activity
-        3. Memory is bounded via max_profiles LRU eviction
-        4. Simpler, deterministic behavior
+    Baseline Maturity:
+        A profile is MATURE when:
+        1. observation_count >= maturity_min_observations (default: 20)
+        2. last_seen - first_seen >= maturity_window (default: 1 hour)
+        Both conditions are required.
+
+        A profile is STALE when:
+        - No events for stale_after duration (default: 24 hours)
+        - First event after stale → WARMING (not directly to MATURE)
 
     Attributes:
         max_profiles: Maximum number of profiles to store.
@@ -52,6 +68,9 @@ class EntityBehaviorService:
         max_value_length: Maximum length of value strings.
         stale_timeout: Duration after which a profile is considered stale.
     """
+
+    # Saturating counter maximum to prevent overflow
+    _SATURATING_COUNTER_MAX: int = 1_000_000
 
     def __init__(
         self,
@@ -61,6 +80,13 @@ class EntityBehaviorService:
         stale_timeout: timedelta = timedelta(hours=24),
         rare_threshold: int = 3,
         rare_min_observations: int = 5,
+        # Baseline-specific parameters
+        maturity_min_observations: int = 20,
+        maturity_window_seconds: float = 3600.0,
+        baseline_rare_threshold: int = 5,
+        future_skew_threshold_seconds: float = 60.0,
+        baseline_stale_after_seconds: float = 86400.0,
+        is_replay_mode: bool = False,
         metrics_collector: MetricsCollector | None = None,
     ) -> None:
         """Initialize entity behavior service.
@@ -72,6 +98,12 @@ class EntityBehaviorService:
             stale_timeout: Duration after which a profile is considered stale.
             rare_threshold: Threshold for rare value detection.
             rare_min_observations: Minimum observations for rare detection.
+            maturity_min_observations: Minimum observation count for MATURE baseline.
+            maturity_window_seconds: Minimum wall-clock age for MATURE baseline.
+            baseline_rare_threshold: Count > this → ESTABLISHED baseline.
+            future_skew_threshold_seconds: Clamp timestamps beyond this from clock.
+            baseline_stale_after_seconds: No event for this → STALE baseline.
+            is_replay_mode: If True, use event timestamps directly (no clamping).
             metrics_collector: Optional MetricsCollector for telemetry.
         """
         if max_profiles <= 0:
@@ -84,6 +116,16 @@ class EntityBehaviorService:
             raise ValueError(f"rare_threshold must be positive, got {rare_threshold}")
         if rare_min_observations <= 0:
             raise ValueError(f"rare_min_observations must be positive, got {rare_min_observations}")
+        if maturity_min_observations <= 0:
+            raise ValueError(f"maturity_min_observations must be positive, got {maturity_min_observations}")
+        if maturity_window_seconds <= 0:
+            raise ValueError(f"maturity_window_seconds must be positive, got {maturity_window_seconds}")
+        if baseline_rare_threshold <= 0:
+            raise ValueError(f"baseline_rare_threshold must be positive, got {baseline_rare_threshold}")
+        if future_skew_threshold_seconds < 0:
+            raise ValueError(f"future_skew_threshold_seconds must be non-negative, got {future_skew_threshold_seconds}")
+        if baseline_stale_after_seconds <= 0:
+            raise ValueError(f"baseline_stale_after_seconds must be positive, got {baseline_stale_after_seconds}")
 
         self._max_profiles = max_profiles
         self._max_values_per_profile = max_values_per_profile
@@ -91,12 +133,21 @@ class EntityBehaviorService:
         self._stale_timeout = stale_timeout
         self._rare_threshold = rare_threshold
         self._rare_min_observations = rare_min_observations
+
+        # Baseline configuration
+        self._maturity_min_observations = maturity_min_observations
+        self._maturity_window = timedelta(seconds=maturity_window_seconds)
+        self._baseline_rare_threshold = baseline_rare_threshold
+        self._future_skew_threshold = timedelta(seconds=future_skew_threshold_seconds)
+        self._baseline_stale_after = timedelta(seconds=baseline_stale_after_seconds)
+        self._is_replay_mode = is_replay_mode
         self._metrics_collector = metrics_collector
 
         # Register counters
         self._summary_queries_counter = self._register_counter("entity_behavior_summary_queries_total")
         self._summary_generated_counter = self._register_counter("entity_behavior_summary_generated_total")
         self._summary_missing_counter = self._register_counter("entity_behavior_summary_missing_total")
+        self._baseline_classifications_counter = self._register_counter("baseline_classifications_total")
 
         # Profile storage: profile_key -> EntityBehaviorProfile
         self._profiles: OrderedDict[str, EntityBehaviorProfile] = OrderedDict()
@@ -608,3 +659,400 @@ class EntityBehaviorService:
         to incorrectly evaluate to `default`.
         """
         return True
+
+    # =========================================================================
+    # Baseline Classification Methods (Phase 5.1.5)
+    # =========================================================================
+
+    @property
+    def maturity_min_observations(self) -> int:
+        """Return the minimum observation count for maturity."""
+        return self._maturity_min_observations
+
+    @property
+    def baseline_rare_threshold(self) -> int:
+        """Return the rare threshold for baseline classification."""
+        return self._baseline_rare_threshold
+
+    def _clamp_timestamp(
+        self,
+        timestamp: datetime,
+        processing_time: datetime,
+    ) -> datetime:
+        """Clamp a timestamp to prevent future-skew abuse.
+
+        If the timestamp exceeds processing_time + future_skew_threshold,
+        clamp it to that maximum.
+
+        Args:
+            timestamp: The event timestamp to potentially clamp.
+            processing_time: The current processing clock time.
+
+        Returns:
+            The clamped (or unchanged) timestamp.
+        """
+        max_timestamp = processing_time + self._future_skew_threshold
+        if timestamp > max_timestamp:
+            return max_timestamp
+        return timestamp
+
+    def _compute_maturity_state(
+        self,
+        profile: EntityBehaviorProfile,
+        effective_time: datetime,
+        processing_time: datetime | None = None,
+    ) -> BaselineMaturityState:
+        """Compute the baseline maturity state for a profile.
+
+        Args:
+            profile: The profile to evaluate.
+            effective_time: The effective current time for calculations.
+            processing_time: The processing clock time (for stale detection).
+                If None, uses effective_time.
+
+        Returns:
+            The baseline maturity state.
+        """
+        if processing_time is None:
+            processing_time = effective_time
+
+        if profile.first_seen is None or profile.last_seen is None:
+            return BaselineMaturityState.WARMING
+
+        # Check stale based on processing_time (how long since we last processed)
+        # This determines if the profile has gone stale between events
+        if processing_time - profile.last_seen > self._baseline_stale_after:
+            return BaselineMaturityState.STALE
+
+        # Check maturity conditions
+        age = profile.last_seen - profile.first_seen
+        has_enough_observations = profile.observation_count >= self._maturity_min_observations
+        has_enough_age = age >= self._maturity_window
+
+        if has_enough_observations and has_enough_age:
+            return BaselineMaturityState.MATURE
+
+        return BaselineMaturityState.WARMING
+
+    def _classify_value(
+        self,
+        value: str,
+        value_counts: dict[str, int],
+        maturity_state: BaselineMaturityState,
+    ) -> BaselineClassification:
+        """Classify a value against the profile state.
+
+        Classification is based on the state BEFORE the current observation
+        is recorded.
+
+        Args:
+            value: The value to classify.
+            value_counts: Current value counts (before recording).
+            maturity_state: The profile's maturity state.
+
+        Returns:
+            The baseline classification.
+        """
+        # If profile is warming or stale, classify based on maturity
+        if maturity_state in (BaselineMaturityState.WARMING, BaselineMaturityState.STALE):
+            return BaselineClassification.BASELINE_WARMING
+
+        # Profile is MATURE
+        count_before = value_counts.get(value, 0)
+
+        if count_before == 0:
+            return BaselineClassification.BASELINE_NEW_VALUE
+
+        if count_before <= self._baseline_rare_threshold:
+            return BaselineClassification.BASELINE_RARE_VALUE
+
+        return BaselineClassification.BASELINE_ESTABLISHED
+
+    def classify_and_record(
+        self,
+        entity_type: str,
+        entity_id: str,
+        dimension: str,
+        dimension_value: str,
+        timestamp: datetime,
+        processing_time: datetime | None = None,
+    ) -> tuple[BaselineClassificationResult, EntityBehaviorProfile]:
+        """Classify and record an observation atomically.
+
+        This is the primary method for baseline classification. It:
+        1. Computes the classification BEFORE recording
+        2. Records the observation
+        3. Returns the immutable classification result
+
+        Args:
+            entity_type: Type of entity.
+            entity_id: Unique identifier of entity.
+            dimension: Behavioral dimension field.
+            dimension_value: The observed dimension value.
+            timestamp: Event timestamp (may be clamped for live processing).
+            processing_time: Current processing clock (defaults to now for live).
+
+        Returns:
+            Tuple of (BaselineClassificationResult, updated_profile).
+        """
+        if processing_time is None:
+            processing_time = datetime.now(UTC)
+
+        profile_key = self._build_profile_key(entity_type, entity_id, dimension)
+
+        with self._lock:
+            # Get or create profile
+            if profile_key not in self._profiles:
+                # No profile exists - UNAVAILABLE classification for first observation
+                if len(self._profiles) >= self._max_profiles:
+                    evicted_key = self._profiles.popitem(last=False)
+                    self._value_sets.pop(evicted_key[0], None)
+                    self._value_counts.pop(evicted_key[0], None)
+
+                # Clamp timestamp for profile creation
+                effective_ts = self._clamp_timestamp(timestamp, processing_time)
+                profile = EntityBehaviorProfile.create(
+                    entity_type=entity_type,
+                    entity_id=entity_id,
+                    dimension=dimension,
+                    timestamp=effective_ts,
+                )
+                self._profiles[profile_key] = profile
+                self._value_sets[profile_key] = BoundedValueSet(
+                    max_values=self._max_values_per_profile,
+                    max_value_length=self._max_value_length,
+                )
+                self._value_counts[profile_key] = {}
+
+                # Classification: UNAVAILABLE for first observation on new profile
+                maturity_state = BaselineMaturityState.WARMING
+                classification = BaselineClassification.BASELINE_UNAVAILABLE
+
+                # Record the value (add to value set and update count)
+                value_set = self._value_sets[profile_key]
+                is_new, _ = value_set.add(dimension_value)
+
+                # Update value count (saturating)
+                # Note: For first observation, profile already has observation_count=1
+                # from EntityBehaviorProfile.create(), so we only update value count
+                current_count = self._value_counts[profile_key].get(dimension_value, 0)
+                new_count = min(current_count + 1, self._SATURATING_COUNTER_MAX)
+                self._value_counts[profile_key][dimension_value] = new_count
+
+                # Profile already has correct observation_count=1 from create()
+                # Just update maturity state
+                updated_profile = self._update_maturity_state(profile, effective_ts, processing_time)
+                self._profiles[profile_key] = updated_profile
+
+                # Map to BaselineMaturityState for result
+                result_maturity = self._profile_maturity_to_baseline(updated_profile.maturity)
+
+                result = BaselineClassificationResult(
+                    entity_id=entity_id,
+                    field=dimension,
+                    value=dimension_value,
+                    classification=classification,
+                    profile_maturity=result_maturity,
+                    observation_count=updated_profile.observation_count,
+                    first_seen=updated_profile.first_seen,
+                    last_seen=updated_profile.last_seen,
+                )
+
+                return result, updated_profile
+
+            # Existing profile
+            profile = self._profiles[profile_key]
+            self._profiles.move_to_end(profile_key)
+
+            # Clamp timestamp
+            effective_ts = self._clamp_timestamp(timestamp, processing_time)
+            value_counts = self._value_counts.get(profile_key, {}).copy()
+
+            # Compute maturity state BEFORE recording
+            maturity_state = self._compute_maturity_state(profile, effective_ts, processing_time)
+
+            # Handle STALE -> WARMING transition
+            if maturity_state == BaselineMaturityState.STALE:
+                maturity_state = BaselineMaturityState.WARMING
+
+            # Classify value BEFORE recording
+            classification = self._classify_value(
+                dimension_value,
+                value_counts,
+                maturity_state,
+            )
+
+            # Record the observation
+            value_set = self._value_sets[profile_key]
+            is_new, _ = value_set.add(dimension_value)
+
+            # Update value count (saturating)
+            if profile_key not in self._value_counts:
+                self._value_counts[profile_key] = {}
+            current_count = self._value_counts[profile_key].get(dimension_value, 0)
+            new_count = min(current_count + 1, self._SATURATING_COUNTER_MAX)
+            self._value_counts[profile_key][dimension_value] = new_count
+
+            # Update profile - increment observation count
+            updated_profile = profile.with_observation(effective_ts, is_new)
+            updated_profile = self._update_maturity_state(updated_profile, effective_ts, processing_time)
+            self._profiles[profile_key] = updated_profile
+
+            # Map updated profile maturity to BaselineMaturityState for result
+            result_maturity = self._profile_maturity_to_baseline(updated_profile.maturity)
+
+            # Apply STALE → WARMING transition for the result if profile went stale
+            if result_maturity == BaselineMaturityState.STALE:
+                result_maturity = BaselineMaturityState.WARMING
+
+            # Build result (with classification from BEFORE recording, but maturity AFTER)
+            result = BaselineClassificationResult(
+                entity_id=entity_id,
+                field=dimension,
+                value=dimension_value,
+                classification=classification,
+                profile_maturity=result_maturity,
+                observation_count=updated_profile.observation_count,
+                first_seen=updated_profile.first_seen,
+                last_seen=updated_profile.last_seen,
+            )
+
+            if self._baseline_classifications_counter is not None:
+                self._baseline_classifications_counter.increment()
+
+            return result, updated_profile
+
+    def _update_maturity_state(
+        self,
+        profile: EntityBehaviorProfile,
+        effective_time: datetime,
+        processing_time: datetime | None = None,
+    ) -> EntityBehaviorProfile:
+        """Update the profile's maturity state based on current conditions.
+
+        Args:
+            profile: The profile to update.
+            effective_time: The effective current time.
+            processing_time: The processing clock time (for stale detection).
+
+        Returns:
+            Updated profile with correct maturity state.
+        """
+        new_state = self._compute_maturity_state(profile, effective_time, processing_time)
+
+        # Map BaselineMaturityState to ProfileMaturity
+        profile_maturity_map = {
+            BaselineMaturityState.EMPTY: ProfileMaturity.EMPTY,
+            BaselineMaturityState.WARMING: ProfileMaturity.WARMING,
+            BaselineMaturityState.MATURE: ProfileMaturity.MATURE,
+            BaselineMaturityState.STALE: ProfileMaturity.STALE,
+        }
+
+        new_maturity = profile_maturity_map.get(new_state, profile.maturity)
+
+        if new_maturity != profile.maturity:
+            return profile.with_maturity(new_maturity)
+
+        return profile
+
+    def _profile_maturity_to_baseline(
+        self,
+        maturity: ProfileMaturity,
+    ) -> BaselineMaturityState:
+        """Convert ProfileMaturity to BaselineMaturityState.
+
+        Args:
+            maturity: The ProfileMaturity to convert.
+
+        Returns:
+            The equivalent BaselineMaturityState.
+        """
+        mapping = {
+            ProfileMaturity.EMPTY: BaselineMaturityState.EMPTY,
+            ProfileMaturity.WARMING: BaselineMaturityState.WARMING,
+            ProfileMaturity.MATURE: BaselineMaturityState.MATURE,
+            ProfileMaturity.STALE: BaselineMaturityState.STALE,
+        }
+        return mapping.get(maturity, BaselineMaturityState.WARMING)
+
+    def get_baseline_classification(
+        self,
+        entity_type: str,
+        entity_id: str,
+        dimension: str,
+        dimension_value: str,
+        processing_time: datetime | None = None,
+    ) -> BaselineClassification | None:
+        """Get the current baseline classification for a value without recording.
+
+        This is a query-only method that does not modify state.
+
+        Args:
+            entity_type: Type of entity.
+            entity_id: Unique identifier of entity.
+            dimension: Behavioral dimension field.
+            dimension_value: The value to classify.
+            processing_time: Optional processing time for stale calculation.
+
+        Returns:
+            The baseline classification, or None if no profile exists.
+        """
+        profile_key = self._build_profile_key(entity_type, entity_id, dimension)
+
+        with self._lock:
+            profile = self._profiles.get(profile_key)
+            if profile is None:
+                return None
+
+            if processing_time is None:
+                processing_time = datetime.now(UTC)
+
+            value_counts = self._value_counts.get(profile_key, {})
+            effective_time = processing_time
+            maturity_state = self._compute_maturity_state(profile, effective_time, processing_time)
+
+            # Handle STALE → WARMING transition for queries
+            if maturity_state == BaselineMaturityState.STALE:
+                maturity_state = BaselineMaturityState.WARMING
+
+            return self._classify_value(dimension_value, value_counts, maturity_state)
+
+    def get_baseline_profile_summary(
+        self,
+        entity_type: str,
+        entity_id: str,
+        dimension: str,
+    ) -> dict | None:
+        """Get a summary of the baseline profile state.
+
+        Args:
+            entity_type: Type of entity.
+            entity_id: Unique identifier of entity.
+            dimension: Behavioral dimension field.
+
+        Returns:
+            Dict with profile summary, or None if no profile exists.
+        """
+        profile_key = self._build_profile_key(entity_type, entity_id, dimension)
+
+        with self._lock:
+            profile = self._profiles.get(profile_key)
+            if profile is None:
+                return None
+
+            effective_time = datetime.now(UTC)
+            maturity_state = self._compute_maturity_state(profile, effective_time)
+
+            value_counts = self._value_counts.get(profile_key, {})
+
+            return {
+                "entity_type": entity_type,
+                "entity_id": entity_id,
+                "dimension": dimension,
+                "maturity_state": maturity_state.value,
+                "observation_count": profile.observation_count,
+                "distinct_value_count": len(value_counts),
+                "first_seen": profile.first_seen.isoformat() if profile.first_seen else None,
+                "last_seen": profile.last_seen.isoformat() if profile.last_seen else None,
+                "value_counts": dict(value_counts),
+            }
