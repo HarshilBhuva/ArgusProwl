@@ -7,10 +7,12 @@ correlation, severity normalization, and suppression logic.
 from __future__ import annotations
 
 import hashlib
+import logging
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
+from app.behavior.baseline_evidence import BaselineEvidence
 from app.constants.priority import AlertPriority
 from app.constants.severity import Severity
 from app.decision_engine.priority import determine_alert_priority
@@ -23,6 +25,8 @@ if TYPE_CHECKING:
     from app.behavior.entity_behavior_service import EntityBehaviorService
     from app.correlation.entity_correlation_service import EntityCorrelationService
     from app.incident.incident_service import IncidentService
+
+logger = logging.getLogger(__name__)
 
 
 class DecisionEngine:
@@ -150,6 +154,9 @@ class DecisionEngine:
         # Attach behavioral summary (read-only, Phase 5.1.2)
         behavioral_summary = self._get_behavioral_summary(detection_result, event)
 
+        # Attach baseline evidence (read-only, Phase 5.1.7)
+        baseline_evidence = self._get_baseline_evidence(detection_result, event)
+
         # Create alert
         priority = determine_alert_priority(normalized_severity)
         alert = Alert(
@@ -168,6 +175,11 @@ class DecisionEngine:
                 **(
                     {"behavioral_summary": behavioral_summary.to_dict()}
                     if behavioral_summary is not None
+                    else {}
+                ),
+                **(
+                    {"baseline_evidence": baseline_evidence.to_dict()}
+                    if baseline_evidence is not None
                     else {}
                 ),
             },
@@ -417,6 +429,108 @@ class DecisionEngine:
             )
         except Exception:
             # Return None on any error to avoid disrupting alert generation
+            return None
+
+    def _get_baseline_evidence(
+        self,
+        detection_result: DetectionResult,
+        event: Any | None = None,
+    ) -> BaselineEvidence | None:
+        """Extract baseline evidence from the entity behavior service.
+
+        This is a read-only operation that does not affect detection,
+        decision, or alert generation logic. The evidence is attached
+        to Alert.metadata for analyst reference only.
+
+        Args:
+            detection_result: The detection result that triggered.
+            event: Optional normalized event for entity context extraction.
+
+        Returns:
+            BaselineEvidence if available, None otherwise.
+        """
+        if self._entity_behavior_service is None:
+            return None
+
+        # Extract entity context from detection result metadata first,
+        # then fall back to evidence, then event
+        entity_type = None
+        entity_id = None
+        dimension = None
+
+        # Priority 1: Extract from detection result metadata (set by detector)
+        metadata = detection_result.metadata
+        if isinstance(metadata, dict):
+            entity_type = metadata.get("entity_type")
+            entity_id = metadata.get("entity_id")
+            dimension = metadata.get("dimension")
+
+        # Priority 2: Extract from detection result evidence
+        if entity_id is None or dimension is None:
+            for item in detection_result.evidence:
+                if not isinstance(item, dict):
+                    continue
+                field = item.get("field", "")
+                observed = item.get("observed")
+
+                if field == "hostname" and entity_id is None and isinstance(observed, str):
+                    entity_id = observed
+                    if entity_type is None:
+                        entity_type = "hostname"
+                elif field == "dimension" and dimension is None and isinstance(observed, str):
+                    dimension = observed
+                elif field == "entity_type" and entity_type is None and isinstance(observed, str):
+                    entity_type = observed
+
+        # Priority 3: Fall back to event if not found
+        if entity_id is None and event is not None:
+            entity_id = event.hostname or event.src_ip
+            if entity_id:
+                entity_type = "hostname" if event.hostname else "ip"
+
+        if dimension is None and event is not None:
+            if event.process_name:
+                dimension = "process_name"
+            elif event.dst_ip:
+                dimension = "dst_ip"
+            elif event.src_ip:
+                dimension = "src_ip"
+
+        # Validate we have all required fields
+        if entity_type is None or entity_id is None or dimension is None:
+            return None
+
+        # Extract the actual dimension value from metadata or evidence
+        # Priority: metadata.first_value > evidence.first_value > dimension_value from entity_id
+        dimension_value = None
+        if isinstance(metadata, dict):
+            dimension_value = metadata.get("first_value")
+        if dimension_value is None:
+            for item in detection_result.evidence:
+                if not isinstance(item, dict):
+                    continue
+                if item.get("field") == "first_value" and isinstance(item.get("observed"), str):
+                    dimension_value = item.get("observed")
+                    break
+        if dimension_value is None:
+            dimension_value = str(entity_id)
+
+        try:
+            # Use event timestamp as processing_time for consistent classification
+            processing_time = event.timestamp if event is not None else None
+            return self._entity_behavior_service.generate_evidence_for_classification(
+                entity_type=entity_type,
+                entity_id=str(entity_id),
+                dimension=dimension,
+                dimension_value=dimension_value,
+                processing_time=processing_time,
+            )
+        except Exception as exc:
+            # Log unexpected errors for observability but never disrupt alert generation
+            logger.warning(
+                "Failed to generate baseline evidence for %s/%s[%s]: %s",
+                entity_type, entity_id, dimension, exc,
+            )
             return None
 
     def _add_to_correlation_group(self, alert: Alert, detection_result: DetectionResult) -> None:

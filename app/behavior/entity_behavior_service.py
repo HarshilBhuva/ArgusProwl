@@ -24,6 +24,7 @@ from app.behavior.baseline import (
     BaselineClassificationResult,
     BaselineMaturityState,
 )
+from app.behavior.baseline_evidence import BaselineEvidence
 from app.behavior.bounded_value_set import BoundedValueSet
 from app.behavior.entity_behavior_profile import EntityBehaviorProfile, ProfileMaturity
 from app.behavior.entity_behavior_summary import EntityBehaviorSummary
@@ -853,6 +854,7 @@ class EntityBehaviorService:
                     value=dimension_value,
                     classification=classification,
                     profile_maturity=result_maturity,
+                    pre_observation_value_count=0,
                     observation_count=updated_profile.observation_count,
                     first_seen=updated_profile.first_seen,
                     last_seen=updated_profile.last_seen,
@@ -912,6 +914,7 @@ class EntityBehaviorService:
                 value=dimension_value,
                 classification=classification,
                 profile_maturity=result_maturity,
+                pre_observation_value_count=current_count,
                 observation_count=updated_profile.observation_count,
                 first_seen=updated_profile.first_seen,
                 last_seen=updated_profile.last_seen,
@@ -1056,3 +1059,242 @@ class EntityBehaviorService:
                 "last_seen": profile.last_seen.isoformat() if profile.last_seen else None,
                 "value_counts": dict(value_counts),
             }
+
+    def generate_evidence(
+        self,
+        result: BaselineClassificationResult,
+    ) -> BaselineEvidence | None:
+        """Generate bounded evidence explaining a baseline classification.
+
+        This method creates deterministic, auditable evidence that explains
+        WHY a particular classification was assigned. The evidence is derived
+        entirely from structured profile state — no free-form text generation.
+
+        Args:
+            result: The baseline classification result.
+
+        Returns:
+            BaselineEvidence explaining the classification, or None if
+            the result has no profile context (e.g., no profile exists).
+        """
+        profile_key = self._build_profile_key(
+            "hostname", result.entity_id, result.field
+        )
+
+        with self._lock:
+            profile = self._profiles.get(profile_key)
+            if profile is None:
+                # No profile exists - create evidence for unavailable
+                return BaselineEvidence.for_unavailable(
+                    entity_id=result.entity_id,
+                    field=result.field,
+                    value=result.value,
+                    observation_count=result.observation_count,
+                    first_seen=result.first_seen,
+                    last_seen=result.last_seen,
+                    maturity_min_observations=self._maturity_min_observations,
+                    maturity_window_seconds=self._maturity_window.total_seconds(),
+                )
+
+            value_counts = self._value_counts.get(profile_key, {})
+            value_count = result.pre_observation_value_count
+
+            # Get top comparison values (bounded)
+            sorted_values = sorted(
+                value_counts.items(),
+                key=lambda item: (-item[1], item[0]),
+            )
+            top_comparison = tuple(sorted_values[:5])
+
+            # Determine if profile was stale
+            effective_time = datetime.now(UTC)
+            maturity_state = self._compute_maturity_state(
+                profile, effective_time
+            )
+            is_stale = maturity_state == BaselineMaturityState.STALE
+
+            # Generate evidence based on classification
+            classification = result.classification
+            if classification == BaselineClassification.BASELINE_UNAVAILABLE:
+                return BaselineEvidence.for_unavailable(
+                    entity_id=result.entity_id,
+                    field=result.field,
+                    value=result.value,
+                    observation_count=result.observation_count,
+                    first_seen=result.first_seen,
+                    last_seen=result.last_seen,
+                    maturity_min_observations=self._maturity_min_observations,
+                    maturity_window_seconds=self._maturity_window.total_seconds(),
+                )
+            elif classification == BaselineClassification.BASELINE_WARMING:
+                return BaselineEvidence.for_warming(
+                    entity_id=result.entity_id,
+                    field=result.field,
+                    value=result.value,
+                    value_count=value_count,
+                    observation_count=result.observation_count,
+                    first_seen=result.first_seen,
+                    last_seen=result.last_seen,
+                    maturity_min_observations=self._maturity_min_observations,
+                    maturity_window_seconds=self._maturity_window.total_seconds(),
+                    top_comparison_values=top_comparison,
+                    is_stale=is_stale,
+                )
+            elif classification == BaselineClassification.BASELINE_NEW_VALUE:
+                return BaselineEvidence.for_new_value(
+                    entity_id=result.entity_id,
+                    field=result.field,
+                    value=result.value,
+                    observation_count=result.observation_count,
+                    first_seen=result.first_seen,
+                    last_seen=result.last_seen,
+                    maturity_min_observations=self._maturity_min_observations,
+                    maturity_window_seconds=self._maturity_window.total_seconds(),
+                    top_comparison_values=top_comparison,
+                )
+            elif classification == BaselineClassification.BASELINE_RARE_VALUE:
+                return BaselineEvidence.for_rare_value(
+                    entity_id=result.entity_id,
+                    field=result.field,
+                    value=result.value,
+                    value_count=value_count,
+                    rare_threshold=self._baseline_rare_threshold,
+                    observation_count=result.observation_count,
+                    first_seen=result.first_seen,
+                    last_seen=result.last_seen,
+                    maturity_min_observations=self._maturity_min_observations,
+                    maturity_window_seconds=self._maturity_window.total_seconds(),
+                    top_comparison_values=top_comparison,
+                )
+            elif classification == BaselineClassification.BASELINE_ESTABLISHED:
+                return BaselineEvidence.for_established(
+                    entity_id=result.entity_id,
+                    field=result.field,
+                    value=result.value,
+                    value_count=value_count,
+                    rare_threshold=self._baseline_rare_threshold,
+                    observation_count=result.observation_count,
+                    first_seen=result.first_seen,
+                    last_seen=result.last_seen,
+                    maturity_min_observations=self._maturity_min_observations,
+                    maturity_window_seconds=self._maturity_window.total_seconds(),
+                    top_comparison_values=top_comparison,
+                )
+
+        return None
+
+    def generate_evidence_for_classification(
+        self,
+        entity_type: str,
+        entity_id: str,
+        dimension: str,
+        dimension_value: str,
+        processing_time: datetime | None = None,
+    ) -> BaselineEvidence | None:
+        """Generate evidence for a classification query without recording.
+
+        This is a query-only method that does not modify state.
+
+        Args:
+            entity_type: Type of entity.
+            entity_id: Unique identifier of entity.
+            dimension: Behavioral dimension field.
+            dimension_value: The value to classify.
+            processing_time: Optional processing time for stale calculation.
+
+        Returns:
+            BaselineEvidence explaining the classification, or None if
+            no profile exists.
+        """
+        if processing_time is None:
+            processing_time = datetime.now(UTC)
+
+        profile_key = self._build_profile_key(entity_type, entity_id, dimension)
+
+        with self._lock:
+            profile = self._profiles.get(profile_key)
+            if profile is None:
+                return None
+
+            value_counts = self._value_counts.get(profile_key, {})
+            value_count = value_counts.get(dimension_value, 0)
+
+            # Get top comparison values (bounded)
+            sorted_values = sorted(
+                value_counts.items(),
+                key=lambda item: (-item[1], item[0]),
+            )
+            top_comparison = tuple(sorted_values[:5])
+
+            # Compute maturity state
+            maturity_state = self._compute_maturity_state(
+                profile, processing_time, processing_time
+            )
+
+            # Handle STALE -> WARMING transition
+            if maturity_state == BaselineMaturityState.STALE:
+                maturity_state = BaselineMaturityState.WARMING
+
+            # Classify value
+            classification = self._classify_value(
+                dimension_value, value_counts, maturity_state
+            )
+
+            # Generate evidence based on classification
+            if classification == BaselineClassification.BASELINE_WARMING:
+                return BaselineEvidence.for_warming(
+                    entity_id=entity_id,
+                    field=dimension,
+                    value=dimension_value,
+                    value_count=value_count,
+                    observation_count=profile.observation_count,
+                    first_seen=profile.first_seen,
+                    last_seen=profile.last_seen,
+                    maturity_min_observations=self._maturity_min_observations,
+                    maturity_window_seconds=self._maturity_window.total_seconds(),
+                    top_comparison_values=top_comparison,
+                    is_stale=(maturity_state == BaselineMaturityState.WARMING
+                              and profile.maturity == ProfileMaturity.STALE),
+                )
+            elif classification == BaselineClassification.BASELINE_NEW_VALUE:
+                return BaselineEvidence.for_new_value(
+                    entity_id=entity_id,
+                    field=dimension,
+                    value=dimension_value,
+                    observation_count=profile.observation_count,
+                    first_seen=profile.first_seen,
+                    last_seen=profile.last_seen,
+                    maturity_min_observations=self._maturity_min_observations,
+                    maturity_window_seconds=self._maturity_window.total_seconds(),
+                    top_comparison_values=top_comparison,
+                )
+            elif classification == BaselineClassification.BASELINE_RARE_VALUE:
+                return BaselineEvidence.for_rare_value(
+                    entity_id=entity_id,
+                    field=dimension,
+                    value=dimension_value,
+                    value_count=value_count,
+                    rare_threshold=self._baseline_rare_threshold,
+                    observation_count=profile.observation_count,
+                    first_seen=profile.first_seen,
+                    last_seen=profile.last_seen,
+                    maturity_min_observations=self._maturity_min_observations,
+                    maturity_window_seconds=self._maturity_window.total_seconds(),
+                    top_comparison_values=top_comparison,
+                )
+            elif classification == BaselineClassification.BASELINE_ESTABLISHED:
+                return BaselineEvidence.for_established(
+                    entity_id=entity_id,
+                    field=dimension,
+                    value=dimension_value,
+                    value_count=value_count,
+                    rare_threshold=self._baseline_rare_threshold,
+                    observation_count=profile.observation_count,
+                    first_seen=profile.first_seen,
+                    last_seen=profile.last_seen,
+                    maturity_min_observations=self._maturity_min_observations,
+                    maturity_window_seconds=self._maturity_window.total_seconds(),
+                    top_comparison_values=top_comparison,
+                )
+
+        return None

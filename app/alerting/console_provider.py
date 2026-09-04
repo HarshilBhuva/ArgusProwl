@@ -145,6 +145,12 @@ class ConsoleAlertProvider(AlertProvider):
                 lines.append("BEHAVIORAL CONTEXT:")
                 lines.extend(self._format_behavioral_summary(behavioral_summary))
 
+            # Baseline evidence — explanatory context for classification decisions
+            baseline_evidence = alert.metadata.get("baseline_evidence")
+            if isinstance(baseline_evidence, dict):
+                lines.append("BASELINE EVIDENCE:")
+                lines.extend(self._format_baseline_evidence(baseline_evidence))
+
             # Legacy fallback: metadata confidence / evidence when no assessment fields
             if alert.metadata:
                 confidence = alert.metadata.get("confidence")
@@ -211,6 +217,45 @@ class ConsoleAlertProvider(AlertProvider):
         # Narrative
         if narrative:
             lines.append(f"  {narrative}")
+
+        return lines
+
+    @staticmethod
+    def _format_baseline_evidence(evidence: dict[str, Any]) -> list[str]:
+        """Format baseline evidence for console display.
+
+        Args:
+            evidence: Dictionary representation of BaselineEvidence.
+
+        Returns:
+            List of formatted lines for console output.
+        """
+        lines: list[str] = []
+        if not isinstance(evidence, dict):
+            return lines
+
+        classification = evidence.get("classification", "unknown")
+        reason_code = evidence.get("reason_code", "unknown")
+        profile_maturity = evidence.get("profile_maturity", "unknown")
+        value_count = evidence.get("value_count", 0)
+        rare_threshold = evidence.get("rare_threshold", 0)
+        observation_count = evidence.get("observation_count", 0)
+        explanation = evidence.get("explanation", "")
+
+        # Header line with classification and reason
+        lines.append(f"  Classification: {classification} (reason: {reason_code})")
+        lines.append(f"  Profile maturity: {profile_maturity}")
+
+        # Count/threshold context
+        if rare_threshold > 0:
+            lines.append(f"  Value count: {value_count} (threshold: >{rare_threshold})")
+        else:
+            lines.append(f"  Value count: {value_count}")
+        lines.append(f"  Total observations: {observation_count}")
+
+        # Explanation
+        if explanation:
+            lines.append(f"  {explanation}")
 
         return lines
 

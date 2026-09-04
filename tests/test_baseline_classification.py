@@ -51,6 +51,7 @@ class TestBaselineModels:
             value="notepad.exe",
             classification=BaselineClassification.BASELINE_ESTABLISHED,
             profile_maturity=BaselineMaturityState.MATURE,
+            pre_observation_value_count=5,
             observation_count=10,
             first_seen=datetime(2026, 9, 1, tzinfo=UTC),
             last_seen=datetime(2026, 9, 4, tzinfo=UTC),
@@ -73,6 +74,7 @@ class TestBaselineModels:
             value="notepad.exe",
             classification=BaselineClassification.BASELINE_ESTABLISHED,
             profile_maturity=BaselineMaturityState.MATURE,
+            pre_observation_value_count=5,
             observation_count=10,
             first_seen=first_seen,
             last_seen=last_seen,
@@ -84,6 +86,7 @@ class TestBaselineModels:
         assert d["value"] == "notepad.exe"
         assert d["classification"] == "baseline_established"
         assert d["profile_maturity"] == "mature"
+        assert d["pre_observation_value_count"] == 5
         assert d["observation_count"] == 10
         assert d["first_seen"] == first_seen.isoformat()
         assert d["last_seen"] == last_seen.isoformat()

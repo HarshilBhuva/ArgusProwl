@@ -48,6 +48,8 @@ class BaselineClassificationResult:
         classification: The baseline classification state.
         profile_maturity: The profile maturity state at classification time
             (WARMING, MATURE, or STALE).
+        pre_observation_value_count: Count of this value BEFORE the current
+            observation was recorded. Used for evidence generation.
         observation_count: Cumulative observation count after this event
             would be recorded.
         first_seen: Earliest timestamp observed for this entity-field.
@@ -59,6 +61,7 @@ class BaselineClassificationResult:
     value: str
     classification: BaselineClassification
     profile_maturity: "BaselineMaturityState"
+    pre_observation_value_count: int
     observation_count: int
     first_seen: datetime | None
     last_seen: datetime | None
@@ -69,6 +72,8 @@ class BaselineClassificationResult:
             raise ValueError("entity_id must not be empty.")
         if not self.field:
             raise ValueError("field must not be empty.")
+        if self.pre_observation_value_count < 0:
+            raise ValueError("pre_observation_value_count must be non-negative.")
         if self.first_seen is not None and self.first_seen.tzinfo is None:
             raise ValueError("first_seen must be timezone-aware UTC.")
         if self.last_seen is not None and self.last_seen.tzinfo is None:
@@ -86,6 +91,7 @@ class BaselineClassificationResult:
             "value": self.value,
             "classification": self.classification.value,
             "profile_maturity": self.profile_maturity.value,
+            "pre_observation_value_count": self.pre_observation_value_count,
             "observation_count": self.observation_count,
             "first_seen": self.first_seen.isoformat() if self.first_seen else None,
             "last_seen": self.last_seen.isoformat() if self.last_seen else None,
