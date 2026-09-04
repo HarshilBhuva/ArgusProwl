@@ -29,6 +29,10 @@ from app.behavior.entity_behavior_persistence import (
     EntityBehaviorPersistence,
 )
 
+from app.behavior.analyst_behavior_query_service import (
+    AnalystBehaviorQueryService,
+)
+
 __all__ = [
     "EntityBehaviorProfile",
     "ProfileMaturity",
@@ -41,4 +45,5 @@ __all__ = [
     "BaselineEvidence",
     "BaselineReasonCode",
     "EntityBehaviorPersistence",
+    "AnalystBehaviorQueryService",
 ]

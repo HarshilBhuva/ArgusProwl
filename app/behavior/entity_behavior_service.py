@@ -24,7 +24,10 @@ from app.behavior.baseline import (
     BaselineClassificationResult,
     BaselineMaturityState,
 )
-from app.behavior.baseline_evidence import BaselineEvidence
+from app.behavior.baseline_evidence import (
+    BaselineEvidence,
+    BaselineReasonCode,
+)
 from app.behavior.bounded_value_set import BoundedValueSet
 from app.behavior.entity_behavior_profile import EntityBehaviorProfile, ProfileMaturity
 from app.behavior.entity_behavior_summary import EntityBehaviorSummary
@@ -242,6 +245,16 @@ class EntityBehaviorService:
                 self._profiles.move_to_end(profile_key)
             return profile
 
+    def _evict_profile(self) -> None:
+        """Evict the oldest profile from memory and persistence."""
+        if not self._profiles:
+            return
+        evicted_key, _ = self._profiles.popitem(last=False)
+        self._value_sets.pop(evicted_key, None)
+        self._value_counts.pop(evicted_key, None)
+        if self._persistence is not None:
+            self._persistence.delete_profile(evicted_key)
+
     def get_or_create_profile(
         self,
         entity_type: str,
@@ -274,9 +287,7 @@ class EntityBehaviorService:
 
             # Create new profile with LRU eviction if at capacity
             if len(self._profiles) >= self._max_profiles:
-                evicted_key = self._profiles.popitem(last=False)
-                self._value_sets.pop(evicted_key[0], None)
-                self._value_counts.pop(evicted_key[0], None)
+                self._evict_profile()
 
             profile = EntityBehaviorProfile.create(
                 entity_type=entity_type,
@@ -865,9 +876,7 @@ class EntityBehaviorService:
             if profile_key not in self._profiles:
                 # No profile exists - UNAVAILABLE classification for first observation
                 if len(self._profiles) >= self._max_profiles:
-                    evicted_key = self._profiles.popitem(last=False)
-                    self._value_sets.pop(evicted_key[0], None)
-                    self._value_counts.pop(evicted_key[0], None)
+                    self._evict_profile()
 
                 # Clamp timestamp for profile creation
                 effective_ts = self._clamp_timestamp(timestamp, processing_time)
@@ -1098,6 +1107,314 @@ class EntityBehaviorService:
         profile_key = self._build_profile_key(entity_type, entity_id, dimension)
 
         with self._lock:
+            profile = self._profiles.get(profile_key)
+            if profile is None:
+                return None
+
+            value_counts = self._value_counts.get(profile_key, {})
+
+            # Build top comparison values (bounded)
+            sorted_values = sorted(
+                value_counts.items(),
+                key=lambda item: (-item[1], item[0])
+            )
+            top_comparison = tuple(sorted_values[:5])
+
+            return {
+                "entity_type": profile.entity_type,
+                "entity_id": profile.entity_id,
+                "dimension": profile.dimension,
+                "observation_count": profile.observation_count,
+                "distinct_value_count": profile.distinct_value_count,
+                "first_seen": profile.first_seen.isoformat() if profile.first_seen else None,
+                "last_seen": profile.last_seen.isoformat() if profile.last_seen else None,
+                "maturity": profile.maturity.value,
+                "top_comparison_values": top_comparison,
+            }
+
+    # =========================================================================
+    # Analyst Query Interface (Phase 5.1.9)
+    # =========================================================================
+
+    _MAX_QUERY_RESULTS: int = 100
+    _MAX_TOP_VALUES_QUERY: int = 10
+    _MAX_ENTITY_TYPE_LENGTH: int = 64
+    _MAX_ENTITY_ID_LENGTH: int = 256
+    _MAX_DIMENSION_LENGTH: int = 64
+
+    def _validate_query_input(
+        self,
+        entity_type: str,
+        entity_id: str,
+        dimension: str | None = None,
+    ) -> None:
+        """Validate analyst query inputs.
+
+        Args:
+            entity_type: Type of entity.
+            entity_id: Unique identifier of entity.
+            dimension: Behavioral dimension field (optional for list queries).
+
+        Raises:
+            ValueError: If any input is invalid.
+        """
+        if not isinstance(entity_type, str) or not entity_type:
+            raise ValueError("entity_type must be a non-empty string.")
+        if len(entity_type) > self._MAX_ENTITY_TYPE_LENGTH:
+            raise ValueError(
+                f"entity_type exceeds maximum length of {self._MAX_ENTITY_TYPE_LENGTH}."
+            )
+        if not isinstance(entity_id, str) or not entity_id:
+            raise ValueError("entity_id must be a non-empty string.")
+        if len(entity_id) > self._MAX_ENTITY_ID_LENGTH:
+            raise ValueError(
+                f"entity_id exceeds maximum length of {self._MAX_ENTITY_ID_LENGTH}."
+            )
+        if dimension is not None:
+            if not isinstance(dimension, str) or not dimension:
+                raise ValueError("dimension must be a non-empty string.")
+            if len(dimension) > self._MAX_DIMENSION_LENGTH:
+                raise ValueError(
+                    f"dimension exceeds maximum length of {self._MAX_DIMENSION_LENGTH}."
+                )
+
+    def get_entity_behavior(
+        self,
+        entity_type: str,
+        entity_id: str,
+    ) -> list[dict]:
+        """Get all behavior profiles for an entity.
+
+        This is a read-only query that does not modify state.
+
+        Args:
+            entity_type: Type of entity (e.g., 'hostname', 'src_ip').
+            entity_id: Unique identifier of the entity.
+
+        Returns:
+            List of behavior summaries for all dimensions of this entity,
+            ordered deterministically by dimension name.
+        """
+        self._validate_query_input(entity_type, entity_id)
+
+        results: list[dict] = []
+        with self._lock:
+            for profile_key, profile in self._profiles.items():
+                if profile.entity_type == entity_type and profile.entity_id == entity_id:
+                    value_counts = self._value_counts.get(profile_key, {})
+
+                    # Build top values (bounded)
+                    sorted_values = sorted(
+                        value_counts.items(),
+                        key=lambda item: (-item[1], item[0])
+                    )
+                    top_values = sorted_values[:self._MAX_TOP_VALUES_QUERY]
+
+                    results.append({
+                        "entity_type": profile.entity_type,
+                        "entity_id": profile.entity_id,
+                        "dimension": profile.dimension,
+                        "observation_count": profile.observation_count,
+                        "distinct_value_count": profile.distinct_value_count,
+                        "first_seen": profile.first_seen.isoformat() if profile.first_seen else None,
+                        "last_seen": profile.last_seen.isoformat() if profile.last_seen else None,
+                        "maturity": profile.maturity.value,
+                        "top_values": top_values,
+                    })
+
+        # Deterministic ordering by dimension
+        results.sort(key=lambda x: x["dimension"])
+        return results
+
+    def list_entity_behavior(
+        self,
+        entity_type: str | None = None,
+        max_results: int = 50,
+        maturity_filter: str | None = None,
+    ) -> list[dict]:
+        """List behavior profiles with optional filtering.
+
+        This is a read-only query that does not modify state.
+
+        Args:
+            entity_type: Optional entity type filter.
+            max_results: Maximum number of results to return (bounded to 100).
+            maturity_filter: Optional maturity state filter ('empty', 'warming',
+                'mature', 'stale').
+
+        Returns:
+            List of behavior summaries, ordered deterministically by
+            (entity_type, entity_id, dimension).
+        """
+        # Bound max_results
+        if not isinstance(max_results, int) or max_results <= 0:
+            raise ValueError("max_results must be a positive integer.")
+        bounded_max = min(max_results, self._MAX_QUERY_RESULTS)
+
+        if entity_type is not None:
+            self._validate_query_input(entity_type, "placeholder")
+
+        valid_maturities = {
+            "empty", "warming", "mature", "stale",
+            ProfileMaturity.EMPTY.value,
+            ProfileMaturity.WARMING.value,
+            ProfileMaturity.MATURE.value,
+            ProfileMaturity.STALE.value,
+        }
+        if maturity_filter is not None:
+            if maturity_filter not in valid_maturities:
+                raise ValueError(
+                    f"maturity_filter must be one of: {sorted(valid_maturities)}"
+                )
+
+        results: list[dict] = []
+        with self._lock:
+            for profile_key, profile in self._profiles.items():
+                # Apply entity_type filter
+                if entity_type is not None and profile.entity_type != entity_type:
+                    continue
+
+                # Apply maturity filter
+                if maturity_filter is not None:
+                    filter_val = maturity_filter.lower()
+                    if profile.maturity.value != filter_val:
+                        continue
+
+                value_counts = self._value_counts.get(profile_key, {})
+
+                # Build top values (bounded)
+                sorted_values = sorted(
+                    value_counts.items(),
+                    key=lambda item: (-item[1], item[0])
+                )
+                top_values = sorted_values[:self._MAX_TOP_VALUES_QUERY]
+
+                results.append({
+                    "entity_type": profile.entity_type,
+                    "entity_id": profile.entity_id,
+                    "dimension": profile.dimension,
+                    "observation_count": profile.observation_count,
+                    "distinct_value_count": profile.distinct_value_count,
+                    "first_seen": profile.first_seen.isoformat() if profile.first_seen else None,
+                    "last_seen": profile.last_seen.isoformat() if profile.last_seen else None,
+                    "maturity": profile.maturity.value,
+                    "top_values": top_values,
+                })
+
+                if len(results) >= bounded_max:
+                    break
+
+        # Deterministic ordering
+        results.sort(key=lambda x: (x["entity_type"], x["entity_id"], x["dimension"]))
+        return results
+
+    def get_behavior_summary(
+        self,
+        entity_type: str,
+        entity_id: str,
+        dimension: str,
+        max_top_values: int = 10,
+    ) -> EntityBehaviorSummary | None:
+        """Get a descriptive summary of an entity's behavior for a dimension.
+
+        This is a read-only query that does not modify state.
+
+        Args:
+            entity_type: Type of entity.
+            entity_id: Unique identifier of entity.
+            dimension: Behavioral dimension field.
+            max_top_values: Maximum number of top values to include (bounded to 10).
+
+        Returns:
+            The summary if the profile exists, None otherwise.
+        """
+        self._validate_query_input(entity_type, entity_id, dimension)
+
+        # Bound max_top_values
+        bounded_max = min(max(max_top_values, 1), self._MAX_TOP_VALUES_QUERY)
+
+        return self.get_summary(entity_type, entity_id, dimension, max_top_values=bounded_max)
+
+    def get_baseline_evidence(
+        self,
+        entity_type: str,
+        entity_id: str,
+        dimension: str,
+        dimension_value: str,
+    ) -> BaselineEvidence | None:
+        """Get baseline evidence for a value without recording.
+
+        This is a read-only query that does not modify state.
+
+        Args:
+            entity_type: Type of entity.
+            entity_id: Unique identifier of entity.
+            dimension: Behavioral dimension field.
+            dimension_value: The value to get evidence for.
+
+        Returns:
+            BaselineEvidence if a profile exists, None otherwise.
+        """
+        self._validate_query_input(entity_type, entity_id, dimension)
+        if not isinstance(dimension_value, str) or not dimension_value:
+            raise ValueError("dimension_value must be a non-empty string.")
+
+        profile_key = self._build_profile_key(entity_type, entity_id, dimension)
+
+        with self._lock:
+            profile = self._profiles.get(profile_key)
+            if profile is None:
+                return None
+
+            value_counts = self._value_counts.get(profile_key, {})
+            value_count = value_counts.get(dimension_value, 0)
+
+            # Build top comparison values
+            sorted_values = sorted(
+                value_counts.items(),
+                key=lambda item: (-item[1], item[0])
+            )
+            top_comparison = tuple(sorted_values[:5])
+
+            # Determine classification and reason code
+            maturity_state = self._compute_maturity_state(
+                profile, datetime.now(UTC), datetime.now(UTC)
+            )
+            classification = self._classify_value(
+                dimension_value, value_counts, maturity_state
+            )
+
+            # Map to reason code
+            reason_code_map = {
+                BaselineClassification.BASELINE_UNAVAILABLE: BaselineReasonCode.NO_PROFILE,
+                BaselineClassification.BASELINE_WARMING: BaselineReasonCode.PROFILE_WARMING,
+                BaselineClassification.BASELINE_NEW_VALUE: BaselineReasonCode.VALUE_NEW,
+                BaselineClassification.BASELINE_RARE_VALUE: BaselineReasonCode.VALUE_COUNT_BELOW_THRESHOLD,
+                BaselineClassification.BASELINE_ESTABLISHED: BaselineReasonCode.VALUE_ESTABLISHED,
+            }
+            reason_code = reason_code_map.get(classification, BaselineReasonCode.VALUE_COUNT_BELOW_THRESHOLD)
+
+            # Build explanation
+            explanation = (
+                f"Value '{dimension_value[:50]}' has count {value_count} "
+                f"in profile for {dimension} on {entity_id}. "
+                f"Profile maturity: {profile.maturity.value}."
+            )
+
+            return BaselineEvidence(
+                reason_code=reason_code,
+                classification=classification.value,
+                profile_maturity=maturity_state.value,
+                value_count=value_count,
+                rare_threshold=self._baseline_rare_threshold,
+                observation_count=profile.observation_count,
+                maturity_min_observations=self._maturity_min_observations,
+                maturity_window_seconds=self._maturity_window.total_seconds(),
+                first_seen=profile.first_seen,
+                last_seen=profile.last_seen,
+                top_comparison_values=top_comparison,
+                explanation=explanation,
+            )
             profile = self._profiles.get(profile_key)
             if profile is None:
                 return None
