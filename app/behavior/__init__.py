@@ -25,6 +25,10 @@ from app.behavior.baseline_evidence import (
     BaselineReasonCode,
 )
 
+from app.behavior.entity_behavior_persistence import (
+    EntityBehaviorPersistence,
+)
+
 __all__ = [
     "EntityBehaviorProfile",
     "ProfileMaturity",
@@ -36,4 +40,5 @@ __all__ = [
     "BaselineMaturityState",
     "BaselineEvidence",
     "BaselineReasonCode",
+    "EntityBehaviorPersistence",
 ]

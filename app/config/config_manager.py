@@ -215,6 +215,16 @@ class ConfigManager:
             stale_after_seconds=float(baseline_data.get("stale_after_seconds", 86400.0)),
         )
 
+        # Behavior persistence configuration (Phase 5.1.8)
+        from app.models.configuration import BehaviorPersistenceConfig
+        persistence_data = raw.get("behavior_persistence", {})
+        persistence_cfg = BehaviorPersistenceConfig(
+            enabled=persistence_data.get("enabled", False),
+            db_path=persistence_data.get("db_path", "data/behavior_state.db"),
+            save_interval_seconds=float(persistence_data.get("save_interval_seconds", 60.0)),
+            max_profiles=int(persistence_data.get("max_profiles", 100000)),
+        )
+
         self._config = AppConfiguration(
             app_name=raw.get("app_name", "Threat Hunter"),
             debug=raw.get("debug", False),
@@ -227,6 +237,7 @@ class ConfigManager:
             temporal=temporal_cfg,
             endpoint_correlation=endpoint_corr_cfg,
             baseline=baseline_cfg,
+            behavior_persistence=persistence_cfg,
             sysmon=sysmon_cfg,
             windows_event_log=windows_cfg,
             linux_audit=audit_cfg,

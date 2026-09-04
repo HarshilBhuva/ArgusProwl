@@ -41,6 +41,7 @@ from app.models.detection_result import DetectionResult
 from app.models.alert import Alert
 from app.models.context import ContextualAssessment
 from app.behavior.entity_behavior_service import EntityBehaviorService
+from app.behavior.entity_behavior_persistence import EntityBehaviorPersistence
 from threading import Thread, Event
 import queue
 import time
@@ -91,6 +92,13 @@ class Application:
                 collector_manager.stop_all()
             except Exception:
                 pass  # Manager not registered yet or already down – proceed.
+            # Persist behavior state before shutdown
+            try:
+                behavior_service = self._container.resolve(EntityBehaviorService)
+                if hasattr(behavior_service, 'persist_state'):
+                    behavior_service.persist_state()
+            except Exception:
+                pass  # Persistence not available or already down – proceed.
         finally:
             # Wait for the processing thread to drain and exit.
             if self._processing_thread is not None and self._processing_thread.is_alive():
@@ -193,9 +201,37 @@ class Application:
             lambda: IncidentService(),
         )
         # Phase 5.1.2: Register EntityBehaviorService for behavioral summaries
+        baseline_cfg = self._config.baseline
+        persistence_cfg = self._config.behavior_persistence
+
+        # Register persistence layer if enabled
+        persistence: EntityBehaviorPersistence | None = None
+        if persistence_cfg.enabled:
+            persistence = EntityBehaviorPersistence(
+                db_path=persistence_cfg.db_path,
+                max_profiles=persistence_cfg.max_profiles,
+            )
+            persistence.initialize()
+            self._logger.info("Entity behavior persistence enabled at %s", persistence_cfg.db_path)
+
+        # Create behavior service with persistence support
+        behavior_service = EntityBehaviorService(
+            max_profiles=100000,
+            max_values_per_profile=1000,
+            max_value_length=256,
+            stale_timeout=__import__('datetime').timedelta(hours=24),
+            maturity_min_observations=baseline_cfg.maturity_min_observations,
+            maturity_window_seconds=baseline_cfg.maturity_window_seconds,
+            baseline_rare_threshold=baseline_cfg.rare_threshold,
+            future_skew_threshold_seconds=baseline_cfg.future_skew_threshold_seconds,
+            baseline_stale_after_seconds=baseline_cfg.stale_after_seconds,
+            metrics_collector=metrics,
+            persistence=persistence,
+        )
+
         self._container.register_singleton(
             EntityBehaviorService,
-            lambda: EntityBehaviorService(metrics_collector=metrics),
+            lambda: behavior_service,
         )
         # Update DecisionEngine to use incident services and entity behavior
         self._container.register_singleton(

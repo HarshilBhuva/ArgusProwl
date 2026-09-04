@@ -28,6 +28,7 @@ from app.behavior.baseline_evidence import BaselineEvidence
 from app.behavior.bounded_value_set import BoundedValueSet
 from app.behavior.entity_behavior_profile import EntityBehaviorProfile, ProfileMaturity
 from app.behavior.entity_behavior_summary import EntityBehaviorSummary
+from app.behavior.entity_behavior_persistence import EntityBehaviorPersistence
 
 
 class EntityBehaviorService:
@@ -89,6 +90,7 @@ class EntityBehaviorService:
         baseline_stale_after_seconds: float = 86400.0,
         is_replay_mode: bool = False,
         metrics_collector: MetricsCollector | None = None,
+        persistence: EntityBehaviorPersistence | None = None,
     ) -> None:
         """Initialize entity behavior service.
 
@@ -106,6 +108,7 @@ class EntityBehaviorService:
             baseline_stale_after_seconds: No event for this → STALE baseline.
             is_replay_mode: If True, use event timestamps directly (no clamping).
             metrics_collector: Optional MetricsCollector for telemetry.
+            persistence: Optional persistence layer for state durability.
         """
         if max_profiles <= 0:
             raise ValueError(f"max_profiles must be positive, got {max_profiles}")
@@ -143,6 +146,8 @@ class EntityBehaviorService:
         self._baseline_stale_after = timedelta(seconds=baseline_stale_after_seconds)
         self._is_replay_mode = is_replay_mode
         self._metrics_collector = metrics_collector
+        self._persistence = persistence
+        self._last_save_time: datetime | None = None
 
         # Register counters
         self._summary_queries_counter = self._register_counter("entity_behavior_summary_queries_total")
@@ -160,6 +165,10 @@ class EntityBehaviorService:
         self._value_counts: dict[str, dict[str, int]] = {}
 
         self._lock = Lock()
+
+        # Load persisted state if persistence is enabled
+        if persistence is not None and not is_replay_mode:
+            self._load_persisted_state()
 
     def _register_counter(self, name: str) -> Any:
         """Register or retrieve a counter metric."""
@@ -646,6 +655,56 @@ class EntityBehaviorService:
             self._profiles.clear()
             self._value_sets.clear()
             self._value_counts.clear()
+
+    # =========================================================================
+    # Persistence Methods (Phase 5.1.8)
+    # =========================================================================
+
+    def _load_persisted_state(self) -> None:
+        """Load persisted profiles and value counts from storage."""
+        if self._persistence is None:
+            return
+        try:
+            profiles, value_counts = self._persistence.load_profiles(max_profiles=self._max_profiles)
+            with self._lock:
+                self._profiles = OrderedDict(profiles)
+                self._value_counts = value_counts
+                # Rebuild value sets from loaded data
+                self._value_sets = OrderedDict()
+                for profile_key in self._profiles:
+                    value_set = BoundedValueSet(
+                        max_values=self._max_values_per_profile,
+                        max_value_length=self._max_value_length,
+                    )
+                    for value in self._value_counts.get(profile_key, {}):
+                        value_set.add(value)
+                    self._value_sets[profile_key] = value_set
+            logger = __import__('logging').getLogger(__name__)
+            logger.info("Loaded %d persisted profiles", len(self._profiles))
+        except Exception as exc:
+            logger = __import__('logging').getLogger(__name__)
+            logger.warning("Failed to load persisted state: %s", exc)
+
+    def persist_state(self) -> None:
+        """Persist current state to storage."""
+        if self._persistence is None:
+            return
+        try:
+            with self._lock:
+                self._persistence.save_all(dict(self._profiles), dict(self._value_counts))
+            self._last_save_time = datetime.now(UTC)
+        except Exception as exc:
+            logger = __import__('logging').getLogger(__name__)
+            logger.warning("Failed to persist state: %s", exc)
+
+    def should_persist(self) -> bool:
+        """Check if state should be persisted based on save interval."""
+        if self._persistence is None:
+            return False
+        if self._last_save_time is None:
+            return True
+        # Persist if more than 60 seconds since last save
+        return (datetime.now(UTC) - self._last_save_time).total_seconds() >= 60.0
 
     def __len__(self) -> int:
         """Return the number of profiles."""

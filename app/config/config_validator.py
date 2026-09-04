@@ -47,6 +47,7 @@ class ConfigValidator:
         self._validate_sysmon_section(config.get("sysmon", {}))
         self._validate_windows_event_log_section(config.get("windows_event_log", {}))
         self._validate_linux_audit_section(config.get("linux_audit", {}))
+        self._validate_behavior_persistence_section(config.get("behavior_persistence", {}))
 
     def _validate_app_section(self, config: dict[str, Any]) -> None:
         app_name = config.get("app_name")
@@ -347,6 +348,22 @@ class ConfigValidator:
             or any(not isinstance(value, str) or value not in allowed for value in types)
         ):
             raise ValidationError("linux_audit.supported_record_types contains unsupported values.")
+
+    def _validate_behavior_persistence_section(self, persistence: Any) -> None:
+        if not isinstance(persistence, dict):
+            raise ValidationError("behavior_persistence section must be a dictionary.")
+        # Skip validation if persistence is disabled
+        if not persistence.get("enabled", False):
+            return
+        db_path = persistence.get("db_path")
+        if not is_non_empty_string(db_path):
+            raise ValidationError("behavior_persistence.db_path must be a non-empty string.")
+        save_interval = persistence.get("save_interval_seconds", 60.0)
+        if not isinstance(save_interval, (int, float)) or save_interval < 0:
+            raise ValidationError("behavior_persistence.save_interval_seconds must be non-negative.")
+        max_profiles = persistence.get("max_profiles", 100000)
+        if not isinstance(max_profiles, int) or max_profiles <= 0:
+            raise ValidationError("behavior_persistence.max_profiles must be a positive integer.")
 
     def _validate_event_count_correlation_section(self, event_count_corr: Any) -> None:
         if not isinstance(event_count_corr, dict):

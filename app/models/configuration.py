@@ -252,6 +252,23 @@ class BaselineConfig:
 
 
 @dataclass(slots=True)
+class BehaviorPersistenceConfig:
+    """Entity behavior persistence configuration.
+
+    Attributes:
+        enabled: Whether to persist behavior state to SQLite.
+        db_path: Path to the SQLite database file.
+        save_interval_seconds: How often to save state (0 = on every change).
+        max_profiles: Maximum profiles to persist.
+    """
+
+    enabled: bool = False
+    db_path: str = "data/behavior_state.db"
+    save_interval_seconds: float = 60.0
+    max_profiles: int = 100000
+
+
+@dataclass(slots=True)
 class AppConfiguration:
     """Top-level application configuration container.
 
@@ -277,6 +294,7 @@ class AppConfiguration:
     endpoint_correlation: EndpointCorrelationConfig = field(default_factory=EndpointCorrelationConfig)
     event_count_correlation: EventCountCorrelationConfig = field(default_factory=EventCountCorrelationConfig)
     baseline: BaselineConfig = field(default_factory=BaselineConfig)
+    behavior_persistence: BehaviorPersistenceConfig = field(default_factory=BehaviorPersistenceConfig)
     sysmon: SysmonConfig = field(default_factory=SysmonConfig)
     windows_event_log: WindowsEventLogConfig = field(default_factory=WindowsEventLogConfig)
     linux_audit: LinuxAuditConfig = field(default_factory=LinuxAuditConfig)
