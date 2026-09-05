@@ -304,6 +304,78 @@ class AlertPersistence:
             self._mark_degraded("malformed_record")
             return None
 
+    def list_all(self, limit: int | None = None) -> AlertQueryResult:
+        """Return all persisted alerts, bounded by max_alerts.
+
+        Unlike list_recent(), this does not cap at _MAX_QUERY_LIMIT.
+        The bound is the configured max_alerts, which is the actual
+        retention limit of the store.
+
+        Args:
+            limit: Maximum number of alerts to return. If None, returns
+                up to max_alerts. Explicit values are clamped to max_alerts.
+
+        Returns:
+            AlertQueryResult with alerts and status.
+        """
+        if not self._initialized:
+            return AlertQueryResult(
+                (), AlertPersistenceStatus.UNAVAILABLE, "unavailable"
+            )
+
+        bounded_limit = min(max(1, int(limit) if limit is not None else self._max_alerts), self._max_alerts)
+
+        try:
+            with self._lock:
+                conn = self._get_connection()
+                rows = conn.execute(
+                    """
+                    SELECT payload, lifecycle_state FROM alerts
+                    ORDER BY created_at DESC, alert_id DESC
+                    LIMIT ?
+                    """,
+                    (bounded_limit,),
+                ).fetchall()
+
+            alerts = []
+            degraded = False
+            for row in rows:
+                try:
+                    alert = self._deserialize(row[0])
+                    # Override lifecycle_state with persisted value
+                    if row[1] is not None:
+                        from app.constants.lifecycle import AlertLifecycleState
+                        from dataclasses import replace
+                        try:
+                            persisted_state = AlertLifecycleState(row[1])
+                            alert = replace(alert, lifecycle_state=persisted_state)
+                        except ValueError:
+                            pass
+                    alerts.append(alert)
+                except (json.JSONDecodeError, ValueError) as exc:
+                    logger.warning("Malformed alert record skipped: %s", exc)
+                    degraded = True
+
+            if degraded:
+                return AlertQueryResult(
+                    tuple(alerts),
+                    AlertPersistenceStatus.DEGRADED,
+                    "malformed_record",
+                )
+
+            status = (
+                AlertPersistenceStatus.EMPTY
+                if not alerts
+                else AlertPersistenceStatus.AVAILABLE
+            )
+            return AlertQueryResult(tuple(alerts), status)
+        except sqlite3.Error as exc:
+            logger.warning("Failed to list all alerts: %s", exc)
+            self._mark_unavailable("query_failed")
+            return AlertQueryResult(
+                (), AlertPersistenceStatus.UNAVAILABLE, "query_failed"
+            )
+
     def list_recent(self, limit: int = 100) -> AlertQueryResult:
         """Return most-recent alerts.
 

@@ -1197,6 +1197,303 @@ class TestCanonicalEntityKey:
         assert len(result.alerts) == 1
 
 
+# ── list_all Tests ────────────────────────────────────────────────────────────
+
+
+class TestListAll:
+    """Tests for list_all() — bounded retrieval of the complete retained set."""
+
+    def test_list_all_empty_when_no_data(self, initialized_persistence: AlertPersistence) -> None:
+        """list_all returns EMPTY when no alerts exist."""
+        result = initialized_persistence.list_all()
+        assert result.status == AlertPersistenceStatus.EMPTY
+        assert len(result.alerts) == 0
+        assert result.reason is None
+
+    def test_list_all_returns_all_alerts(self, initialized_persistence: AlertPersistence) -> None:
+        """list_all returns all persisted alerts when under max_alerts."""
+        for i in range(50):
+            alert = Alert(
+                alert_id=uuid4(),
+                title=f"Alert {i}",
+                description="Desc",
+                severity=Severity.LOW,
+                source="test",
+            )
+            initialized_persistence.save_alert(alert)
+
+        result = initialized_persistence.list_all()
+        assert result.status == AlertPersistenceStatus.AVAILABLE
+        assert len(result.alerts) == 50
+
+    def test_list_all_respects_max_alerts_bound(self, tmp_path: Path) -> None:
+        """list_all never returns more than max_alerts."""
+        db_path = tmp_path / "list_all_bound.db"
+        persistence = AlertPersistence(db_path=db_path, max_alerts=100)
+        persistence.initialize()
+
+        # Save 150 alerts (exceeds max_alerts)
+        for i in range(150):
+            alert = Alert(
+                alert_id=uuid4(),
+                title=f"Alert {i}",
+                description="Desc",
+                severity=Severity.LOW,
+                source="test",
+            )
+            persistence.save_alert(alert)
+
+        result = persistence.list_all()
+        assert len(result.alerts) <= 100
+        assert result.status == AlertPersistenceStatus.AVAILABLE
+
+    def test_list_all_limit_none_returns_full_set(self, initialized_persistence: AlertPersistence) -> None:
+        """list_all(None) returns the complete retained set."""
+        for i in range(75):
+            alert = Alert(
+                alert_id=uuid4(),
+                title=f"Alert {i}",
+                description="Desc",
+                severity=Severity.LOW,
+                source="test",
+            )
+            initialized_persistence.save_alert(alert)
+
+        result = initialized_persistence.list_all(None)
+        assert len(result.alerts) == 75
+
+    def test_list_all_limit_explicit(self, initialized_persistence: AlertPersistence) -> None:
+        """list_all with explicit limit returns at most that many."""
+        for i in range(100):
+            alert = Alert(
+                alert_id=uuid4(),
+                title=f"Alert {i}",
+                description="Desc",
+                severity=Severity.LOW,
+                source="test",
+            )
+            initialized_persistence.save_alert(alert)
+
+        result = initialized_persistence.list_all(limit=50)
+        assert len(result.alerts) == 50
+
+    def test_list_all_limit_clamped_to_max_alerts(self, tmp_path: Path) -> None:
+        """Explicit limit above max_alerts is clamped."""
+        db_path = tmp_path / "list_all_clamp.db"
+        persistence = AlertPersistence(db_path=db_path, max_alerts=50)
+        persistence.initialize()
+
+        for i in range(100):
+            alert = Alert(
+                alert_id=uuid4(),
+                title=f"Alert {i}",
+                description="Desc",
+                severity=Severity.LOW,
+                source="test",
+            )
+            persistence.save_alert(alert)
+
+        # Request more than max_alerts
+        result = persistence.list_all(limit=1000000)
+        assert len(result.alerts) <= 50
+
+    def test_list_all_limit_zero(self, initialized_persistence: AlertPersistence) -> None:
+        """list_all(limit=0) returns at least 1 (bounded to minimum 1)."""
+        alert = Alert(
+            alert_id=uuid4(),
+            title="Test",
+            description="Desc",
+            severity=Severity.LOW,
+            source="test",
+        )
+        initialized_persistence.save_alert(alert)
+
+        result = initialized_persistence.list_all(limit=0)
+        assert len(result.alerts) >= 1
+
+    def test_list_all_limit_negative(self, initialized_persistence: AlertPersistence) -> None:
+        """list_all(limit=-1) returns at least 1 (bounded to minimum 1)."""
+        alert = Alert(
+            alert_id=uuid4(),
+            title="Test",
+            description="Desc",
+            severity=Severity.LOW,
+            source="test",
+        )
+        initialized_persistence.save_alert(alert)
+
+        result = initialized_persistence.list_all(limit=-1)
+        assert len(result.alerts) >= 1
+
+    def test_list_all_unavailable_when_not_initialized(self) -> None:
+        """list_all returns UNAVAILABLE when not initialized."""
+        persistence = AlertPersistence(db_path="/tmp/test.db")
+        result = persistence.list_all()
+        assert result.status == AlertPersistenceStatus.UNAVAILABLE
+        assert result.reason == "unavailable"
+
+    def test_list_all_deterministic_ordering(self, initialized_persistence: AlertPersistence) -> None:
+        """list_all returns alerts in deterministic order."""
+        base_time = datetime(2026, 1, 1, 10, 0, 0, tzinfo=UTC)
+        for i in range(10):
+            alert = Alert(
+                alert_id=uuid4(),
+                title=f"Alert {i}",
+                description="Desc",
+                severity=Severity.LOW,
+                source="test",
+                created_at=base_time.replace(hour=10 + i),
+            )
+            initialized_persistence.save_alert(alert)
+
+        result = initialized_persistence.list_all()
+        assert len(result.alerts) == 10
+        # Verify descending order by created_at
+        for i in range(len(result.alerts) - 1):
+            assert result.alerts[i].created_at >= result.alerts[i + 1].created_at
+
+    def test_list_all_complete_retained_set_above_1000(self, tmp_path: Path) -> None:
+        """list_all can return more than 1000 alerts when max_alerts > 1000."""
+        db_path = tmp_path / "large_set.db"
+        persistence = AlertPersistence(db_path=db_path, max_alerts=1500)
+        persistence.initialize()
+
+        # Save 1200 alerts
+        for i in range(1200):
+            alert = Alert(
+                alert_id=uuid4(),
+                title=f"Alert {i}",
+                description="Desc",
+                severity=Severity.LOW,
+                source="test",
+            )
+            persistence.save_alert(alert)
+
+        result = persistence.list_all()
+        assert len(result.alerts) == 1200
+        assert result.status == AlertPersistenceStatus.AVAILABLE
+
+    def test_list_all_with_malformed_rows(self, initialized_persistence: AlertPersistence) -> None:
+        """list_all returns DEGRADED when some rows are malformed."""
+        # Insert valid alerts
+        for i in range(3):
+            alert = Alert(
+                alert_id=uuid4(),
+                title=f"Valid {i}",
+                description="Desc",
+                severity=Severity.LOW,
+                source="test",
+            )
+            initialized_persistence.save_alert(alert)
+
+        # Corrupt the database
+        conn = sqlite3.connect(str(initialized_persistence._db_path))
+        conn.execute(
+            "INSERT INTO alerts (alert_id, payload, lifecycle_state, created_at) VALUES (?, ?, ?, ?)",
+            (str(uuid4()), "not valid json", "OPEN", datetime.now(UTC).isoformat()),
+        )
+        conn.commit()
+        conn.close()
+
+        # Re-initialize to detect degradation
+        persistence2 = AlertPersistence(db_path=initialized_persistence._db_path)
+        persistence2.initialize()
+
+        result = persistence2.list_all()
+        assert result.status == AlertPersistenceStatus.DEGRADED
+        assert result.reason == "malformed_record"
+        assert len(result.alerts) == 3  # Valid alerts preserved
+
+    def test_list_all_preserves_lifecycle_state(self, tmp_path: Path) -> None:
+        """list_all preserves lifecycle state from persistence."""
+        db_path = tmp_path / "lifecycle.db"
+        persistence = AlertPersistence(db_path=db_path, max_alerts=100)
+        persistence.initialize()
+
+        alert = Alert(
+            alert_id=uuid4(),
+            title="Test",
+            description="Desc",
+            severity=Severity.HIGH,
+            source="test",
+        )
+        persistence.save_alert(alert)
+        persistence.update_lifecycle(alert.alert_id, "ACKNOWLEDGED")
+
+        result = persistence.list_all()
+        assert len(result.alerts) == 1
+        assert result.alerts[0].lifecycle_state == AlertLifecycleState.ACKNOWLEDGED
+
+    def test_list_all_no_persistence_writes(self, initialized_persistence: AlertPersistence) -> None:
+        """list_all does not modify the database."""
+        alert = Alert(
+            alert_id=uuid4(),
+            title="Test",
+            description="Desc",
+            severity=Severity.LOW,
+            source="test",
+        )
+        initialized_persistence.save_alert(alert)
+
+        # Call list_all multiple times
+        for _ in range(5):
+            result = initialized_persistence.list_all()
+            assert len(result.alerts) == 1
+
+        # Count should still be 1
+        result = initialized_persistence.list_all()
+        assert len(result.alerts) == 1
+
+    def test_list_all_respects_retention(self, tmp_path: Path) -> None:
+        """list_all returns only retained alerts after eviction."""
+        db_path = tmp_path / "retention.db"
+        persistence = AlertPersistence(db_path=db_path, max_alerts=5)
+        persistence.initialize()
+
+        # Save 10 alerts
+        for i in range(10):
+            alert = Alert(
+                alert_id=uuid4(),
+                title=f"Alert {i}",
+                description="Desc",
+                severity=Severity.LOW,
+                source="test",
+                created_at=datetime(2026, 1, 1, 10, i, 0, tzinfo=UTC),
+            )
+            persistence.save_alert(alert)
+
+        result = persistence.list_all()
+        assert len(result.alerts) == 5
+        assert result.status == AlertPersistenceStatus.AVAILABLE
+
+    def test_list_all_restart_persistence(self, tmp_path: Path) -> None:
+        """list_all returns same data after restart."""
+        db_path = tmp_path / "restart.db"
+
+        # First instance
+        persistence1 = AlertPersistence(db_path=db_path, max_alerts=100)
+        persistence1.initialize()
+        for i in range(10):
+            alert = Alert(
+                alert_id=uuid4(),
+                title=f"Alert {i}",
+                description="Desc",
+                severity=Severity.LOW,
+                source="test",
+            )
+            persistence1.save_alert(alert)
+        persistence1.close()
+
+        # Second instance (simulating restart)
+        persistence2 = AlertPersistence(db_path=db_path, max_alerts=100)
+        persistence2.initialize()
+
+        result = persistence2.list_all()
+        assert len(result.alerts) == 10
+        assert result.status == AlertPersistenceStatus.AVAILABLE
+        persistence2.close()
+
+
 # ── Close Tests ───────────────────────────────────────────────────────────────
 
 
