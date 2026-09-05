@@ -101,6 +101,11 @@ behavior:
   max_value_length: 256
   stale_timeout_hours: 24
 
+alert_persistence:
+  enabled: false
+  db_path: "data/alerts.db"
+  max_alerts: 10000
+
 baseline:
   enabled: true
   maturity_min_observations: 20

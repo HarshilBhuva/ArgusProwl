@@ -15,6 +15,7 @@ from app.logging.logger_factory import LoggerFactory
 from app.constants.log_names import LogName
 
 if TYPE_CHECKING:
+    from app.alerting.alert_persistence import AlertPersistence
     from app.constants.lifecycle import AlertLifecycleState
     from app.constants.priority import AlertPriority
     from app.constants.severity import Severity
@@ -36,18 +37,21 @@ class AlertManager:
         self,
         deduplication_engine: AlertDeduplicationEngine | None = None,
         alert_queue: AlertQueue | None = None,
+        alert_persistence: "AlertPersistence | None" = None,
     ) -> None:
         """Initialize alert manager.
 
         Args:
             deduplication_engine: Optional deduplication engine for filtering.
             alert_queue: Optional alert queue for operational views.
+            alert_persistence: Optional persistence layer for durable storage.
         """
         self._providers: dict[str, AlertProvider] = {}
         self._total_alerts_dispatched = 0
         self._total_delivery_failures = 0
         self._deduplication_engine = deduplication_engine
         self._alert_queue = alert_queue
+        self._alert_persistence = alert_persistence
         self._queue_dropped = 0
         self._last_queue_full_log_time = 0.0
         self._logger = LoggerFactory.get_logger(LogName.ALERT)
@@ -117,6 +121,13 @@ class AlertManager:
                         self._queue_dropped
                     )
                     self._last_queue_full_log_time = now
+
+        # Attempt persistence (non-blocking, failure is logged but not fatal)
+        if self._alert_persistence is not None:
+            try:
+                self._alert_persistence.save_alert(alert)
+            except Exception as exc:
+                self._logger.warning("Failed to persist alert %s: %s", alert.alert_id, exc)
 
         results: dict[str, bool] = {}
 

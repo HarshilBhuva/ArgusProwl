@@ -1678,3 +1678,40 @@ class TestDeterministicImmutableOutput:
 
         # Critical invariant: no query != empty query
         assert unsupported.get_source_status("alerts") != available.get_source_status("alerts")
+
+    def test_degraded_status_exists_in_enum(self) -> None:
+        """SourceStatus.DEGRADED exists and has correct value."""
+        assert hasattr(SourceStatus, "DEGRADED")
+        assert SourceStatus.DEGRADED.value == "DEGRADED"
+
+    def test_degraded_status_distinguishes_from_available(self) -> None:
+        """DEGRADED is distinct from AVAILABLE - partial evidence vs complete."""
+        degraded = EntityInvestigationContext(
+            entity_type="host",
+            entity_id="server01",
+            annotation_key="entity:host:server01",
+            correlation_key="server01:*",
+            source_status=(
+                ("alerts", SourceStatus.DEGRADED),
+                ("behavior", SourceStatus.AVAILABLE),
+                ("annotations", SourceStatus.AVAILABLE),
+                ("incident", SourceStatus.AVAILABLE),
+            ),
+        )
+        available = EntityInvestigationContext(
+            entity_type="host",
+            entity_id="server01",
+            annotation_key="entity:host:server01",
+            correlation_key="server01:*",
+            source_status=(
+                ("alerts", SourceStatus.AVAILABLE),
+                ("behavior", SourceStatus.AVAILABLE),
+                ("annotations", SourceStatus.AVAILABLE),
+                ("incident", SourceStatus.AVAILABLE),
+            ),
+        )
+
+        # Both can have alerts
+        assert degraded.get_source_status("alerts") == SourceStatus.DEGRADED
+        assert available.get_source_status("alerts") == SourceStatus.AVAILABLE
+        assert degraded.get_source_status("alerts") != available.get_source_status("alerts")

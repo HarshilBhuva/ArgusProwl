@@ -286,6 +286,21 @@ class AnalystAnnotationConfig:
 
 
 @dataclass(slots=True)
+class AlertPersistenceConfig:
+    """Alert persistence configuration.
+
+    Attributes:
+        enabled: Whether to persist alerts to SQLite.
+        db_path: Path to the SQLite database file.
+        max_alerts: Maximum number of alerts to retain.
+    """
+
+    enabled: bool = False
+    db_path: str = "data/alerts.db"
+    max_alerts: int = 10_000
+
+
+@dataclass(slots=True)
 class AppConfiguration:
     """Top-level application configuration container.
 
@@ -313,6 +328,7 @@ class AppConfiguration:
     baseline: BaselineConfig = field(default_factory=BaselineConfig)
     behavior_persistence: BehaviorPersistenceConfig = field(default_factory=BehaviorPersistenceConfig)
     analyst_annotations: AnalystAnnotationConfig = field(default_factory=AnalystAnnotationConfig)
+    alert_persistence: AlertPersistenceConfig = field(default_factory=AlertPersistenceConfig)
     sysmon: SysmonConfig = field(default_factory=SysmonConfig)
     windows_event_log: WindowsEventLogConfig = field(default_factory=WindowsEventLogConfig)
     linux_audit: LinuxAuditConfig = field(default_factory=LinuxAuditConfig)

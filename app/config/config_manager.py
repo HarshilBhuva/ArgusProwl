@@ -26,6 +26,7 @@ from app.models.configuration import (
     LinuxAuditConfig,
     LoggingConfig,
     StorageConfig,
+    AlertPersistenceConfig,
 )
 
 
@@ -235,6 +236,15 @@ class ConfigManager:
             max_total_annotations=annotation_data.get("max_total_annotations", 10000),
         )
 
+        # Alert persistence configuration (Phase 5.4.1)
+        from app.models.configuration import AlertPersistenceConfig
+        alert_persistence_data = raw.get("alert_persistence", {})
+        alert_persistence_cfg = AlertPersistenceConfig(
+            enabled=alert_persistence_data.get("enabled", False),
+            db_path=alert_persistence_data.get("db_path", "data/alerts.db"),
+            max_alerts=int(alert_persistence_data.get("max_alerts", 10_000)),
+        )
+
         self._config = AppConfiguration(
             app_name=raw.get("app_name", "Threat Hunter"),
             debug=raw.get("debug", False),
@@ -249,6 +259,7 @@ class ConfigManager:
             baseline=baseline_cfg,
             behavior_persistence=persistence_cfg,
             analyst_annotations=annotation_cfg,
+            alert_persistence=alert_persistence_cfg,
             sysmon=sysmon_cfg,
             windows_event_log=windows_cfg,
             linux_audit=audit_cfg,

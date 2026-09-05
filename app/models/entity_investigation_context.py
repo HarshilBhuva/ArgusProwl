@@ -29,6 +29,8 @@ class SourceStatus(str, Enum):
 
     Semantics:
         AVAILABLE: Source was queried and responded (data may still be empty).
+        DEGRADED: Source responded but evidence may be incomplete or
+                  durability/evidence integrity is impaired.
         UNAVAILABLE: Source could not be reached or returned a recoverable error.
         UNSUPPORTED: Source was not queried because the entity type is unsupported.
 
@@ -38,6 +40,8 @@ class SourceStatus(str, Enum):
 
     #: Source returned data (possibly empty — use count fields to distinguish)
     AVAILABLE = "AVAILABLE"
+    #: Source responded but evidence may be incomplete or integrity is impaired
+    DEGRADED = "DEGRADED"
     #: Source could not be reached or returned a recoverable error
     UNAVAILABLE = "UNAVAILABLE"
     #: Source was not queried because entity type is not supported

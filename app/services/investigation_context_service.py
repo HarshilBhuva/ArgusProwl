@@ -50,6 +50,7 @@ from app.models.entity_investigation_context import (
 )
 
 if TYPE_CHECKING:
+    from app.alerting.alert_persistence import AlertPersistence
     from app.models.incident import Incident
 
 logger = logging.getLogger(__name__)
@@ -107,6 +108,7 @@ class InvestigationContextService:
         behavior_query_service: AnalystBehaviorQueryService,
         annotation_service: AnalystAnnotationService,
         incident_service: IncidentService,
+        alert_persistence: "AlertPersistence | None" = None,
     ) -> None:
         """Initialize investigation context service.
 
@@ -115,11 +117,13 @@ class InvestigationContextService:
             behavior_query_service: AnalystBehaviorQueryService for behavior.
             annotation_service: AnalystAnnotationService for annotations.
             incident_service: IncidentService for incident lookup.
+            alert_persistence: Optional AlertPersistence for historical alerts.
         """
         self._alert_queue = alert_queue
         self._behavior_service = behavior_query_service
         self._annotation_service = annotation_service
         self._incident_service = incident_service
+        self._alert_persistence = alert_persistence
 
     # ------------------------------------------------------------------
     # Public API
@@ -282,11 +286,12 @@ class InvestigationContextService:
     ) -> tuple[list[Alert], SourceStatus]:
         """Get recent alerts for an entity using correlation key.
 
-        Uses AlertQueue.list_by_entity() which applies the established
-        EntityCorrelationService precedence rules internally.
+        Queries both AlertQueue (in-memory) and AlertPersistence (historical)
+        and deduplicates by alert_id.
 
         Source failure semantics:
             - AlertQueueError (queue full, not found, corrupted): UNAVAILABLE
+            - AlertPersistence failures: logged, status reflects persistence state
             - Unexpected errors (RuntimeError, etc.): propagate
 
         Args:
@@ -296,15 +301,75 @@ class InvestigationContextService:
             Tuple of (list of alerts, source status).
         """
         try:
-            alerts = self._alert_queue.list_by_entity(correlation_key, sort=True)
-            return alerts[:_MAX_ALERTS], SourceStatus.AVAILABLE
+            queue_alerts = self._alert_queue.list_by_entity(correlation_key, sort=True)
+            queue_failed = False
         except AlertQueueError as exc:
             logger.warning(
                 "AlertQueue source failure for entity '%s': %s",
                 correlation_key,
                 exc,
             )
-            return [], SourceStatus.UNAVAILABLE
+            queue_alerts = []
+            queue_failed = True
+
+        persistence_alerts: list[Alert] = []
+        persistence_status = SourceStatus.AVAILABLE
+
+        if self._alert_persistence is not None:
+            try:
+                result = self._alert_persistence.list_by_entity(correlation_key, limit=_MAX_ALERTS)
+                persistence_alerts = list(result.alerts)
+                # Map persistence status to SourceStatus
+                from app.alerting.alert_persistence import AlertPersistenceStatus
+                if result.status == AlertPersistenceStatus.UNAVAILABLE:
+                    persistence_status = SourceStatus.UNAVAILABLE
+                elif result.status == AlertPersistenceStatus.DEGRADED:
+                    persistence_status = SourceStatus.DEGRADED
+                else:
+                    persistence_status = SourceStatus.AVAILABLE
+            except Exception as exc:
+                logger.warning(
+                    "AlertPersistence source failure for entity '%s': %s",
+                    correlation_key,
+                    exc,
+                )
+                persistence_status = SourceStatus.UNAVAILABLE
+                persistence_alerts = []
+        else:
+            # No persistence layer configured - if queue failed, status is UNAVAILABLE
+            if queue_failed:
+                persistence_status = SourceStatus.UNAVAILABLE
+
+        # Deduplicate by alert_id, preferring queue alerts (most recent state)
+        seen_ids: set[str] = set()
+        all_alerts: list[Alert] = []
+
+        for alert in queue_alerts:
+            alert_id_str = str(alert.alert_id)
+            if alert_id_str not in seen_ids:
+                seen_ids.add(alert_id_str)
+                all_alerts.append(alert)
+
+        for alert in persistence_alerts:
+            alert_id_str = str(alert.alert_id)
+            if alert_id_str not in seen_ids:
+                seen_ids.add(alert_id_str)
+                all_alerts.append(alert)
+
+        # Determine overall status
+        if queue_failed:
+            if persistence_status == SourceStatus.DEGRADED:
+                overall_status = SourceStatus.DEGRADED
+            else:
+                overall_status = SourceStatus.UNAVAILABLE
+        elif persistence_status == SourceStatus.UNAVAILABLE:
+            overall_status = SourceStatus.UNAVAILABLE
+        elif persistence_status == SourceStatus.DEGRADED:
+            overall_status = SourceStatus.DEGRADED
+        else:
+            overall_status = SourceStatus.AVAILABLE
+
+        return all_alerts[:_MAX_ALERTS], overall_status
 
     # ------------------------------------------------------------------
     # Behavior Lookup

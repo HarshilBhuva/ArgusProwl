@@ -44,6 +44,7 @@ from app.behavior.entity_behavior_service import EntityBehaviorService
 from app.behavior.entity_behavior_persistence import EntityBehaviorPersistence
 from app.behavior.analyst_annotation_service import AnalystAnnotationService
 from app.behavior.analyst_annotation_persistence import AnalystAnnotationPersistence
+from app.alerting.alert_persistence import AlertPersistence
 from threading import Thread, Event
 import queue
 import time
@@ -101,6 +102,12 @@ class Application:
                     behavior_service.persist_state()
             except Exception:
                 pass  # Persistence not available or already down – proceed.
+            # Close alert persistence if enabled
+            try:
+                alert_persistence = self._container.resolve(AlertPersistence)
+                alert_persistence.close()
+            except Exception:
+                pass  # Not registered or already closed
         finally:
             # Wait for the processing thread to drain and exit.
             if self._processing_thread is not None and self._processing_thread.is_alive():
@@ -180,11 +187,22 @@ class Application:
             ),
         )
         # Register AlertManager with queue dependency
+        alert_persistence: AlertPersistence | None = None
+        alert_persistence_cfg = self._config.alert_persistence
+        if alert_persistence_cfg.enabled:
+            alert_persistence = AlertPersistence(
+                db_path=alert_persistence_cfg.db_path,
+                max_alerts=alert_persistence_cfg.max_alerts,
+            )
+            alert_persistence.initialize()
+            self._logger.info("Alert persistence enabled at %s", alert_persistence_cfg.db_path)
+
         self._container.register_singleton(
             AlertManager,
             lambda: AlertManager(
                 deduplication_engine=self._container.resolve(AlertDeduplicationEngine),
                 alert_queue=self._container.resolve(AlertQueue),
+                alert_persistence=alert_persistence,
             ),
         )
         # Phase 4.6D: Register ContextualIntelligenceService
@@ -279,6 +297,7 @@ class Application:
                 behavior_query_service=analyst_behavior_service,
                 annotation_service=self._container.resolve(AnalystAnnotationService),
                 incident_service=self._container.resolve(IncidentService),
+                alert_persistence=alert_persistence,
             ),
         )
 
