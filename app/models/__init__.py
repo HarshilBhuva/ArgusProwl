@@ -12,6 +12,10 @@ from app.models.context import (
     ThreatIntelVerdict,
 )
 from app.models.detection_result import DetectionResult
+from app.models.entity_investigation_context import (
+    EntityInvestigationContext,
+    SourceStatus,
+)
 from app.models.event import Event
 from app.models.incident import Incident, IncidentStatus
 from app.models.metadata import Metadata
@@ -27,6 +31,7 @@ __all__ = [
     "ContextualAssessment",
     "DetectionResult",
     "EntityContext",
+    "EntityInvestigationContext",
     "EvidenceType",
     "Event",
     "FusionEvidence",
@@ -36,6 +41,7 @@ __all__ = [
     "MetricsSnapshot",
     "NormalizedEvent",
     "PrevalenceResult",
+    "SourceStatus",
     "SystemStatus",
     "ThreatIntelReputation",
     "ThreatIntelVerdict",

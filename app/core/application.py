@@ -263,6 +263,25 @@ class Application:
             ),
         )
 
+        # Phase 5.3: Register InvestigationContextService
+        from app.services.investigation_context_service import InvestigationContextService
+        from app.behavior.analyst_behavior_query_service import AnalystBehaviorQueryService
+
+        # Create analyst behavior query service wrapping EntityBehaviorService
+        analyst_behavior_service = AnalystBehaviorQueryService(
+            behavior_service=behavior_service,
+        )
+
+        self._container.register_singleton(
+            InvestigationContextService,
+            lambda: InvestigationContextService(
+                alert_queue=self._container.resolve(AlertQueue),
+                behavior_query_service=analyst_behavior_service,
+                annotation_service=self._container.resolve(AnalystAnnotationService),
+                incident_service=self._container.resolve(IncidentService),
+            ),
+        )
+
         # Phase 4.3: Register beaconing detector if temporal is enabled
         if temporal_cfg.enabled:
             self._container.register_singleton(
