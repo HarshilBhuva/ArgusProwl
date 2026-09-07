@@ -301,6 +301,24 @@ class AlertPersistenceConfig:
 
 
 @dataclass(slots=True)
+class AttckConfig:
+    """ATT&CK knowledge layer configuration.
+
+    Attributes:
+        enabled: Whether the ATT&CK knowledge service is active.
+            When False, core detection continues normally and all
+            ATT&CK lookups return None.
+        snapshot_path: Path to the current ATT&CK snapshot file.
+        previous_snapshot_path: Path to the previous known-good snapshot.
+            If empty, derived automatically from snapshot_path.
+    """
+
+    enabled: bool = False
+    snapshot_path: str = "data/attck_snapshot.json"
+    previous_snapshot_path: str = ""
+
+
+@dataclass(slots=True)
 class AppConfiguration:
     """Top-level application configuration container.
 
@@ -329,6 +347,7 @@ class AppConfiguration:
     behavior_persistence: BehaviorPersistenceConfig = field(default_factory=BehaviorPersistenceConfig)
     analyst_annotations: AnalystAnnotationConfig = field(default_factory=AnalystAnnotationConfig)
     alert_persistence: AlertPersistenceConfig = field(default_factory=AlertPersistenceConfig)
+    attck: AttckConfig = field(default_factory=AttckConfig)
     sysmon: SysmonConfig = field(default_factory=SysmonConfig)
     windows_event_log: WindowsEventLogConfig = field(default_factory=WindowsEventLogConfig)
     linux_audit: LinuxAuditConfig = field(default_factory=LinuxAuditConfig)

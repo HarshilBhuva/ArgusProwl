@@ -50,6 +50,7 @@ class ConfigValidator:
         self._validate_behavior_persistence_section(config.get("behavior_persistence", {}))
         self._validate_analyst_annotations_section(config.get("analyst_annotations", {}))
         self._validate_alert_persistence_section(config.get("alert_persistence", {}))
+        self._validate_attck_section(config.get("attck", {}))
 
     def _validate_app_section(self, config: dict[str, Any]) -> None:
         app_name = config.get("app_name")
@@ -399,6 +400,18 @@ class ConfigValidator:
         max_alerts = persistence.get("max_alerts", 10_000)
         if not isinstance(max_alerts, int) or max_alerts <= 0:
             raise ValidationError("alert_persistence.max_alerts must be a positive integer.")
+
+    def _validate_attck_section(self, attck: Any) -> None:
+        if not isinstance(attck, dict):
+            raise ValidationError("attck section must be a dictionary.")
+        if not isinstance(attck.get("enabled", False), bool):
+            raise ValidationError("attck.enabled must be a boolean.")
+        snapshot_path = attck.get("snapshot_path", "data/attck_snapshot.json")
+        if not is_non_empty_string(snapshot_path):
+            raise ValidationError("attck.snapshot_path must be a non-empty string.")
+        previous_path = attck.get("previous_snapshot_path", "")
+        if previous_path is not None and not isinstance(previous_path, str):
+            raise ValidationError("attck.previous_snapshot_path must be a string.")
 
     def _validate_event_count_correlation_section(self, event_count_corr: Any) -> None:
         if not isinstance(event_count_corr, dict):

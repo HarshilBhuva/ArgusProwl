@@ -122,6 +122,11 @@ class ConfigLoader:
                     "USER_END",
                 ],
             },
+            "attck": {
+                "enabled": False,
+                "snapshot_path": "data/attck_snapshot.json",
+                "previous_snapshot_path": "",
+            },
         }
 
     def load_from_yaml(self, path: str | Path) -> dict[str, Any]:

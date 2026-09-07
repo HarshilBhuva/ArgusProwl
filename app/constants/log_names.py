@@ -26,4 +26,5 @@ class LogName:
     INGESTION: str = "threat_hunter.ingestion"
     COLLECTOR: str = "threat_hunter.collector"
     COLLECTOR_MANAGER: str = "threat_hunter.collector.manager"
+    ATTCK: str = "threat_hunter.attck"
 

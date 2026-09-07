@@ -292,6 +292,24 @@ class Application:
             ),
         )
 
+        # Phase 6.1: Register ATT&CK knowledge service (optional, disabled by default)
+        attck_cfg = self._config.attck
+        if attck_cfg.enabled:
+            from app.attck.knowledge_service import AttckKnowledgeService
+
+            self._container.register_singleton(
+                AttckKnowledgeService,
+                lambda: AttckKnowledgeService(
+                    snapshot_path=attck_cfg.snapshot_path,
+                    previous_snapshot_path=attck_cfg.previous_snapshot_path or None,
+                    enabled=attck_cfg.enabled,
+                ),
+            )
+            self._logger.info(
+                "ATT&CK knowledge service enabled at %s",
+                attck_cfg.snapshot_path,
+            )
+
         # Phase 5.3: Register InvestigationContextService
         from app.services.investigation_context_service import InvestigationContextService
         from app.behavior.analyst_behavior_query_service import AnalystBehaviorQueryService

@@ -27,6 +27,7 @@ from app.models.configuration import (
     LoggingConfig,
     StorageConfig,
     AlertPersistenceConfig,
+    AttckConfig,
 )
 
 
@@ -245,6 +246,14 @@ class ConfigManager:
             max_alerts=int(alert_persistence_data.get("max_alerts", 10_000)),
         )
 
+        # ATT&CK knowledge configuration (Phase 6.1)
+        attck_data = raw.get("attck", {})
+        attck_cfg = AttckConfig(
+            enabled=attck_data.get("enabled", False),
+            snapshot_path=attck_data.get("snapshot_path", "data/attck_snapshot.json"),
+            previous_snapshot_path=attck_data.get("previous_snapshot_path", ""),
+        )
+
         self._config = AppConfiguration(
             app_name=raw.get("app_name", "Threat Hunter"),
             debug=raw.get("debug", False),
@@ -252,6 +261,7 @@ class ConfigManager:
             logging=logging_cfg,
             storage=storage_cfg,
             events=events_cfg,
+            attck=attck_cfg,
             ingestion=ingestion_cfg,
             reliability=reliability_cfg,
             temporal=temporal_cfg,
