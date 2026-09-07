@@ -164,6 +164,8 @@ class AlertQueue:
         rule_id: str | None = None,
         host: str | None = None,
         lifecycle_state: AlertLifecycleState | None = None,
+        entity_key: str | None = None,
+        incident_id: str | None = None,
         sort: bool = True,
     ) -> list[Alert]:
         """Return a filtered, sorted view of the queued alerts.
@@ -178,6 +180,8 @@ class AlertQueue:
             rule_id: Keep alerts whose metadata rule_id matches.
             host: Keep alerts whose entity_context.host matches.
             lifecycle_state: Keep alerts with this lifecycle state.
+            entity_key: Keep alerts whose canonical entity key matches.
+            incident_id: Keep alerts whose incident_id matches (as string).
             sort: If ``True`` (default), apply :func:`sort_alerts` for
                 deterministic ordering. If ``False``, return alerts in
                 insertion order after filtering.
@@ -195,6 +199,8 @@ class AlertQueue:
             rule_id=rule_id,
             host=host,
             lifecycle_state=lifecycle_state,
+            entity_key=entity_key,
+            incident_id=incident_id,
         )
         if sort:
             return sort_alerts(filtered)

@@ -45,6 +45,7 @@ from app.behavior.entity_behavior_persistence import EntityBehaviorPersistence
 from app.behavior.analyst_annotation_service import AnalystAnnotationService
 from app.behavior.analyst_annotation_persistence import AnalystAnnotationPersistence
 from app.alerting.alert_persistence import AlertPersistence
+from app.services.alert_search_service import AlertSearchService
 from threading import Thread, Event
 import queue
 import time
@@ -203,6 +204,16 @@ class Application:
                 deduplication_engine=self._container.resolve(AlertDeduplicationEngine),
                 alert_queue=self._container.resolve(AlertQueue),
                 alert_persistence=alert_persistence,
+                alert_search_service=self._container.resolve(AlertSearchService) if alert_persistence is not None else None,
+            ),
+        )
+        # Phase 5.5: Register AlertSearchService
+        self._container.register_singleton(
+            AlertSearchService,
+            lambda: AlertSearchService(
+                alert_queue=self._container.resolve(AlertQueue),
+                alert_persistence=alert_persistence,
+                entity_correlation_service=self._container.resolve(EntityCorrelationService),
             ),
         )
         # Phase 4.6D: Register ContextualIntelligenceService

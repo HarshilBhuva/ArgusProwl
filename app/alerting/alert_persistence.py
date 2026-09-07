@@ -662,7 +662,7 @@ class AlertPersistence:
         data = json.loads(payload)
         return Alert.from_dict(data)
 
-    def _compute_entity_key(self, alert: Alert) -> str | None:
+    def _compute_entity_key(self, alert: Alert) -> str:
         """Compute canonical entity key from alert.
 
         Reuses the same logic as EntityCorrelationService.
@@ -671,7 +671,7 @@ class AlertPersistence:
             alert: The alert to compute the entity key for.
 
         Returns:
-            Canonical entity key string, or None if not computable.
+            Canonical entity key string.
         """
         entity_context = alert.entity_context or {}
 

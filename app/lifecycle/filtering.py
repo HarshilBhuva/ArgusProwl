@@ -20,6 +20,8 @@ def filter_alerts(
     rule_id: str | None = None,
     host: str | None = None,
     lifecycle_state: AlertLifecycleState | None = None,
+    entity_key: str | None = None,
+    incident_id: str | None = None,
 ) -> list[Alert]:
     """Filter alerts by operational criteria.
 
@@ -34,6 +36,8 @@ def filter_alerts(
         host: Keep alerts whose entity_context.host matches this value.
         lifecycle_state: Keep alerts with this lifecycle state.
             Legacy alerts without lifecycle_state are treated as OPEN.
+        entity_key: Keep alerts whose canonical entity key matches.
+        incident_id: Keep alerts whose incident_id matches (as string).
 
     Returns:
         A new list containing only the alerts that match all active filters.
@@ -51,6 +55,10 @@ def filter_alerts(
         if not _matches_host(alert, host):
             continue
         if not _matches_lifecycle(alert, lifecycle_state):
+            continue
+        if not _matches_entity_key(alert, entity_key):
+            continue
+        if not _matches_incident_id(alert, incident_id):
             continue
         result.append(alert)
 
@@ -115,3 +123,19 @@ def _matches_lifecycle(alert: Alert, lifecycle_state: AlertLifecycleState | None
     if alert_state is None:
         alert_state = AlertLifecycleState.OPEN
     return alert_state == lifecycle_state
+
+
+def _matches_entity_key(alert: Alert, entity_key: str | None) -> bool:
+    """Check if alert matches the given canonical entity key."""
+    if entity_key is None:
+        return True
+    from app.correlation.entity_correlation_service import EntityCorrelationService
+    return EntityCorrelationService._compute_entity_key(alert) == entity_key
+
+
+def _matches_incident_id(alert: Alert, incident_id: str | None) -> bool:
+    """Check if alert matches the given incident ID."""
+    if incident_id is None:
+        return True
+    alert_incident = str(alert.incident_id) if alert.incident_id else None
+    return alert_incident == incident_id

@@ -19,6 +19,7 @@ if TYPE_CHECKING:
     from app.constants.lifecycle import AlertLifecycleState
     from app.constants.priority import AlertPriority
     from app.constants.severity import Severity
+    from app.services.alert_search_service import AlertSearchResult
 
 
 class AlertManager:
@@ -38,6 +39,7 @@ class AlertManager:
         deduplication_engine: AlertDeduplicationEngine | None = None,
         alert_queue: AlertQueue | None = None,
         alert_persistence: "AlertPersistence | None" = None,
+        alert_search_service: "AlertSearchService | None" = None,
     ) -> None:
         """Initialize alert manager.
 
@@ -45,6 +47,7 @@ class AlertManager:
             deduplication_engine: Optional deduplication engine for filtering.
             alert_queue: Optional alert queue for operational views.
             alert_persistence: Optional persistence layer for durable storage.
+            alert_search_service: Optional unified search service.
         """
         self._providers: dict[str, AlertProvider] = {}
         self._total_alerts_dispatched = 0
@@ -52,6 +55,7 @@ class AlertManager:
         self._deduplication_engine = deduplication_engine
         self._alert_queue = alert_queue
         self._alert_persistence = alert_persistence
+        self._alert_search_service = alert_search_service
         self._queue_dropped = 0
         self._last_queue_full_log_time = 0.0
         self._logger = LoggerFactory.get_logger(LogName.ALERT)
@@ -270,6 +274,8 @@ class AlertManager:
         rule_id: str | None = None,
         host: str | None = None,
         lifecycle_state: "AlertLifecycleState | None" = None,
+        entity_key: str | None = None,
+        incident_id: str | None = None,
         sort: bool = True,
     ) -> list[Alert]:
         """List alerts from the operational queue with optional filtering.
@@ -280,6 +286,8 @@ class AlertManager:
             rule_id: Filter by rule ID.
             host: Filter by host.
             lifecycle_state: Filter by lifecycle state.
+            entity_key: Filter by canonical entity key.
+            incident_id: Filter by incident ID (as string).
             sort: Apply deterministic sorting (default True).
 
         Returns:
@@ -293,7 +301,65 @@ class AlertManager:
             rule_id=rule_id,
             host=host,
             lifecycle_state=lifecycle_state,
+            entity_key=entity_key,
+            incident_id=incident_id,
             sort=sort,
+        )
+
+    def search_alerts(
+        self,
+        *,
+        limit: int = 100,
+        min_priority: "AlertPriority | None" = None,
+        min_severity: "Severity | None" = None,
+        rule_id: str | None = None,
+        host: str | None = None,
+        lifecycle_state: "AlertLifecycleState | None" = None,
+        entity_key: str | None = None,
+        incident_id: str | None = None,
+    ) -> "AlertSearchResult":
+        """Unified search across queue and persistence.
+
+        Args:
+            limit: Maximum number of alerts to return.
+            min_priority: Filter by minimum priority.
+            min_severity: Filter by minimum severity.
+            rule_id: Filter by rule ID.
+            host: Filter by host.
+            lifecycle_state: Filter by lifecycle state.
+            entity_key: Filter by canonical entity key.
+            incident_id: Filter by incident ID.
+
+        Returns:
+            AlertSearchResult with merged, filtered, sorted alerts.
+        """
+        if self._alert_search_service is not None:
+            return self._alert_search_service.search(
+                limit=limit,
+                min_priority=min_priority,
+                min_severity=min_severity,
+                rule_id=rule_id,
+                host=host,
+                lifecycle_state=lifecycle_state,
+                entity_key=entity_key,
+                incident_id=incident_id,
+            )
+
+        # Fallback: queue-only search wrapped in AlertSearchResult
+        alerts = self.list_alerts(
+            min_priority=min_priority,
+            min_severity=min_severity,
+            rule_id=rule_id,
+            host=host,
+            lifecycle_state=lifecycle_state,
+            entity_key=entity_key,
+            incident_id=incident_id,
+            sort=True,
+        )
+        from app.services.alert_search_service import AlertSearchResult, AlertSearchStatus
+        return AlertSearchResult(
+            alerts=tuple(alerts),
+            status=AlertSearchStatus.AVAILABLE,
         )
 
     def acknowledge_alert(self, alert_id: UUID) -> Alert:
