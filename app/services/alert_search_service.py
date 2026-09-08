@@ -3,13 +3,9 @@
 Merges alerts from AlertQueue (live operational view) and AlertPersistence
 (durable historical view) into a single bounded, deterministic search API.
 
-Phase 5.5 — Unified Alert Search Service:
-    - Unified search across queue + persistence
-    - Correct search-limit semantics (final limit after filtering and merge)
-    - Canonical entity_key semantics (single source of truth)
-    - Explicit conflict resolution between queue and persistence copies
-    - Bounded intermediate collections at every stage
-    - Read-only guarantee: no state modification
+ATT&CK search is a read-only filter over already-persisted/enriched
+``Alert.metadata["attck_observations"]``. It never creates or updates
+ATT&CK observations and never consults the ATT&CK network or knowledge store.
 """
 
 from __future__ import annotations
@@ -32,17 +28,18 @@ if TYPE_CHECKING:
     from app.correlation.entity_correlation_service import EntityCorrelationService
     from app.lifecycle.queue import AlertQueue
 
+from app.attck.mapping_registry import MappingType
+
 logger = logging.getLogger(__name__)
+
+_MAX_ATTCK_OBSERVATIONS = 256
+_MAX_ATTCK_FILTER_VALUE_LENGTH = 128
+_MAX_ATTCK_FILTER_VALUES = 32
+_MAX_ATTCK_STRING_LENGTH = 512
 
 
 class AlertSearchStatus(str, Enum):
-    """Status of an alert search operation.
-
-    Semantics:
-        AVAILABLE: Search completed successfully; results may be empty.
-        DEGRADED: Search completed but detected payload conflicts between
-                  queue and persistence copies.
-    """
+    """Status of an alert search operation."""
 
     AVAILABLE = "AVAILABLE"
     DEGRADED = "DEGRADED"
@@ -50,13 +47,7 @@ class AlertSearchStatus(str, Enum):
 
 @dataclass(frozen=True, slots=True)
 class AlertSearchResult:
-    """Result of an alert search operation.
-
-    Attributes:
-        alerts: Tuple of merged, filtered, sorted Alert objects.
-        status: Current search status.
-        reason: Optional explanation for DEGRADED status.
-    """
+    """Result of an alert search operation."""
 
     alerts: tuple[Alert, ...]
     status: AlertSearchStatus
@@ -66,20 +57,14 @@ class AlertSearchResult:
 class AlertSearchService:
     """Unified search service across AlertQueue and AlertPersistence.
 
-    Thread-safe. Search operations are read-only.
+    ATT&CK filters use only observations already attached to each alert by
+    the authoritative enrichment path. Ordinary and ATT&CK filters are ANDed.
+    Multiple values supplied for one ATT&CK dimension are ORed; dimensions are
+    ANDed. Matching is exact and never fuzzy.
 
-    The search pipeline:
-        1. Retrieve bounded queue snapshot (≤ max_size)
-        2. Apply filters to queue
-        3. Retrieve complete bounded persistence snapshot (≤ max_alerts)
-        4. Apply equivalent filters to persistence
-        5. Build bounded dictionaries keyed by alert_id
-        6. Merge queue + persistence (queue authoritative)
-        7. Detect immutable payload conflicts
-        8. Resolve conflicts (queue copy returned, DEGRADED status)
-        9. Sort using canonical sort_alerts()
-        10. Apply final caller limit
-        11. Return immutable AlertSearchResult
+    The queue/persistence pipeline remains bounded and unchanged:
+    queue snapshot -> filter -> persistence snapshot -> filter -> merge by ID
+    -> queue authoritative -> conflict detection -> deterministic sort -> limit.
     """
 
     def __init__(
@@ -88,13 +73,6 @@ class AlertSearchService:
         alert_persistence: AlertPersistence | None,
         entity_correlation_service: EntityCorrelationService,
     ) -> None:
-        """Initialize alert search service.
-
-        Args:
-            alert_queue: Optional alert queue for live operational view.
-            alert_persistence: Optional persistence layer for historical view.
-            entity_correlation_service: Canonical entity-key service.
-        """
         self._queue = alert_queue
         self._persistence = alert_persistence
         self._ecs = entity_correlation_service
@@ -110,35 +88,37 @@ class AlertSearchService:
         lifecycle_state: AlertLifecycleState | None = None,
         entity_key: str | None = None,
         incident_id: str | None = None,
+        technique_id: str | tuple[str, ...] | None = None,
+        subtechnique_id: str | tuple[str, ...] | None = None,
+        mapping_type: MappingType | str | tuple[MappingType | str, ...] | None = None,
+        tactic: str | tuple[str, ...] | None = None,
     ) -> AlertSearchResult:
-        """Search alerts across queue and persistence.
+        """Search queue and persistence using ordinary and ATT&CK filters.
 
-        Args:
-            limit: Maximum number of alerts to return. Must be a positive integer.
-            min_priority: Keep alerts with priority >= this value.
-            min_severity: Keep alerts with severity >= this value.
-            rule_id: Keep alerts whose metadata rule_id matches.
-            host: Keep alerts whose entity_context.host matches.
-            lifecycle_state: Keep alerts with this lifecycle state.
-            entity_key: Keep alerts whose canonical entity key matches.
-            incident_id: Keep alerts whose incident_id matches (as string).
+        ATT&CK filter dimensions are ANDed with each other and with ordinary
+        alert filters. Multiple values in a single dimension are ORed.
+        ``subtechnique_id`` is supported because CP6.3 observations represent
+        it explicitly when present.
 
-        Returns:
-            AlertSearchResult with merged, filtered, sorted alerts.
+        ATT&CK matching is exact. Technique/sub-technique identifiers are
+        normalized to uppercase because the existing ATT&CK ID contract is
+        uppercase; tactic is matched exactly as stored by CP6.3.
 
         Raises:
-            ValueError: If limit is not a positive integer.
+            ValueError: For invalid limits or ATT&CK filter values.
         """
-        # Validate limit independently
-        if not isinstance(limit, int) or limit <= 0:
+        if not isinstance(limit, int) or isinstance(limit, bool) or limit <= 0:
             raise ValueError(f"limit must be a positive integer, got {limit!r}")
 
-        # 1. Queue snapshot (bounded by max_size)
+        normalized_techniques = self._normalize_ids(technique_id, "technique_id")
+        normalized_subtechniques = self._normalize_ids(subtechnique_id, "subtechnique_id")
+        normalized_mapping_types = self._normalize_mapping_types(mapping_type)
+        normalized_tactics = self._normalize_strings(tactic, "tactic")
+
         queue_alerts: list[Alert] = []
         if self._queue is not None:
             queue_alerts = self._queue.list(sort=False)
 
-        # 2. Apply filters to queue
         queue_filtered = filter_alerts(
             queue_alerts,
             min_priority=min_priority,
@@ -149,16 +129,19 @@ class AlertSearchService:
             entity_key=entity_key,
             incident_id=incident_id,
         )
+        queue_filtered = self._filter_attck(
+            queue_filtered,
+            technique_ids=normalized_techniques,
+            subtechnique_ids=normalized_subtechniques,
+            mapping_types=normalized_mapping_types,
+            tactics=normalized_tactics,
+        )
 
-        # 3. Persistence snapshot (bounded by max_alerts, NOT by limit)
         persistence_alerts: list[Alert] = []
-        persistence_status = None
         if self._persistence is not None:
             persistence_result = self._persistence.list_all(limit=None)
             persistence_alerts = list(persistence_result.alerts)
-            persistence_status = persistence_result.status
 
-        # 4. Apply equivalent filters to persistence
         persistence_filtered = filter_alerts(
             persistence_alerts,
             min_priority=min_priority,
@@ -169,89 +152,180 @@ class AlertSearchService:
             entity_key=entity_key,
             incident_id=incident_id,
         )
+        persistence_filtered = self._filter_attck(
+            persistence_filtered,
+            technique_ids=normalized_techniques,
+            subtechnique_ids=normalized_subtechniques,
+            mapping_types=normalized_mapping_types,
+            tactics=normalized_tactics,
+        )
 
-        # 5. Build bounded dictionaries keyed by alert_id
-        queue_by_id: dict[str, Alert] = {}
-        for alert in queue_filtered:
-            queue_by_id[str(alert.alert_id)] = alert
+        queue_by_id = {str(alert.alert_id): alert for alert in queue_filtered}
+        persistence_by_id = {str(alert.alert_id): alert for alert in persistence_filtered}
 
-        persistence_by_id: dict[str, Alert] = {}
-        for alert in persistence_filtered:
-            persistence_by_id[str(alert.alert_id)] = alert
-
-        # 6. Merge (queue authoritative)
         merged: dict[str, Alert] = {}
         for alert_id, alert in persistence_by_id.items():
             merged[alert_id] = alert
         for alert_id, alert in queue_by_id.items():
             merged[alert_id] = alert
 
-        # 7. Detect immutable payload conflicts
         conflicts: list[str] = []
         for alert_id in queue_by_id:
             if alert_id in persistence_by_id:
-                queue_alert = queue_by_id[alert_id]
-                persistence_alert = persistence_by_id[alert_id]
-                if self._has_payload_conflict(queue_alert, persistence_alert):
+                if self._has_payload_conflict(queue_by_id[alert_id], persistence_by_id[alert_id]):
                     conflicts.append(alert_id)
 
-        # 8. Conflict resolution
         if conflicts:
-            logger.warning(
-                "Payload conflicts detected for alerts: %s",
-                ", ".join(conflicts),
-            )
+            logger.warning("Payload conflicts detected for alerts: %s", ", ".join(conflicts))
             return AlertSearchResult(
                 alerts=tuple(merged.values()),
                 status=AlertSearchStatus.DEGRADED,
                 reason="payload_conflict",
             )
 
-        # 9. Canonical sort
         sorted_alerts = sort_alerts(merged.values())
-
-        # 10. Apply final caller limit
-        final_alerts = sorted_alerts[:limit]
-
-        # 11. Return immutable result
         return AlertSearchResult(
-            alerts=tuple(final_alerts),
+            alerts=tuple(sorted_alerts[:limit]),
             status=AlertSearchStatus.AVAILABLE,
         )
 
     @staticmethod
-    def _has_payload_conflict(
-        queue_alert: Alert,
-        persistence_alert: Alert,
+    def _normalize_ids(
+        value: str | tuple[str, ...] | None,
+        field_name: str,
+    ) -> tuple[str, ...] | None:
+        if value is None:
+            return None
+        values = (value,) if isinstance(value, str) else value
+        if not isinstance(values, tuple) or not values or len(values) > _MAX_ATTCK_FILTER_VALUES:
+            raise ValueError(f"{field_name} must be a string or bounded tuple of strings")
+        normalized: list[str] = []
+        for item in values:
+            if not isinstance(item, str) or not item or len(item) > _MAX_ATTCK_FILTER_VALUE_LENGTH:
+                raise ValueError(f"Invalid {field_name} filter value")
+            normalized.append(item.upper())
+        return tuple(sorted(set(normalized)))
+
+    @staticmethod
+    def _normalize_strings(
+        value: str | tuple[str, ...] | None,
+        field_name: str,
+    ) -> tuple[str, ...] | None:
+        if value is None:
+            return None
+        values = (value,) if isinstance(value, str) else value
+        if not isinstance(values, tuple) or not values or len(values) > _MAX_ATTCK_FILTER_VALUES:
+            raise ValueError(f"{field_name} must be a string or bounded tuple of strings")
+        normalized: list[str] = []
+        for item in values:
+            if not isinstance(item, str) or not item or len(item) > _MAX_ATTCK_FILTER_VALUE_LENGTH:
+                raise ValueError(f"Invalid {field_name} filter value")
+            normalized.append(item)
+        return tuple(sorted(set(normalized)))
+
+    @staticmethod
+    def _normalize_mapping_types(
+        value: MappingType | str | tuple[MappingType | str, ...] | None,
+    ) -> tuple[MappingType, ...] | None:
+        if value is None:
+            return None
+        values = (value,) if isinstance(value, (MappingType, str)) else value
+        if not isinstance(values, tuple) or not values or len(values) > _MAX_ATTCK_FILTER_VALUES:
+            raise ValueError("mapping_type must be a valid enum value or bounded tuple")
+        result: list[MappingType] = []
+        for item in values:
+            try:
+                result.append(item if isinstance(item, MappingType) else MappingType(item.upper()))
+            except (AttributeError, ValueError) as exc:
+                raise ValueError(f"Invalid ATT&CK mapping_type filter value: {item!r}") from exc
+        return tuple(sorted(set(result), key=lambda item: item.value))
+
+    @classmethod
+    def _filter_attck(
+        cls,
+        alerts: list[Alert],
+        *,
+        technique_ids: tuple[str, ...] | None,
+        subtechnique_ids: tuple[str, ...] | None,
+        mapping_types: tuple[MappingType, ...] | None,
+        tactics: tuple[str, ...] | None,
+    ) -> list[Alert]:
+        if all(value is None for value in (technique_ids, subtechnique_ids, mapping_types, tactics)):
+            return alerts
+        return [
+            alert for alert in alerts
+            if cls._matches_attck_observations(
+                alert.metadata.get("attck_observations"),
+                technique_ids=technique_ids,
+                subtechnique_ids=subtechnique_ids,
+                mapping_types=mapping_types,
+                tactics=tactics,
+            )
+        ]
+
+    @staticmethod
+    def _matches_attck_observations(
+        raw_observations: object,
+        *,
+        technique_ids: tuple[str, ...] | None,
+        subtechnique_ids: tuple[str, ...] | None,
+        mapping_types: tuple[MappingType, ...] | None,
+        tactics: tuple[str, ...] | None,
     ) -> bool:
-        """Check if two alerts with the same ID have different immutable payloads.
+        if not isinstance(raw_observations, list):
+            return False
+        # CP6.3 observations are expected to be small. Cap malformed input so
+        # search can never turn an attacker-controlled metadata field into an
+        # unbounded operation.
+        observations = raw_observations[:_MAX_ATTCK_OBSERVATIONS]
+        if len(raw_observations) > _MAX_ATTCK_OBSERVATIONS:
+            observations = observations
 
-        Lifecycle state differences are NOT conflicts (lifecycle is mutable).
-        All other fields are compared for immutability.
+        for observation in observations:
+            if not isinstance(observation, dict):
+                continue
+            if any(
+                value is not None
+                and not AlertSearchService._observation_field_matches(
+                    observation, field_name, value
+                )
+                for field_name, value in (
+                    ("technique_id", technique_ids),
+                    ("subtechnique_id", subtechnique_ids),
+                    ("mapping_type", mapping_types),
+                    ("tactic", tactics),
+                )
+            ):
+                continue
+            return True
+        return False
 
-        Uses deterministic comparison (not Python's built-in hash()).
+    @staticmethod
+    def _observation_field_matches(
+        observation: dict[object, object],
+        field_name: str,
+        accepted_values: tuple[object, ...],
+    ) -> bool:
+        value = observation.get(field_name)
+        if field_name in {"technique_id", "subtechnique_id"}:
+            return isinstance(value, str) and value.upper() in accepted_values
+        if field_name == "mapping_type":
+            if not isinstance(value, str):
+                return False
+            try:
+                return MappingType(value.upper()) in accepted_values
+            except ValueError:
+                return False
+        if field_name == "tactic":
+            return isinstance(value, str) and len(value) <= _MAX_ATTCK_STRING_LENGTH and value in accepted_values
+        return False
 
-        Args:
-            queue_alert: The alert from the queue.
-            persistence_alert: The alert from persistence.
-
-        Returns:
-            True if there is an immutable payload conflict.
-        """
-        # Exclude lifecycle_state from comparison (it's mutable)
+    @staticmethod
+    def _has_payload_conflict(queue_alert: Alert, persistence_alert: Alert) -> bool:
         queue_dict = queue_alert.to_dict()
         persistence_dict = persistence_alert.to_dict()
-
-        # Remove lifecycle_state for comparison
         queue_dict.pop("lifecycle_state", None)
         persistence_dict.pop("lifecycle_state", None)
-
-        # Use deterministic comparison via SHA-256 of sorted JSON
-        queue_hash = hashlib.sha256(
-            str(sorted(queue_dict.items())).encode("utf-8")
-        ).hexdigest()
-        persistence_hash = hashlib.sha256(
-            str(sorted(persistence_dict.items())).encode("utf-8")
-        ).hexdigest()
-
+        queue_hash = hashlib.sha256(str(sorted(queue_dict.items())).encode("utf-8")).hexdigest()
+        persistence_hash = hashlib.sha256(str(sorted(persistence_dict.items())).encode("utf-8")).hexdigest()
         return queue_hash != persistence_hash
