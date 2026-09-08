@@ -46,6 +46,7 @@ from app.behavior.analyst_annotation_service import AnalystAnnotationService
 from app.behavior.analyst_annotation_persistence import AnalystAnnotationPersistence
 from app.alerting.alert_persistence import AlertPersistence
 from app.services.alert_search_service import AlertSearchService
+from app.attck.enrichment_service import AttckEnrichmentService
 from threading import Thread, Event
 import queue
 import time
@@ -205,6 +206,7 @@ class Application:
                 alert_queue=self._container.resolve(AlertQueue),
                 alert_persistence=alert_persistence,
                 alert_search_service=self._container.resolve(AlertSearchService) if alert_persistence is not None else None,
+                attck_enrichment_service=self._container.resolve(AttckEnrichmentService) if self._config.attck.enabled else None,
             ),
         )
         # Phase 5.5: Register AlertSearchService
@@ -315,7 +317,16 @@ class Application:
             )
             # Resolve immediately so an enabled deployment fails closed when
             # the authoritative mapping source or ATT&CK knowledge is invalid.
-            self._container.resolve(AttckMappingRegistry)
+            mapping_registry = self._container.resolve(AttckMappingRegistry)
+
+            self._container.register_singleton(
+                AttckEnrichmentService,
+                lambda: AttckEnrichmentService(
+                    knowledge_service=knowledge_service,
+                    mapping_registry=mapping_registry,
+                    detection_manager=self._container.resolve(DetectionManager),
+                ),
+            )
             self._logger.info("ATT&CK knowledge service and mapping registry enabled")
 
         # Phase 5.3: Register InvestigationContextService

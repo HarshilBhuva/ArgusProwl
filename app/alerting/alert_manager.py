@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     from app.constants.priority import AlertPriority
     from app.constants.severity import Severity
     from app.services.alert_search_service import AlertSearchResult
+    from app.attck.enrichment_service import AttckEnrichmentService
 
 
 class AlertManager:
@@ -40,6 +41,7 @@ class AlertManager:
         alert_queue: AlertQueue | None = None,
         alert_persistence: "AlertPersistence | None" = None,
         alert_search_service: "AlertSearchService | None" = None,
+        attck_enrichment_service: "AttckEnrichmentService | None" = None,
     ) -> None:
         """Initialize alert manager.
 
@@ -48,6 +50,7 @@ class AlertManager:
             alert_queue: Optional alert queue for operational views.
             alert_persistence: Optional persistence layer for durable storage.
             alert_search_service: Optional unified search service.
+            attck_enrichment_service: Optional ATT&CK enrichment service.
         """
         self._providers: dict[str, AlertProvider] = {}
         self._total_alerts_dispatched = 0
@@ -56,6 +59,7 @@ class AlertManager:
         self._alert_queue = alert_queue
         self._alert_persistence = alert_persistence
         self._alert_search_service = alert_search_service
+        self._attck_enrichment_service = attck_enrichment_service
         self._queue_dropped = 0
         self._last_queue_full_log_time = 0.0
         self._logger = LoggerFactory.get_logger(LogName.ALERT)
@@ -110,6 +114,10 @@ class AlertManager:
                 return {}
             assert decision.alert is not None
             alert = decision.alert
+
+        # Apply ATT&CK enrichment after decision finalization
+        if self._attck_enrichment_service is not None:
+            alert = self._attck_enrichment_service.enrich(alert)
 
         # Enqueue to operational view (non-blocking)
         if self._alert_queue is not None:

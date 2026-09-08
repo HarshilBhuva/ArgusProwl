@@ -52,6 +52,20 @@ class DetectionManager:
         """
         self._correlators.append(correlator)
 
+    def get_detector(self, name: str) -> Detector | None:
+        """Get a registered detector by name.
+
+        Args:
+            name: Detector name.
+
+        Returns:
+            Detector instance or None if not found.
+        """
+        try:
+            return self._registry.get(name)
+        except KeyError:
+            return None
+
     def process_feature_vector(self, feature_vector: FeatureVector) -> list[DetectionResult]:
         """Process a feature vector through all enabled detectors.
 
