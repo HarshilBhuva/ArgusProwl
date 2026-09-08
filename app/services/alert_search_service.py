@@ -11,6 +11,7 @@ ATT&CK observations and never consults the ATT&CK network or knowledge store.
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 from dataclasses import dataclass
 from enum import Enum
@@ -211,6 +212,6 @@ class AlertSearchService:
         persistence_dict = persistence_alert.to_dict()
         queue_dict.pop("lifecycle_state", None)
         persistence_dict.pop("lifecycle_state", None)
-        queue_hash = hashlib.sha256(str(sorted(queue_dict.items())).encode("utf-8")).hexdigest()
-        persistence_hash = hashlib.sha256(str(sorted(persistence_dict.items())).encode("utf-8")).hexdigest()
+        queue_hash = hashlib.sha256(json.dumps(queue_dict, sort_keys=True).encode("utf-8")).hexdigest()
+        persistence_hash = hashlib.sha256(json.dumps(persistence_dict, sort_keys=True).encode("utf-8")).hexdigest()
         return queue_hash != persistence_hash

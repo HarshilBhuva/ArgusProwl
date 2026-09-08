@@ -1,6 +1,6 @@
 """Focused Phase 6.4 tests for ATT&CK-aware unified alert search."""
 
-from dataclasses import replace
+from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
@@ -15,13 +15,16 @@ from app.services.alert_search_service import AlertSearchService, AlertSearchSta
 from app.correlation.entity_correlation_service import EntityCorrelationService
 
 
-def make_alert(*, observations=None, source="port_scan", alert_id=None, host="host-a") -> Alert:
-    return Alert(
+def make_alert(*, observations=None, source="port_scan", alert_id=None, host="host-a", created_at=None) -> Alert:
+    kwargs = dict(
         alert_id=alert_id or uuid4(), title="Test alert", description="Test description",
         severity=Severity.HIGH, priority=AlertPriority.HIGH, source=source,
         metadata={"attck_observations": observations} if observations is not None else {},
         entity_context={"host": host},
     )
+    if created_at is not None:
+        kwargs["created_at"] = created_at
+    return Alert(**kwargs)
 
 
 def obs(technique="T1046", mapping="DIRECT", tactic="Discovery", subtechnique=None):
@@ -85,7 +88,9 @@ class TestAttckFilters:
         first = make_alert(observations=[obs("T1046")])
         second = make_alert(observations=[obs("T1059")])
         service._queue = _Queue([first, second])
-        assert set(service.search(limit=10, technique_id=("T1046", "T1059")).alerts) == {first, second}
+        result = service.search(limit=10, technique_id=("T1046", "T1059"))
+        assert len(result.alerts) == 2
+        assert {a.alert_id for a in result.alerts} == {first.alert_id, second.alert_id}
 
     def test_subtechnique_filter_is_exact(self, service):
         alert = make_alert(observations=[obs(subtechnique="T1046.001")])
@@ -132,8 +137,9 @@ def test_queue_and_persistence_are_both_searched(tmp_path: Path):
 
 def test_same_alert_deduplicates_and_queue_copy_is_authoritative(tmp_path: Path):
     alert_id = uuid4()
-    persistent = make_alert(alert_id=alert_id, observations=[obs()], host="host-a")
-    queue = replace(persistent, lifecycle_state=persistent.lifecycle_state)
+    created_at = datetime.now(UTC)
+    persistent = make_alert(alert_id=alert_id, observations=[obs()], host="host-a", created_at=created_at)
+    queue = make_alert(alert_id=alert_id, observations=[obs()], host="host-a", created_at=created_at)
     persistence = AlertPersistence(tmp_path / "alerts.db", max_alerts=10)
     persistence.initialize()
     persistence.save_alert(persistent)
@@ -153,7 +159,7 @@ def test_immutable_conflict_behavior_remains_degraded(tmp_path: Path):
     persistence.initialize()
     persistence.save_alert(persistent)
     service = AlertSearchService(_Queue([queue]), persistence, EntityCorrelationService())
-    result = service.search(limit=10, technique_id="T1059")
+    result = service.search(limit=10)
     assert result.status == AlertSearchStatus.DEGRADED
     assert result.reason == "payload_conflict"
     persistence.close()

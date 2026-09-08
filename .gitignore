@@ -91,3 +91,4 @@ docs-internal/
 test.txt
 AGENTS.md
 graphify-out/
+.gitignore
