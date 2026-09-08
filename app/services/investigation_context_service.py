@@ -48,6 +48,7 @@ from app.models.entity_investigation_context import (
     _MAX_ALERTS,
     _MAX_ANNOTATIONS,
 )
+from app.services.attck_investigation_context_service import AttckInvestigationContextService
 
 if TYPE_CHECKING:
     from app.alerting.alert_persistence import AlertPersistence
@@ -124,6 +125,7 @@ class InvestigationContextService:
         self._annotation_service = annotation_service
         self._incident_service = incident_service
         self._alert_persistence = alert_persistence
+        self._attck_service = AttckInvestigationContextService()
 
     # ------------------------------------------------------------------
     # Public API
@@ -219,9 +221,40 @@ class InvestigationContextService:
             behavior_summary=tuple(behavior),
             annotations=tuple(annotations),
             incident=incident,
+            attck_context=tuple(self._aggregate_attck_context(alerts)),
             source_status=tuple(source_status),
         )
 
+    # ATT&CK Aggregation
+    # ------------------------------------------------------------------
+
+    def _aggregate_attck_context(
+        self,
+        alerts: list[Alert],
+    ) -> tuple:
+        """Aggregate ATT&CK observations from alerts into technique summaries.
+
+        This is a read-only operation that derives ATT&CK context from
+        observations already present on the Alert objects. It does not
+        perform a second alert scan, network access, or invoke enrichment.
+
+        Args:
+            alerts: List of alerts to aggregate ATT&CK observations from.
+
+        Returns:
+            Tuple of AttckTechniqueSummary instances.
+        """
+        try:
+            return self._attck_service.aggregate(tuple(alerts))
+        except Exception as exc:
+            logger.warning(
+                "ATT&CK aggregation failed for %d alerts: %s",
+                len(alerts),
+                exc,
+            )
+            return ()
+
+    # ------------------------------------------------------------------
     # ------------------------------------------------------------------
     # Input Validation
     # ------------------------------------------------------------------

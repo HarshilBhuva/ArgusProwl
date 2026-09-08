@@ -45,6 +45,51 @@ class AttckTechnique:
 
 
 @dataclass(frozen=True, slots=True)
+class AttckTechniqueSummary:
+    """Immutable analyst-facing ATT&CK technique summary.
+
+    Aggregates ATT&CK observations from multiple alerts into a bounded,
+    provenance-preserving summary for investigation context.
+
+    Attributes:
+        technique_id: ATT&CK technique ID (e.g., "T1046").
+        mapping_type: One of DIRECT/SUPPORTED/CONTEXTUAL.
+        technique_name: Human-readable technique name when available.
+        tactic: Associated tactic when available.
+        version: ATT&CK version this observation was recorded against.
+            Summaries are keyed by (technique_id, mapping_type, version);
+            observations recorded against different versions remain separate.
+        source_alert_ids: Bounded list of source alert IDs.
+        evidence_refs: Bounded list of evidence references.
+        rationale: Bounded rationale information where available.
+    """
+
+    technique_id: str
+    mapping_type: str
+    technique_name: str | None = None
+    tactic: str | None = None
+    version: str = ""
+    source_alert_ids: tuple[str, ...] = field(default_factory=tuple)
+    evidence_refs: tuple[dict, ...] = field(default_factory=tuple)
+    rationale: str | None = None
+
+    @property
+    def is_direct(self) -> bool:
+        """Whether this technique is directly observed."""
+        return self.mapping_type == "DIRECT"
+
+    @property
+    def is_supported(self) -> bool:
+        """Whether this technique is supporting evidence."""
+        return self.mapping_type == "SUPPORTED"
+
+    @property
+    def is_contextual(self) -> bool:
+        """Whether this technique is contextual only."""
+        return self.mapping_type == "CONTEXTUAL"
+
+
+@dataclass(frozen=True, slots=True)
 class AttckSnapshotMetadata:
     """Metadata about an imported ATT&CK snapshot.
 

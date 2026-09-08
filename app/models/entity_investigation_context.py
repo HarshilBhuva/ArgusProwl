@@ -11,6 +11,7 @@ from enum import Enum
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from app.attck.models import AttckTechniqueSummary
     from app.models.alert import Alert
     from app.models.incident import Incident
 
@@ -84,6 +85,7 @@ class EntityInvestigationContext:
     annotations: tuple[dict, ...] = field(default_factory=tuple)
     incident: "Incident | None" = None
     source_status: tuple[tuple[str, SourceStatus], ...] = field(default_factory=tuple)
+    attck_context: tuple["AttckTechniqueSummary", ...] = field(default_factory=tuple)
 
     @classmethod
     def empty(
@@ -122,6 +124,11 @@ class EntityInvestigationContext:
         return len(self.annotations)
 
     @property
+    def attck_technique_count(self) -> int:
+        """Number of ATT&CK technique summaries in this context."""
+        return len(self.attck_context)
+
+    @property
     def has_evidence(self) -> bool:
         """Whether this context has any evidence at all."""
         return bool(
@@ -129,6 +136,7 @@ class EntityInvestigationContext:
             or self.behavior_summary
             or self.annotations
             or self.incident
+            or self.attck_context
         )
 
     def get_source_status(self, source: str) -> SourceStatus:
