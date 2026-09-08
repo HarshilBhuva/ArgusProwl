@@ -34,6 +34,7 @@ _MAX_ATTCK_FILTER_VALUE_LENGTH = 128
 _MAX_ATTCK_FILTER_VALUES = 32
 _MAX_ATTCK_STRING_LENGTH = 512
 _OBSERVABLE_MAPPING_TYPES = frozenset({MappingType.DIRECT, MappingType.SUPPORTED, MappingType.CONTEXTUAL})
+logger = logging.getLogger(__name__)
 
 
 class AlertSearchStatus(str, Enum):
@@ -90,15 +91,6 @@ class AlertSearchService:
 
         ATT&CK filter dimensions are ANDed with each other and with ordinary
         alert filters. Multiple values in a single dimension are ORed.
-        ``subtechnique_id`` is supported because CP6.3 observations represent
-        it explicitly when present.
-
-        ATT&CK matching is exact. Technique/sub-technique identifiers are
-        normalized to uppercase because the ATT&CK ID contract is uppercase;
-        tactic is matched exactly as stored by CP6.3.
-
-        ``NONE`` is not an observable mapping type: CP6.3 does not emit an
-        observation for NONE mappings, so it is rejected rather than invented.
         """
         if not isinstance(limit, int) or isinstance(limit, bool) or limit <= 0:
             raise ValueError(f"limit must be a positive integer, got {limit!r}")
