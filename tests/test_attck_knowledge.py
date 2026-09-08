@@ -1426,6 +1426,106 @@ class TestReplacementFailure:
         # Status should remain AVAILABLE
         assert svc.get_status() == AttckKnowledgeStatus.AVAILABLE
 
+    def test_filesystem_failure_during_temp_to_current_rename(
+        self, temp_dir: Path
+    ) -> None:
+        """
+        Focused failure-path: temp→current rename fails after current→previous rotation.
+
+        Scenario:
+        - Valid current snapshot is installed (v13.0, technique T1046).
+        - No previous snapshot exists yet.
+        - A valid new snapshot (v14.0, technique T1071) is prepared and written
+          to a temp file.
+        - The current→previous rotation succeeds (current is now gone from its
+          original location; old data is at previous).
+        - The temp→current atomic rename then fails with OSError.
+
+        Expected outcomes:
+        1. import_snapshot raises (OSError propagated).
+        2. In-memory knowledge is unchanged — T1046 still works, T1071 not present.
+        3. The service's advertised status is still AVAILABLE (in-memory committed
+           state is unchanged because the exception fires before the memory commit).
+        4. The old snapshot data is recoverable on disk as the previous file.
+        5. The temp file is cleaned up (no orphan .attck_snapshot_* files).
+        6. A fresh service restart — seeing a missing current but valid previous —
+           recovers with DEGRADED status and serves T1046 from the old data.
+        """
+        snapshot_path = temp_dir / "snapshot.json"
+        prev_path = temp_dir / "snapshot.json.previous"
+
+        # 1. Install valid current snapshot; no previous snapshot yet.
+        bundle_old = _minimal_bundle(
+            techniques=[_technique(technique_id="T1046")],
+            version="13.0",
+        )
+        svc = AttckKnowledgeService(snapshot_path=snapshot_path, enabled=True)
+        svc.import_snapshot(json.dumps(bundle_old).encode())
+        assert svc.get_status() == AttckKnowledgeStatus.AVAILABLE
+        assert svc.get_technique("T1046") is not None
+        assert not prev_path.exists(), "No previous snapshot should exist before second import"
+
+        # 2. Prepare new valid snapshot data.
+        bundle_new = _minimal_bundle(
+            techniques=[_technique(technique_id="T1071")],
+            version="14.0",
+        )
+        new_bytes = json.dumps(bundle_new).encode()
+
+        # 3. Force the second os.replace (temp→current) to fail.
+        #    The first os.replace (current→previous rotation) must succeed so
+        #    the failure happens at the exact point described in the scenario.
+        original_replace = os.replace
+        call_count = [0]
+
+        def patched_replace(src: str, dst: str) -> None:
+            call_count[0] += 1
+            if call_count[0] == 2:
+                # Second call is temp→current — simulate filesystem failure.
+                raise OSError("simulated filesystem failure: temp→current rename failed")
+            original_replace(src, dst)
+
+        with patch("app.attck.knowledge_service.os.replace", side_effect=patched_replace):
+            with pytest.raises(OSError, match="simulated filesystem failure"):
+                svc.import_snapshot(new_bytes)
+
+        # 4. In-memory knowledge is unchanged — old data still serves correctly.
+        assert svc.get_status() == AttckKnowledgeStatus.AVAILABLE
+        assert svc.get_technique("T1046") is not None, "Old technique must still be in memory"
+        assert svc.get_technique("T1071") is None, "New technique must NOT be committed to memory"
+        assert svc.get_version() == "13.0", "Version must remain at old snapshot version"
+
+        # 5. Old snapshot data is recoverable on disk as the previous file.
+        #    (current→previous rotation completed before the failure.)
+        assert prev_path.exists(), (
+            "Old snapshot must be recoverable at the previous path after rotation"
+        )
+        recovered = json.loads(prev_path.read_bytes())
+        prev_version = recovered["objects"][0]["x_mitre_version"]
+        assert prev_version == "13.0", (
+            f"Previous file must contain old snapshot data (v13.0), got v{prev_version}"
+        )
+
+        # 6. No temp file orphans remain.
+        orphans = list(temp_dir.glob(".attck_snapshot_*"))
+        assert len(orphans) == 0, f"Temp file cleanup failed; orphans: {orphans}"
+
+        # 7. Fresh service restart recovers old snapshot as DEGRADED.
+        #    (current is missing; previous holds the old valid data.)
+        svc2 = AttckKnowledgeService(snapshot_path=snapshot_path, enabled=True)
+        assert svc2.get_status() == AttckKnowledgeStatus.DEGRADED, (
+            "Restart must recover with DEGRADED status when current is missing but previous is valid"
+        )
+        assert svc2.get_technique("T1046") is not None, (
+            "Old snapshot must be serveable from previous after restart"
+        )
+        assert svc2.get_technique("T1071") is None, (
+            "New (never-completed) snapshot must not be visible after restart"
+        )
+        assert svc2.get_version() == "13.0", (
+            "Restarted service must report old snapshot version from previous"
+        )
+
 
 # ── Recovery semantics tests ─────────────────────────────────────────
 

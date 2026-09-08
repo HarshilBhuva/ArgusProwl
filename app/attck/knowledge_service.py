@@ -23,10 +23,17 @@ Snapshot replacement semantics:
 - New snapshot is written to a temp file first.
 - Validation is performed on the temp file before any filesystem mutation.
 - Only after successful validation does the service rotate:
-    current → previous (preserved if it exists)
+    current → previous (only if previous does not already exist)
     temp → current (atomic rename)
-- If any step fails, the in-memory state and on-disk snapshots are
-  left unchanged.
+- In-memory state is committed only after both filesystem renames succeed.
+  If validation fails or the temp write fails, both in-memory state and
+  on-disk files remain completely unchanged.
+- If the current→previous rotation succeeds but the temp→current rename
+  then fails (e.g. due to a filesystem error), the in-memory state is
+  NOT updated.  On disk, the old current data will be at the previous
+  path; current will be absent.  A subsequent service restart will detect
+  this condition and recover with DEGRADED status, serving the old data
+  from the previous file.
 - Startup recovery: current → previous → EMPTY / UNAVAILABLE.
 
 Filesystem/symlink handling:
@@ -204,13 +211,17 @@ class AttckKnowledgeService:
     def import_snapshot(self, data: bytes | str | Path) -> AttckSnapshotMetadata:
         """Import a new ATT&CK snapshot.
 
-        The import is failure-safe: if validation or filesystem operations
-        fail, the previous in-memory snapshot and on-disk snapshots remain
-        unchanged.
+        Failure semantics:
+        - If validation fails or the temp file write fails, both in-memory
+          state and on-disk files are completely unchanged.
+        - If the current→previous rotation succeeds but the temp→current
+          rename then fails, in-memory state is NOT updated.  On disk, the
+          old current data will be at the previous path; current will be
+          absent.  A subsequent restart will recover with DEGRADED status.
 
         The validated new snapshot is kept in a temporary file until all
-        validation is complete.  Only then is it atomically renamed into
-        place.
+        validation is complete.  Only then are the filesystem renames
+        attempted.
 
         Args:
             data: Raw STIX 2.1 JSON as bytes, string, or file path.
