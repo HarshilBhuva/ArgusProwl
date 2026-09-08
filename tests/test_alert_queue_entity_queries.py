@@ -12,7 +12,7 @@ Covers:
 
 from datetime import UTC, datetime
 from threading import Thread
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 
@@ -41,8 +41,8 @@ def make_alert(
     dst_ip: str | None = None,
     rule_id: str | None = "test_rule",
     created_at: datetime | None = None,
-    alert_id: uuid4 | None = None,
-    incident_id: uuid4 | None = None,
+    alert_id: UUID | None = None,
+    incident_id: UUID | None = None,
 ) -> Alert:
     """Helper to create a test alert with sensible defaults."""
     entity_context = {}
@@ -94,7 +94,7 @@ def incident_service() -> IncidentService:
 def alerts_with_incidents(
     incident_service: IncidentService,
     entity_correlation_service: EntityCorrelationService,
-) -> tuple[list[Alert], uuid4, uuid4]:
+) -> tuple[list[Alert], UUID, UUID]:
     """Create alerts grouped into two incidents via DecisionEngine-like flow."""
     from app.decision_engine.decision_engine import DecisionEngine
 
@@ -142,7 +142,7 @@ def _detection_result(
     host: str | None = None,
     process_name: str | None = None,
     dst_ip: str | None = None,
-    event_id: uuid4 | None = None,
+    event_id: UUID | None = None,
 ) -> tuple:
     """Create a DetectionResult and ContextualAssessment for testing."""
     from app.models.context import ContextualAssessment, EntityContext

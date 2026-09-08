@@ -4,6 +4,8 @@ Detects connection flooding attacks characterized by high volumes
 of connections in a short time period.
 """
 
+from typing import Any
+
 from app.constants.severity import Severity
 from app.detection.base_detector import BaseDetector
 from app.feature_engineering.feature_vector import FeatureVector
@@ -78,87 +80,22 @@ class ConnectionFloodDetector(BaseDetector):
             description = (
                 f"Connection flood detected from {feature_vector.src_ip}: "
                 f"{connection_count} connections, "
-                f"{connection_rate:.1f} conn/sec"
+                f"{connection_rate:.2f} connections/sec"
             )
-
-            explanation = (
-                f"Connection flood detected due to high connection rate and count. "
-                f"Observed {connection_count} connections at {connection_rate:.1f} conn/sec, "
-                f"exceeding thresholds of {self._min_connection_count} connections "
-                f"and {self._min_connection_rate} conn/sec."
+        else:
+            confidence = 0.0
+            severity = Severity.INFO
+            description = (
+                f"Normal connection activity from {feature_vector.src_ip}: "
+                f"{connection_count} connections, "
+                f"{connection_rate:.2f} connections/sec"
             )
-
-            evidence = [
-                {
-                    "field": "connection_count",
-                    "observed": connection_count,
-                    "condition": f">= {self._min_connection_count}",
-                    "threshold": self._min_connection_count,
-                },
-                {
-                    "field": "connection_rate",
-                    "observed": connection_rate,
-                    "condition": f">= {self._min_connection_rate}",
-                    "threshold": self._min_connection_rate,
-                },
-            ]
-
-            self._increment_detections()
-
-            return DetectionResult(
-                rule_id=self.name,
-                event_id=feature_vector.vector_id,
-                matched=True,
-                severity=severity,
-                confidence=confidence,
-                description=description,
-                explanation=explanation,
-                evidence=evidence,
-                version=self.version,
-            )
-
-        explanation = (
-            f"No connection flood detected. "
-            f"Observed {connection_count} connections at {connection_rate:.1f} conn/sec, "
-            f"below thresholds of {self._min_connection_count} connections "
-            f"and {self._min_connection_rate} conn/sec."
-        )
-
-        evidence = [
-            {
-                "field": "connection_count",
-                "observed": connection_count,
-                "condition": f"< {self._min_connection_count}",
-                "threshold": self._min_connection_count,
-            },
-            {
-                "field": "connection_rate",
-                "observed": connection_rate,
-                "condition": f"< {self._min_connection_rate}",
-                "threshold": self._min_connection_rate,
-            },
-        ]
 
         return DetectionResult(
             rule_id=self.name,
             event_id=feature_vector.vector_id,
-            matched=False,
-            severity=Severity.INFO,
-            confidence=0.0,
-            description="No connection flood detected",
-            explanation=explanation,
-            evidence=evidence,
-            version=self.version,
+            matched=matched,
+            severity=severity,
+            confidence=confidence,
+            description=description,
         )
-
-    def configure(self, config: dict[str, Any]) -> None:
-        """Update detector configuration.
-
-        Args:
-            config: Configuration dictionary with detector parameters.
-        """
-        super().configure(config)
-        if "min_connection_rate" in config:
-            self._min_connection_rate = config["min_connection_rate"]
-        if "min_connection_count" in config:
-            self._min_connection_count = config["min_connection_count"]

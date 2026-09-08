@@ -1,7 +1,7 @@
 """Unified alert search service.
 
 Merges alerts from AlertQueue (live operational view) and AlertPersistence
-(durable historical view) into a single bounded, deterministic search API.
+durable historical view into a single bounded, deterministic search API.
 
 ATT&CK search is a read-only filter over already-persisted/enriched
 ``Alert.metadata["attck_observations"]``. It never creates or updates
@@ -13,9 +13,10 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, fields, replace
 from enum import Enum
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Mapping
+from uuid import UUID
 
 from app.attck.mapping_registry import MappingType
 from app.constants.lifecycle import AlertLifecycleState
@@ -88,11 +89,7 @@ class AlertSearchService:
         mapping_type: MappingType | str | tuple[MappingType | str, ...] | None = None,
         tactic: str | tuple[str, ...] | None = None,
     ) -> AlertSearchResult:
-        """Search queue and persistence using ordinary and ATT&CK filters.
-
-        ATT&CK filter dimensions are ANDed with each other and with ordinary
-        alert filters. Multiple values in a single dimension are ORed.
-        """
+        """Search queue and persistence using ordinary and ATT&CK filters."""
         if not isinstance(limit, int) or isinstance(limit, bool) or limit <= 0:
             raise ValueError(f"limit must be a positive integer, got {limit!r}")
 
@@ -102,27 +99,61 @@ class AlertSearchService:
         normalized_tactics = self._normalize_strings(tactic, "tactic")
 
         queue_alerts = self._queue.list(sort=False) if self._queue is not None else []
-        queue_filtered = filter_alerts(queue_alerts, min_priority=min_priority, min_severity=min_severity, rule_id=rule_id, host=host, lifecycle_state=lifecycle_state, entity_key=entity_key, incident_id=incident_id)
-        queue_filtered = self._filter_attck(queue_filtered, technique_ids=normalized_techniques, subtechnique_ids=normalized_subtechniques, mapping_types=normalized_mapping_types, tactics=normalized_tactics)
-
         persistence_alerts: list[Alert] = []
         if self._persistence is not None:
             persistence_result = self._persistence.list_all(limit=None)
             persistence_alerts = list(persistence_result.alerts)
-        persistence_filtered = filter_alerts(persistence_alerts, min_priority=min_priority, min_severity=min_severity, rule_id=rule_id, host=host, lifecycle_state=lifecycle_state, entity_key=entity_key, incident_id=incident_id)
-        persistence_filtered = self._filter_attck(persistence_filtered, technique_ids=normalized_techniques, subtechnique_ids=normalized_subtechniques, mapping_types=normalized_mapping_types, tactics=normalized_tactics)
+
+        queue_filtered = filter_alerts(
+            queue_alerts,
+            min_priority=min_priority,
+            min_severity=min_severity,
+            rule_id=rule_id,
+            host=host,
+            lifecycle_state=lifecycle_state,
+            entity_key=entity_key,
+            incident_id=incident_id,
+        )
+        persistence_filtered = filter_alerts(
+            persistence_alerts,
+            min_priority=min_priority,
+            min_severity=min_severity,
+            rule_id=rule_id,
+            host=host,
+            lifecycle_state=lifecycle_state,
+            entity_key=entity_key,
+            incident_id=incident_id,
+        )
 
         queue_by_id = {str(alert.alert_id): alert for alert in queue_filtered}
         persistence_by_id = {str(alert.alert_id): alert for alert in persistence_filtered}
-        merged: dict[str, Alert] = dict(persistence_by_id)
-        merged.update(queue_by_id)
 
-        conflicts = [alert_id for alert_id in queue_by_id if alert_id in persistence_by_id and self._has_payload_conflict(queue_by_id[alert_id], persistence_by_id[alert_id])]
+        conflicts = [
+            alert_id
+            for alert_id in queue_by_id
+            if alert_id in persistence_by_id
+            and self._has_payload_conflict(queue_by_id[alert_id], persistence_by_id[alert_id])
+        ]
         if conflicts:
             logger.warning("Payload conflicts detected for alerts: %s", ", ".join(conflicts))
-            return AlertSearchResult(alerts=tuple(merged.values()), status=AlertSearchStatus.DEGRADED, reason="payload_conflict")
+            return AlertSearchResult(
+                alerts=tuple(queue_by_id[alert_id] for alert_id in sorted(set(conflicts))),
+                status=AlertSearchStatus.DEGRADED,
+                reason="payload_conflict",
+            )
 
-        sorted_alerts = sort_alerts(merged.values())
+        merged: dict[str, Alert] = dict(persistence_by_id)
+        merged.update(queue_by_id)
+        merged_alerts = list(merged.values())
+        filtered_alerts = self._filter_attck(
+            merged_alerts,
+            technique_ids=normalized_techniques,
+            subtechnique_ids=normalized_subtechniques,
+            mapping_types=normalized_mapping_types,
+            tactics=normalized_tactics,
+        )
+
+        sorted_alerts = sort_alerts(filtered_alerts)
         return AlertSearchResult(alerts=tuple(sorted_alerts[:limit]), status=AlertSearchStatus.AVAILABLE)
 
     @staticmethod
@@ -175,7 +206,17 @@ class AlertSearchService:
     def _filter_attck(cls, alerts: list[Alert], *, technique_ids: tuple[str, ...] | None, subtechnique_ids: tuple[str, ...] | None, mapping_types: tuple[MappingType, ...] | None, tactics: tuple[str, ...] | None) -> list[Alert]:
         if all(value is None for value in (technique_ids, subtechnique_ids, mapping_types, tactics)):
             return alerts
-        return [alert for alert in alerts if cls._matches_attck_observations(alert.metadata.get("attck_observations"), technique_ids=technique_ids, subtechnique_ids=subtechnique_ids, mapping_types=mapping_types, tactics=tactics)]
+        return [
+            alert
+            for alert in alerts
+            if cls._matches_attck_observations(
+                alert.metadata.get("attck_observations"),
+                technique_ids=technique_ids,
+                subtechnique_ids=subtechnique_ids,
+                mapping_types=mapping_types,
+                tactics=tactics,
+            )
+        ]
 
     @staticmethod
     def _matches_attck_observations(raw_observations: object, *, technique_ids: tuple[str, ...] | None, subtechnique_ids: tuple[str, ...] | None, mapping_types: tuple[MappingType, ...] | None, tactics: tuple[str, ...] | None) -> bool:
@@ -185,7 +226,16 @@ class AlertSearchService:
         for observation in observations:
             if not isinstance(observation, dict):
                 continue
-            if any(value is not None and not AlertSearchService._observation_field_matches(observation, field_name, value) for field_name, value in (("technique_id", technique_ids), ("subtechnique_id", subtechnique_ids), ("mapping_type", mapping_types), ("tactic", tactics))):
+            if any(
+                value is not None
+                and not AlertSearchService._observation_field_matches(observation, field_name, value)
+                for field_name, value in (
+                    ("technique_id", technique_ids),
+                    ("subtechnique_id", subtechnique_ids),
+                    ("mapping_type", mapping_types),
+                    ("tactic", tactics),
+                )
+            ):
                 continue
             return True
         return False
@@ -207,11 +257,20 @@ class AlertSearchService:
         return False
 
     @staticmethod
-    def _has_payload_conflict(queue_alert: Alert, persistence_alert: Alert) -> bool:
-        queue_dict = queue_alert.to_dict()
-        persistence_dict = persistence_alert.to_dict()
-        queue_dict.pop("lifecycle_state", None)
-        persistence_dict.pop("lifecycle_state", None)
-        queue_hash = hashlib.sha256(json.dumps(queue_dict, sort_keys=True).encode("utf-8")).hexdigest()
-        persistence_hash = hashlib.sha256(json.dumps(persistence_dict, sort_keys=True).encode("utf-8")).hexdigest()
-        return queue_hash != persistence_hash
+    def _canonicalize(value: Any) -> Any:
+        """Normalize Alert.to_dict() values for cross-layer equality."""
+        if isinstance(value, Mapping):
+            return {str(key): AlertSearchService._canonicalize(value[key]) for key in sorted(value, key=str)}
+        if isinstance(value, (list, tuple)):
+            return [AlertSearchService._canonicalize(item) for item in value]
+        return value
+
+    @classmethod
+    def _has_payload_conflict(cls, queue_alert: Alert, persistence_alert: Alert) -> bool:
+        queue_payload = cls._canonicalize(queue_alert.to_dict())
+        persistence_payload = cls._canonicalize(persistence_alert.to_dict())
+        # Persistence reconstructs immutable tuples as lists during JSON round-trip,
+        # so canonicalization must erase only representation differences, not data.
+        queue_blob = json.dumps(queue_payload, sort_keys=True, separators=(",", ":"), default=str)
+        persistence_blob = json.dumps(persistence_payload, sort_keys=True, separators=(",", ":"), default=str)
+        return hashlib.sha256(queue_blob.encode("utf-8")).digest() != hashlib.sha256(persistence_blob.encode("utf-8")).digest()

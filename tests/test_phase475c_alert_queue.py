@@ -11,7 +11,7 @@ Covers:
 """
 
 from datetime import UTC, datetime
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 
@@ -38,7 +38,7 @@ def make_alert(
     host: str | None = "workstation-23",
     rule_id: str | None = "test_rule",
     created_at: datetime | None = None,
-    alert_id: uuid4 | None = None,
+    alert_id: UUID | None = None,
 ) -> Alert:
     """Helper to create a test alert with sensible defaults."""
     return Alert(
@@ -184,7 +184,6 @@ class TestQueueBasics:
         assert len(q) == 2
         with pytest.raises(AlertQueueFull):
             q.enqueue(a3)
-        # Original alerts still accessible
         assert q.get(a1.alert_id) is not None
         assert q.get(a2.alert_id) is not None
         assert q.get(a3.alert_id) is None
@@ -203,7 +202,6 @@ class TestLifecycleWorkflow:
         queue.enqueue(alert)
         updated = queue.acknowledge(alert.alert_id)
         assert updated.lifecycle_state == AlertLifecycleState.ACKNOWLEDGED
-        # Queue stores the updated alert
         stored = queue.get(alert.alert_id)
         assert stored is not None
         assert stored.lifecycle_state == AlertLifecycleState.ACKNOWLEDGED
@@ -252,12 +250,10 @@ class TestLifecycleWorkflow:
         original_id = alert.alert_id
         queue.enqueue(alert)
         updated = queue.acknowledge(alert.alert_id)
-        # The stored alert should be the updated one
         stored = queue.get(original_id)
         assert stored is not None
         assert stored.alert_id == original_id
         assert stored.lifecycle_state == AlertLifecycleState.ACKNOWLEDGED
-        # The original alert object is unchanged (immutable)
         assert alert.lifecycle_state == AlertLifecycleState.OPEN
 
 
@@ -423,7 +419,6 @@ class TestImmutability:
         original_dict = alert.to_dict()
         queue.enqueue(alert)
         _ = queue.acknowledge(alert.alert_id)
-        # Original alert is still OPEN (immutable)
         assert alert.lifecycle_state == AlertLifecycleState.OPEN
         assert alert.to_dict() == original_dict
 
@@ -433,7 +428,6 @@ class TestImmutability:
         original_dict = alert.to_dict()
         queue.enqueue(alert)
         _ = queue.close(alert.alert_id)
-        # Original alert is still OPEN (immutable)
         assert alert.lifecycle_state == AlertLifecycleState.OPEN
         assert alert.to_dict() == original_dict
 
@@ -507,7 +501,6 @@ class TestBackwardCompatibility:
 
     def test_legacy_alert_without_lifecycle_behaves_as_open(self, queue: AlertQueue) -> None:
         """Legacy alerts without lifecycle should behave as OPEN."""
-        # Create an alert without explicit lifecycle_state (defaults to OPEN)
         alert = Alert(
             title="Legacy Alert",
             description="Legacy alert without lifecycle",
@@ -516,7 +509,6 @@ class TestBackwardCompatibility:
             alert_id=uuid4(),
             created_at=datetime(2026, 8, 31, 12, 0, 0, tzinfo=UTC),
             metadata={"rule_id": "legacy_rule"},
-            # No lifecycle_state specified - defaults to OPEN
         )
         queue.enqueue(alert)
         result = queue.list(lifecycle_state=AlertLifecycleState.OPEN)
@@ -533,7 +525,6 @@ class TestBackwardCompatibility:
             priority=None,
         )
         queue.enqueue(alert)
-        # Should be queryable even without priority
         result = queue.list()
         assert len(result) == 1
 
@@ -564,7 +555,6 @@ class TestBackwardCompatibility:
         for alert in alerts:
             queue.enqueue(alert)
         result = queue.list()
-        # Alert with confidence should come first
         assert result[0].contextual_confidence == 0.5
         assert result[1].contextual_confidence is None
 
@@ -589,12 +579,9 @@ class TestDeterminism:
         q = AlertQueue(max_size=500)
         alert = make_alert()
         q.enqueue(alert)
-        # Serialize the alert
         data = alert.to_dict()
         restored = Alert.from_dict(data)
-        # The restored alert has the same alert_id and can be enqueued
         assert q.get(restored.alert_id) is not None
-        # And the queue still has exactly one alert (not two)
         assert len(q) == 1
 
 
