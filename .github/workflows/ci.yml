@@ -32,7 +32,7 @@ jobs:
         run: python -m compileall -q app tests
 
       - name: Validate ATT&CK mapping registry
-        run: python -c "from app.attck.mapping_registry import AttckMappingRegistry; AttckMappingRegistry().validate()"
+        run: python -c "from app.attck.mapping_registry import AttckMappingRegistry; from tests.test_attck_mapping_registry import _knowledge; AttckMappingRegistry(_knowledge('T1046', 'T1498', 'T1110', 'T1071', 'T1041')).validate()"
 
       - name: Run ATT&CK-focused tests
         run: python -m pytest -q tests/test_attck_mapping_registry.py tests/test_attck_search.py
