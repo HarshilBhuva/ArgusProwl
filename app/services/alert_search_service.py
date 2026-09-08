@@ -269,6 +269,8 @@ class AlertSearchService:
     def _has_payload_conflict(cls, queue_alert: Alert, persistence_alert: Alert) -> bool:
         queue_payload = cls._canonicalize(queue_alert.to_dict())
         persistence_payload = cls._canonicalize(persistence_alert.to_dict())
+        queue_payload.pop("lifecycle_state", None)
+        persistence_payload.pop("lifecycle_state", None)
         # Persistence reconstructs immutable tuples as lists during JSON round-trip,
         # so canonicalization must erase only representation differences, not data.
         queue_blob = json.dumps(queue_payload, sort_keys=True, separators=(",", ":"), default=str)
