@@ -27,7 +27,7 @@ _MAX_RATIONALE_LENGTH = 512
 _RULE_ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")
 _TECHNIQUE_ID_PATTERN = re.compile(r"^T\d{4}(?:\.\d{3})?$")
 _ALLOWED_ROOT_KEYS = {"mappings"}
-_ALLOWED_MAPPING_KEYS = {"rule_id", "technique_id", "subtechnique_id", "mapping_type", "rationale"}
+_ALLOWED_MAPPING_KEYS = {"rule_id", "technique_id", "subtechnique_id", "mapping_type", "rationale", "condition"}
 
 
 class MappingType(StrEnum):
@@ -48,6 +48,7 @@ class AttckMapping:
     mapping_type: MappingType
     subtechnique_id: str | None = None
     rationale: str | None = None
+    condition: str | None = None
 
 
 class AttckMappingRegistry:
@@ -182,6 +183,12 @@ class AttckMappingRegistry:
         ):
             raise ValidationError("Invalid or oversized mapping rationale.", details={"index": index})
 
+        condition = raw_mapping.get("condition")
+        if condition is not None and (
+            not isinstance(condition, str) or len(condition) > _MAX_RATIONALE_LENGTH
+        ):
+            raise ValidationError("Invalid or oversized mapping condition.", details={"index": index})
+
         key = (rule_id, technique_id, mapping_type)
         if key in seen:
             raise ValidationError(
@@ -200,6 +207,7 @@ class AttckMappingRegistry:
             mapping_type=mapping_type,
             subtechnique_id=subtechnique_id,
             rationale=rationale,
+            condition=condition,
         )
 
     @staticmethod

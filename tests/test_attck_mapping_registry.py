@@ -173,3 +173,13 @@ def test_rejected_cp31_mappings_remain_absent() -> None:
     }
     actual = {(m.rule_id, m.technique_id) for m in registry.get_all()}
     assert rejected.isdisjoint(actual)
+
+
+def test_conditional_mapping_is_preserved() -> None:
+    registry = AttckMappingRegistry(_knowledge("T1046", "T1498", "T1110", "T1071", "T1041"))
+    mappings = registry.get_for_rule("event_count_correlation")
+    assert len(mappings) == 1
+    mapping = mappings[0]
+    assert mapping.technique_id == "T1110"
+    assert mapping.condition == "authentication-context"
+    assert mapping.rationale is not None
