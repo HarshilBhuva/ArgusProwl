@@ -1,10 +1,7 @@
-"""ATT&CK knowledge package.
-
-Provides the ATT&CK knowledge layer: validated local snapshots,
-read-only knowledge service, and status reporting.
-"""
+"""ATT&CK knowledge and approved mapping packages."""
 
 from app.attck.knowledge_service import AttckKnowledgeService
+from app.attck.mapping_registry import AttckMapping, AttckMappingRegistry, MappingType
 from app.attck.models import AttckSnapshotMetadata, AttckTechnique, AttckTactic
 
 __all__ = [
@@ -12,4 +9,7 @@ __all__ = [
     "AttckSnapshotMetadata",
     "AttckTechnique",
     "AttckTactic",
+    "AttckMapping",
+    "AttckMappingRegistry",
+    "MappingType",
 ]
