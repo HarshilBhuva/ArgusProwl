@@ -292,10 +292,13 @@ class Application:
             ),
         )
 
-        # Phase 6.1: Register ATT&CK knowledge service (optional, disabled by default)
+        # Phase 6.1/6.2: ATT&CK remains optional semantic enrichment only.
+        # The registry has one authoritative source and is isolated from
+        # detection, decision, alert, incident, and lifecycle semantics.
         attck_cfg = self._config.attck
         if attck_cfg.enabled:
             from app.attck.knowledge_service import AttckKnowledgeService
+            from app.attck.mapping_registry import AttckMappingRegistry
 
             self._container.register_singleton(
                 AttckKnowledgeService,
@@ -305,10 +308,15 @@ class Application:
                     enabled=attck_cfg.enabled,
                 ),
             )
-            self._logger.info(
-                "ATT&CK knowledge service enabled at %s",
-                attck_cfg.snapshot_path,
+            knowledge_service = self._container.resolve(AttckKnowledgeService)
+            self._container.register_singleton(
+                AttckMappingRegistry,
+                lambda: AttckMappingRegistry(knowledge_service=knowledge_service),
             )
+            # Resolve immediately so an enabled deployment fails closed when
+            # the authoritative mapping source or ATT&CK knowledge is invalid.
+            self._container.resolve(AttckMappingRegistry)
+            self._logger.info("ATT&CK knowledge service and mapping registry enabled")
 
         # Phase 5.3: Register InvestigationContextService
         from app.services.investigation_context_service import InvestigationContextService
