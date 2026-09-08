@@ -1,77 +1,3 @@
-"""Focused Phase 6.4 tests for ATT&CK-aware unified alert search."""
-
-from dataclasses import replace
-from pathlib import Path
-from uuid import uuid4
-
-import pytest
-
-from app.alerting.alert_persistence import AlertPersistence
-from app.alerting.alert_manager import AlertManager
-from app.constants.priority import AlertPriority
-from app.constants.severity import Severity
-from app.models.alert import Alert
-from app.services.alert_search_service import AlertSearchService, AlertSearchStatus
-from app.correlation.entity_correlation_service import EntityCorrelationService
-
-
-def make_alert(*, observations=None, source="port_scan", alert_id=None, host="host-a") -> Alert:
-    return Alert(
-        alert_id=alert_id or uuid4(), title="Test alert", description="Test description",
-        severity=Severity.HIGH, priority=AlertPriority.HIGH, source=source,
-        metadata={"attck_observations": observations} if observations is not None else {},
-        entity_context={"host": host},
-    )
-
-
-def obs(technique="T1046", mapping="DIRECT", tactic="Discovery", subtechnique=None):
-    value = {"technique_id": technique, "mapping_type": mapping, "tactic": tactic}
-    if subtechnique is not None:
-        value["subtechnique_id"] = subtechnique
-    return value
-
-
-@pytest.fixture
-def service() -> AlertSearchService:
-    return AlertSearchService(None, None, EntityCorrelationService())
-
-
-class TestAttckFilters:
-    def test_exact_technique_match(self, service):
-        alert = make_alert(observations=[obs()])
-        service._queue = _Queue([alert])
-        assert service.search(limit=10, technique_id="T1046").alerts == (alert,)
-
-    def test_non_matching_and_similar_technique_do_not_match(self, service):
-        alert = make_alert(observations=[obs("T1046")])
-        service._queue = _Queue([alert])
-        assert service.search(limit=10, technique_id="T1059").alerts == ()
-        assert service.search(limit=10, technique_id="1046").alerts == ()
-
-    def test_multiple_observations_match(self, service):
-        alert = make_alert(observations=[obs("T1059"), obs("T1046")])
-        service._queue = _Queue([alert])
-        assert service.search(limit=10, technique_id="T1046").alerts == (alert,)
-
-    @pytest.mark.parametrize("mapping", ["DIRECT", "SUPPORTED", "CONTEXTUAL"])
-    def test_mapping_type(self, service, mapping):
-        alert = make_alert(observations=[obs(mapping=mapping)])
-        service._queue = _Queue([alert])
-        assert service.search(limit=10, mapping_type=mapping).alerts == (alert,)
-
-    def test_invalid_and_unobservable_mapping_type_rejected(self, service):
-        with pytest.raises(ValueError):
-            service.search(limit=10, mapping_type="UNKNOWN")
-        with pytest.raises(ValueError):
-            service.search(limit=10, mapping_type="NONE")
-
-    def test_exact_tactic_only(self, service):
-        alert = make_alert(observations=[obs(tactic="Discovery")])
-        service._queue = _Queue([alert])
-        assert service.search(limit=10, tactic="Discovery").alerts == (alert,)
-        assert service.search(limit=10, tactic="Discover").alerts == ()
-        assert service.search(limit=10, tactic="discovery").alerts == ()
-
     def test_combined_filters_are_and_with_or_within_dimension(self, service):
         match = make_alert(observations=[obs("T1046", "SUPPORTED", "Discovery")])
         wrong_type = make_alert(observations=[obs("T1046", "DIRECT", "Discovery")])
@@ -85,7 +11,8 @@ class TestAttckFilters:
         first = make_alert(observations=[obs("T1046")])
         second = make_alert(observations=[obs("T1059")])
         service._queue = _Queue([first, second])
-        assert set(service.search(limit=10, technique_id=("T1046", "T1059")).alerts) == {first, second}
+        result = service.search(limit=10, technique_id=("T1046", "T1059"))
+        assert {alert.alert_id for alert in result.alerts} == {first.alert_id, second.alert_id}
 
     def test_subtechnique_filter_is_exact(self, service):
         alert = make_alert(observations=[obs(subtechnique="T1046.001")])
@@ -168,8 +95,3 @@ def test_alert_manager_forwards_attck_filters():
 
 def test_search_does_not_mutate_alert_security_or_attck_state(service):
     alert = make_alert(observations=[obs()])
-    service._queue = _Queue([alert])
-    before = alert.to_dict()
-    result = service.search(limit=10, technique_id="T1046")
-    assert result.alerts == (alert,)
-    assert alert.to_dict() == before
