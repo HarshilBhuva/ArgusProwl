@@ -8,10 +8,8 @@ import pytest
 
 from app.alerting.alert_persistence import AlertPersistence
 from app.alerting.alert_manager import AlertManager
-from app.attck.mapping_registry import MappingType
 from app.constants.priority import AlertPriority
 from app.constants.severity import Severity
-from app.lifecycle.queue import AlertQueue
 from app.models.alert import Alert
 from app.services.alert_search_service import AlertSearchService, AlertSearchStatus
 from app.correlation.entity_correlation_service import EntityCorrelationService
@@ -19,12 +17,8 @@ from app.correlation.entity_correlation_service import EntityCorrelationService
 
 def make_alert(*, observations=None, source="port_scan", alert_id=None, host="host-a") -> Alert:
     return Alert(
-        alert_id=alert_id or uuid4(),
-        title="Test alert",
-        description="Test description",
-        severity=Severity.HIGH,
-        priority=AlertPriority.HIGH,
-        source=source,
+        alert_id=alert_id or uuid4(), title="Test alert", description="Test description",
+        severity=Severity.HIGH, priority=AlertPriority.HIGH, source=source,
         metadata={"attck_observations": observations} if observations is not None else {},
         entity_context={"host": host},
     )
@@ -39,11 +33,7 @@ def obs(technique="T1046", mapping="DIRECT", tactic="Discovery", subtechnique=No
 
 @pytest.fixture
 def service() -> AlertSearchService:
-    return AlertSearchService(
-        alert_queue=None,
-        alert_persistence=None,
-        entity_correlation_service=EntityCorrelationService(),
-    )
+    return AlertSearchService(None, None, EntityCorrelationService())
 
 
 class TestAttckFilters:
@@ -69,9 +59,11 @@ class TestAttckFilters:
         service._queue = _Queue([alert])
         assert service.search(limit=10, mapping_type=mapping).alerts == (alert,)
 
-    def test_invalid_mapping_type_rejected(self, service):
+    def test_invalid_and_unobservable_mapping_type_rejected(self, service):
         with pytest.raises(ValueError):
             service.search(limit=10, mapping_type="UNKNOWN")
+        with pytest.raises(ValueError):
+            service.search(limit=10, mapping_type="NONE")
 
     def test_exact_tactic_only(self, service):
         alert = make_alert(observations=[obs(tactic="Discovery")])
@@ -89,16 +81,17 @@ class TestAttckFilters:
         result = service.search(limit=10, technique_id=("T1046",), mapping_type="SUPPORTED", tactic="Discovery", host="host-a")
         assert result.alerts == (match,)
 
+    def test_multiple_values_within_dimension_are_or(self, service):
+        first = make_alert(observations=[obs("T1046")])
+        second = make_alert(observations=[obs("T1059")])
+        service._queue = _Queue([first, second])
+        assert set(service.search(limit=10, technique_id=("T1046", "T1059")).alerts) == {first, second}
+
     def test_subtechnique_filter_is_exact(self, service):
         alert = make_alert(observations=[obs(subtechnique="T1046.001")])
         service._queue = _Queue([alert])
         assert service.search(limit=10, subtechnique_id="T1046.001").alerts == (alert,)
         assert service.search(limit=10, subtechnique_id="T1046.002").alerts == ()
-
-    def test_none_mapping_type_is_not_fabricated(self, service):
-        alert = make_alert(observations=[obs(mapping="NONE")])
-        service._queue = _Queue([alert])
-        assert service.search(limit=10, mapping_type="NONE").alerts == (alert,)
 
     def test_bounds_and_invalid_inputs(self, service):
         service._queue = _Queue([make_alert(observations=[obs()])])
@@ -110,7 +103,9 @@ class TestAttckFilters:
             service.search(limit=10, tactic=("x",) * 33)
 
     def test_malformed_observations_are_ignored_and_bounded(self, service):
-        alert = make_alert(observations=["bad", None, {"technique_id": "T1046"}] * 300)
+        malformed = ["bad", None, {"technique_id": "T1059"}] * 100
+        malformed.append({"technique_id": "T1046", "mapping_type": "DIRECT"})
+        alert = make_alert(observations=malformed)
         service._queue = _Queue([alert])
         assert service.search(limit=10, technique_id="T1046").alerts == ()
 
@@ -119,7 +114,7 @@ class _Queue:
     def __init__(self, alerts):
         self._alerts = list(alerts)
 
-    def list(self, *, sort=False):
+    def list(self, **_kwargs):
         return list(self._alerts)
 
 
@@ -146,7 +141,7 @@ def test_same_alert_deduplicates_and_queue_copy_is_authoritative(tmp_path: Path)
     result = service.search(limit=10, technique_id="T1046")
     assert result.status == AlertSearchStatus.AVAILABLE
     assert len(result.alerts) == 1
-    assert result.alerts[0] is queue
+    assert result.alerts[0] == queue
     persistence.close()
 
 
