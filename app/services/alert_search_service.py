@@ -11,10 +11,12 @@ ATT&CK observations and never consults the ATT&CK network or knowledge store.
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, fields, replace
 from enum import Enum
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Mapping
+from uuid import UUID
 
 from app.attck.mapping_registry import MappingType
 from app.constants.lifecycle import AlertLifecycleState
@@ -87,11 +89,7 @@ class AlertSearchService:
         mapping_type: MappingType | str | tuple[MappingType | str, ...] | None = None,
         tactic: str | tuple[str, ...] | None = None,
     ) -> AlertSearchResult:
-        """Search queue and persistence using ordinary and ATT&CK filters.
-
-        ATT&CK filter dimensions are ANDed with each other and with ordinary
-        alert filters. Multiple values in a single dimension are ORed.
-        """
+        """Search queue and persistence using ordinary and ATT&CK filters."""
         if not isinstance(limit, int) or isinstance(limit, bool) or limit <= 0:
             raise ValueError(f"limit must be a positive integer, got {limit!r}")
 
@@ -106,9 +104,6 @@ class AlertSearchService:
             persistence_result = self._persistence.list_all(limit=None)
             persistence_alerts = list(persistence_result.alerts)
 
-        # Apply ordinary filters independently, but keep those snapshots intact
-        # until after ID reconciliation so payload conflicts can never be hidden
-        # by an ATT&CK filter selecting only one side of the pair.
         queue_filtered = filter_alerts(
             queue_alerts,
             min_priority=min_priority,
@@ -133,9 +128,6 @@ class AlertSearchService:
         queue_by_id = {str(alert.alert_id): alert for alert in queue_filtered}
         persistence_by_id = {str(alert.alert_id): alert for alert in persistence_filtered}
 
-        # Reconcile queue/persistence copies before ATT&CK filtering. The queue
-        # copy is authoritative for duplicate IDs, while divergent immutable
-        # payloads remain explicitly degraded regardless of the ATT&CK query.
         conflicts = [
             alert_id
             for alert_id in queue_by_id
@@ -265,11 +257,20 @@ class AlertSearchService:
         return False
 
     @staticmethod
-    def _has_payload_conflict(queue_alert: Alert, persistence_alert: Alert) -> bool:
-        queue_dict = queue_alert.to_dict()
-        persistence_dict = persistence_alert.to_dict()
-        queue_dict.pop("lifecycle_state", None)
-        persistence_dict.pop("lifecycle_state", None)
-        queue_hash = hashlib.sha256(str(sorted(queue_dict.items())).encode("utf-8")).hexdigest()
-        persistence_hash = hashlib.sha256(str(sorted(persistence_dict.items())).encode("utf-8")).hexdigest()
-        return queue_hash != persistence_hash
+    def _canonicalize(value: Any) -> Any:
+        """Normalize Alert.to_dict() values for cross-layer equality."""
+        if isinstance(value, Mapping):
+            return {str(key): AlertSearchService._canonicalize(value[key]) for key in sorted(value, key=str)}
+        if isinstance(value, (list, tuple)):
+            return [AlertSearchService._canonicalize(item) for item in value]
+        return value
+
+    @classmethod
+    def _has_payload_conflict(cls, queue_alert: Alert, persistence_alert: Alert) -> bool:
+        queue_payload = cls._canonicalize(queue_alert.to_dict())
+        persistence_payload = cls._canonicalize(persistence_alert.to_dict())
+        # Persistence reconstructs immutable tuples as lists during JSON round-trip,
+        # so canonicalization must erase only representation differences, not data.
+        queue_blob = json.dumps(queue_payload, sort_keys=True, separators=(",", ":"), default=str)
+        persistence_blob = json.dumps(persistence_payload, sort_keys=True, separators=(",", ":"), default=str)
+        return hashlib.sha256(queue_blob.encode("utf-8")).digest() != hashlib.sha256(persistence_blob.encode("utf-8")).digest()
