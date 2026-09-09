@@ -5,6 +5,8 @@ Provides a typed representation of the application's runtime configuration.
 
 from dataclasses import dataclass, field
 
+from app.models.api_config import ApiConfig
+
 
 @dataclass(slots=True)
 class LoggingConfig:
@@ -351,6 +353,7 @@ class AppConfiguration:
     sysmon: SysmonConfig = field(default_factory=SysmonConfig)
     windows_event_log: WindowsEventLogConfig = field(default_factory=WindowsEventLogConfig)
     linux_audit: LinuxAuditConfig = field(default_factory=LinuxAuditConfig)
+    api: ApiConfig = field(default_factory=ApiConfig)
 
 
 # Short public name used by external plugin authors; keep the explicit name in

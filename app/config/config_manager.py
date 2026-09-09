@@ -28,6 +28,7 @@ from app.models.configuration import (
     StorageConfig,
     AlertPersistenceConfig,
     AttckConfig,
+    ApiConfig,
 )
 
 
@@ -254,6 +255,16 @@ class ConfigManager:
             previous_snapshot_path=attck_data.get("previous_snapshot_path", ""),
         )
 
+        # API configuration (Phase 7.0)
+        api_data = raw.get("api", {})
+        api_cfg = ApiConfig(
+            enabled=api_data.get("enabled", False),
+            host=api_data.get("host", "127.0.0.1"),
+            port=int(api_data.get("port", 8080)),
+            cors_origins=api_data.get("cors_origins", []),
+            max_alert_limit=int(api_data.get("max_alert_limit", 100)),
+        )
+
         self._config = AppConfiguration(
             app_name=raw.get("app_name", "Threat Hunter"),
             debug=raw.get("debug", False),
@@ -273,6 +284,7 @@ class ConfigManager:
             sysmon=sysmon_cfg,
             windows_event_log=windows_cfg,
             linux_audit=audit_cfg,
+            api=api_cfg,
         )
 
         if yaml_path is not None:

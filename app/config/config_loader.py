@@ -127,6 +127,13 @@ class ConfigLoader:
                 "snapshot_path": "data/attck_snapshot.json",
                 "previous_snapshot_path": "",
             },
+            "api": {
+                "enabled": False,
+                "host": "127.0.0.1",
+                "port": 8080,
+                "cors_origins": [],
+                "max_alert_limit": 100,
+            },
         }
 
     def load_from_yaml(self, path: str | Path) -> dict[str, Any]:

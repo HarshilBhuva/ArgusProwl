@@ -7,6 +7,7 @@ and verifying configuration.
 
 import argparse
 import sys
+import time
 
 import app
 from app.constants.exit_codes import ExitCode
@@ -75,6 +76,17 @@ def create_parser() -> argparse.ArgumentParser:
     )
 
     subparsers.add_parser("validate-config", help="Load and validate configuration, then exit.")
+
+    # 'server' subcommand
+    server_parser = subparsers.add_parser(
+        "server", help="Start the HTTP API server (requires api.enabled in config)."
+    )
+    server_parser.add_argument(
+        "--config",
+        type=str,
+        help="Path to YAML configuration file.",
+    )
+
     replay_parser.add_argument(
         "--config",
         type=str,
@@ -148,6 +160,21 @@ def main() -> int:
             print(f"[+] Events processed: {replay_engine.events_processed}")
             print(f"[+] Detections found: {replay_engine.alerts_generated}")
             print(f"[+] Alerts generated: {len(alerts)}\n")
+
+        elif command == "server":
+            api_cfg = application.config.api
+            if not api_cfg.enabled:
+                print("[!] API server is disabled in configuration. Set api.enabled=true to start.", file=sys.stderr)
+                return ExitCode.CONFIG_ERROR
+            print(f"\n[+] Threat Hunter API server starting on http://{api_cfg.host}:{api_cfg.port}")
+            print(f"[+] OpenAPI docs available at http://{api_cfg.host}:{api_cfg.port}/docs")
+            print("[+] Press Ctrl+C to stop.\n")
+            # Block until interrupted (API server runs in daemon thread)
+            try:
+                while application.is_running:
+                    time.sleep(1)
+            except KeyboardInterrupt:
+                pass
 
         return ExitCode.SUCCESS
 

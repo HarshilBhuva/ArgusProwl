@@ -67,6 +67,8 @@ class Application:
         self._processing_thread: Thread | None = None
         self._shutdown_event = Event()
         self._event_queue: queue.Queue[NormalizedEvent] = queue.Queue()
+        self._api_server: Any = None
+        self._api_thread: Thread | None = None
 
     def startup(self) -> None:
         if self._running:
@@ -81,6 +83,7 @@ class Application:
             self._logger.info("%s started", self._config.app_name)
             self._start_processing_loop()
             self._start_collectors()
+            self._start_api_server()
         except Exception as exc:
             self._safe_clear()
             raise LifecycleError("Application startup failed", {"reason": str(exc)}) from exc
@@ -114,9 +117,56 @@ class Application:
             # Wait for the processing thread to drain and exit.
             if self._processing_thread is not None and self._processing_thread.is_alive():
                 self._processing_thread.join(timeout=5.0)
+            # Stop the API server if running
+            self._stop_api_server()
             self._running = False
             self._safe_clear()
             self._logger.info("Application shutdown complete")
+
+    def _start_api_server(self) -> None:
+        """Start the HTTP API server if enabled in configuration."""
+        api_cfg = self._config.api
+        if not api_cfg.enabled:
+            return
+
+        try:
+            from app.api.app import create_api_app
+            import uvicorn
+
+            self._api_server = create_api_app(
+                cors_origins=api_cfg.cors_origins if api_cfg.cors_origins else None,
+            )
+            self._api_thread = Thread(
+                target=self._run_api_server,
+                args=(api_cfg.host, api_cfg.port),
+                daemon=True,
+            )
+            self._api_thread.start()
+            self._logger.info(
+                "API server started on http://%s:%d", api_cfg.host, api_cfg.port
+            )
+        except Exception as exc:
+            self._logger.warning("Failed to start API server: %s", exc)
+
+    def _run_api_server(self, host: str, port: int) -> None:
+        """Run the API server (called in a daemon thread)."""
+        import uvicorn
+
+        uvicorn.run(
+            "app.api.app:app",
+            host=host,
+            port=port,
+            log_level="warning",
+            access_log=False,
+        )
+
+    def _stop_api_server(self) -> None:
+        """Stop the API server if running."""
+        if self._api_thread is not None and self._api_thread.is_alive():
+            # uvicorn doesn't have a clean stop API, so we just let the daemon thread die
+            self._logger.info("API server thread will stop on next request")
+            self._api_thread = None
+            self._api_server = None
 
     def _safe_clear(self) -> None:
         self._container.clear()

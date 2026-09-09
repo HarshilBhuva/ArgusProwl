@@ -51,6 +51,7 @@ class ConfigValidator:
         self._validate_analyst_annotations_section(config.get("analyst_annotations", {}))
         self._validate_alert_persistence_section(config.get("alert_persistence", {}))
         self._validate_attck_section(config.get("attck", {}))
+        self._validate_api_section(config.get("api", {}))
 
     def _validate_app_section(self, config: dict[str, Any]) -> None:
         app_name = config.get("app_name")
@@ -412,6 +413,27 @@ class ConfigValidator:
         previous_path = attck.get("previous_snapshot_path", "")
         if previous_path is not None and not isinstance(previous_path, str):
             raise ValidationError("attck.previous_snapshot_path must be a string.")
+
+    def _validate_api_section(self, api: Any) -> None:
+        if not isinstance(api, dict):
+            raise ValidationError("api section must be a dictionary.")
+        if not isinstance(api.get("enabled", False), bool):
+            raise ValidationError("api.enabled must be a boolean.")
+        host = api.get("host", "127.0.0.1")
+        if not isinstance(host, str) or not host:
+            raise ValidationError("api.host must be a non-empty string.")
+        port = api.get("port", 8080)
+        if not isinstance(port, int) or isinstance(port, bool) or port <= 0 or port > 65535:
+            raise ValidationError("api.port must be a positive integer in range 1-65535.")
+        max_limit = api.get("max_alert_limit", 100)
+        if not isinstance(max_limit, int) or isinstance(max_limit, bool) or max_limit <= 0:
+            raise ValidationError("api.max_alert_limit must be a positive integer.")
+        cors = api.get("cors_origins", [])
+        if not isinstance(cors, list):
+            raise ValidationError("api.cors_origins must be a list.")
+        for origin in cors:
+            if not isinstance(origin, str) or not origin:
+                raise ValidationError("api.cors_origins must contain non-empty strings.")
 
     def _validate_event_count_correlation_section(self, event_count_corr: Any) -> None:
         if not isinstance(event_count_corr, dict):
