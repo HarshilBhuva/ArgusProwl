@@ -36,6 +36,7 @@ const mockUseAlerts = useAlerts as ReturnType<typeof vi.fn>;
 describe('Threat Hunter Frontend', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.history.pushState({}, '', '/');
   });
 
   it('renders the application shell', () => {
@@ -80,5 +81,74 @@ describe('Threat Hunter Frontend', () => {
     render(<App />);
 
     expect(screen.getByText(/Backend status unavailable/i)).toBeInTheDocument();
+  });
+
+  it('renders metrics and alerts returned by the backend', () => {
+    mockUseHealth.mockReturnValue({ data: null, isLoading: false, error: null });
+    mockUseMetrics.mockReturnValue({
+      data: {
+        uptime_seconds: 120,
+        captured_at: new Date().toISOString(),
+        metrics: [{ name: 'alert_count', description: 'Alerts', value: 3 }],
+      },
+      isLoading: false,
+      error: null,
+    });
+    mockUseAlerts.mockReturnValue({
+      data: {
+        alerts: [
+          {
+            alert_id: 'alert-1',
+            title: '<script>alert(1)</script>',
+            description: 'Suspicious activity',
+            severity: 'HIGH',
+            priority: 'HIGH',
+            lifecycle_state: 'OPEN',
+            source: 'test',
+            created_at: new Date().toISOString(),
+          },
+        ],
+        status: 'ok',
+        reason: null,
+        total_count: 1,
+      },
+      isLoading: false,
+      error: null,
+    });
+
+    render(<App />);
+
+    expect(screen.getByText('Alert Count')).toBeInTheDocument();
+    expect(screen.getByText('<script>alert(1)</script>')).toBeInTheDocument();
+    expect(screen.queryByRole('script')).not.toBeInTheDocument();
+  });
+
+  it('shows the alerts empty state', () => {
+    mockUseHealth.mockReturnValue({ data: null, isLoading: false, error: null });
+    mockUseMetrics.mockReturnValue({ data: null, isLoading: false, error: null });
+    mockUseAlerts.mockReturnValue({
+      data: { alerts: [], status: 'ok', reason: null, total_count: 0 },
+      isLoading: false,
+      error: null,
+    });
+
+    render(<App />);
+
+    expect(screen.getByText(/No alerts are currently available/i)).toBeInTheDocument();
+  });
+
+  it('renders placeholder routes and the 404 route', () => {
+    mockUseHealth.mockReturnValue({ data: null, isLoading: false, error: null });
+    mockUseMetrics.mockReturnValue({ data: null, isLoading: false, error: null });
+    mockUseAlerts.mockReturnValue({ data: null, isLoading: false, error: null });
+
+    window.history.pushState({}, '', '/entities/host/server-1');
+    const { unmount } = render(<App />);
+    expect(screen.getByRole('heading', { name: /Entity detail/i })).toBeInTheDocument();
+
+    unmount();
+    window.history.pushState({}, '', '/does-not-exist');
+    render(<App />);
+    expect(screen.getByRole('heading', { name: /Page not found/i })).toBeInTheDocument();
   });
 });

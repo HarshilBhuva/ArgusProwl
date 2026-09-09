@@ -1,10 +1,10 @@
-# Threat Hunter
+# ArgusProwl — Threat Hunter
 
 A production-grade, modular, object-oriented host-based cybersecurity threat detection platform built with Python 3.13+.
 
 ## Overview
 
-**Threat Hunter** provides the foundational architecture for enterprise-grade threat hunting and detection. Designed using **Clean Architecture**, **SOLID principles**, and **Dependency Injection**, the platform offers a modular base ready for scalable log ingestion, rule engine execution, machine learning detection, alerting, and incident management.
+**ArgusProwl — Threat Hunter** provides the foundational architecture for enterprise-grade threat hunting and detection. Designed using **Clean Architecture**, **SOLID principles**, and **Dependency Injection**, the platform offers a modular base ready for scalable log ingestion, rule engine execution, machine learning detection, alerting, and incident management.
 
 ## Key Infrastructure Features (Phase 1)
 

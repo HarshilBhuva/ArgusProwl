@@ -1,1 +1,0 @@
-export { DashboardPage as HomePage } from './DashboardPage';

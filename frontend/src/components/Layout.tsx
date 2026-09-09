@@ -36,8 +36,7 @@ export function Sidebar() {
   return (
     <aside className="hidden w-60 shrink-0 border-r border-border bg-popover p-4 md:block">
       <div className="px-2">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">ArgusProwl</p>
-        <h1 className="mt-1 text-lg font-semibold tracking-tight text-foreground">Threat Hunter</h1>
+        <h1 className="text-lg font-semibold tracking-tight text-foreground">ArgusProwl — Threat Hunter</h1>
         <p className="mt-1 text-xs text-muted-foreground">Security operations console</p>
       </div>
       <NavItems className="mt-8 flex flex-col gap-1" />
@@ -51,7 +50,7 @@ export function Header() {
     <header className="border-b border-border bg-popover px-4 py-3 sm:px-6">
       <div className="flex items-center justify-between gap-4">
         <div>
-          <p className="text-sm font-semibold text-foreground">Threat Hunter</p>
+          <p className="text-sm font-semibold text-foreground">ArgusProwl — Threat Hunter</p>
           <p className="text-xs text-muted-foreground">Operations dashboard</p>
         </div>
         <p className="hidden text-xs text-muted-foreground sm:block">Read-only API view</p>
