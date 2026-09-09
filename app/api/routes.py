@@ -13,7 +13,6 @@ from typing import Any
 from fastapi import APIRouter, Query
 from fastapi.responses import JSONResponse
 
-from app.api.request_models import AlertSearchParams
 from app.api.response_models import (
     AlertResponse,
     AlertSearchResponse,
@@ -140,8 +139,8 @@ def _build_alert_response(alert) -> AlertResponse:
 # Health endpoint
 # ---------------------------------------------------------------------------
 
-@router.get("/health", summary="System health check")
-async def health_check() -> JSONResponse:
+@router.get("/health", summary="System health check", response_model=HealthResponse)
+async def health_check() -> HealthResponse:
     """Return system health status.
 
     Exposes existing HealthService without duplicating health logic.
@@ -155,8 +154,7 @@ async def health_check() -> JSONResponse:
         if container.is_registered(HealthService):
             health_service = container.resolve(HealthService)
             status = health_service.check_health()
-            response = _build_health_response(status)
-            return JSONResponse(content=response.model_dump(mode='json'), status_code=200)
+            return _build_health_response(status)
         else:
             # Service not registered (e.g., application not started)
             return JSONResponse(
@@ -232,8 +230,8 @@ async def operational_health_check() -> JSONResponse:
 # Metrics endpoint
 # ---------------------------------------------------------------------------
 
-@router.get("/metrics", summary="Application metrics snapshot")
-async def get_metrics() -> JSONResponse:
+@router.get("/metrics", summary="Application metrics snapshot", response_model=MetricsResponse)
+async def get_metrics() -> MetricsResponse:
     """Return metrics snapshot from MetricsCollector.
 
     Preserves existing bounded metrics behavior.
@@ -247,8 +245,7 @@ async def get_metrics() -> JSONResponse:
         if container.is_registered(MetricsCollector):
             metrics_collector = container.resolve(MetricsCollector)
             snapshot = metrics_collector.snapshot()
-            response = _build_metrics_response(snapshot)
-            return JSONResponse(content=response.model_dump(mode='json'), status_code=200)
+            return _build_metrics_response(snapshot)
         else:
             return JSONResponse(
                 content={
@@ -274,29 +271,22 @@ async def get_metrics() -> JSONResponse:
 # Alerts endpoint
 # ---------------------------------------------------------------------------
 
-@router.get("/alerts", summary="Search alerts")
+@router.get("/alerts", summary="Search alerts", response_model=AlertSearchResponse)
 async def search_alerts(
-    limit: int = 20,
-    min_priority: str | None = None,
-    min_severity: str | None = None,
-    rule_id: str | None = None,
-    host: str | None = None,
-    lifecycle_state: str | None = None,
-    entity_key: str | None = None,
-    incident_id: str | None = None,
-) -> JSONResponse:
+    limit: int = Query(20, ge=1, le=100, description="Maximum number of alerts to return. Bounded to [1, 100]."),
+    min_priority: str | None = Query(None, description="Keep alerts with priority >= this value."),
+    min_severity: str | None = Query(None, description="Keep alerts with severity >= this value."),
+    rule_id: str | None = Query(None, max_length=128, description="Keep alerts whose metadata contains this rule_id."),
+    host: str | None = Query(None, max_length=256, description="Keep alerts whose entity_context.host matches."),
+    lifecycle_state: str | None = Query(None, description="Keep alerts with this lifecycle state."),
+    entity_key: str | None = Query(None, max_length=256, description="Keep alerts whose canonical entity key matches."),
+    incident_id: str | None = Query(None, max_length=36, description="Keep alerts whose incident_id matches (as string)."),
+) -> AlertSearchResponse:
     """Search alerts using existing AlertSearchService.
 
     Exposes the existing AlertSearchService.search() with bounded parameters.
     Only supports filters already implemented in the backend.
     """
-    # Validate limit
-    if not isinstance(limit, int) or limit < 1 or limit > 100:
-        return JSONResponse(
-            content={"detail": "limit must be an integer between 1 and 100"},
-            status_code=422,
-        )
-
     # Parse enum values with validation
     parsed_priority = None
     if min_priority is not None:
@@ -389,14 +379,12 @@ async def search_alerts(
 
         alerts = [_build_alert_response(alert) for alert in result.alerts]
 
-        response = AlertSearchResponse(
+        return AlertSearchResponse(
             alerts=alerts,
             status=result.status.value if hasattr(result.status, "value") else str(result.status),
             reason=result.reason,
             total_count=len(alerts),
         )
-
-        return JSONResponse(content=response.model_dump(mode='json'), status_code=200)
 
     except ValueError as exc:
         logger.debug("Alert search validation error: %s", exc)
