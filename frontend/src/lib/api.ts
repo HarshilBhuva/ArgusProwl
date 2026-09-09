@@ -1,0 +1,140 @@
+import type {
+  AlertSearchParams,
+  AlertSearchResponse,
+  ApiError,
+  HealthResponse,
+  MetricsResponse,
+} from '../types/api';
+
+export class ApiClientError extends Error {
+  readonly statusCode: number;
+  readonly userMessage: string;
+
+  constructor(statusCode: number, userMessage: string) {
+    super(userMessage);
+    this.name = 'ApiClientError';
+    this.statusCode = statusCode;
+    this.userMessage = userMessage;
+  }
+}
+
+function getApiBaseUrl(): string {
+  const configured = import.meta.env.VITE_API_BASE_URL;
+  if (typeof configured === 'string' && configured.length > 0) {
+    return configured.replace(/\/$/, '');
+  }
+  return '';
+}
+
+function toUserMessage(statusCode: number, fallback: string): string {
+  if (statusCode === 0) {
+    return 'Unable to reach the Threat Hunter API. Confirm the backend is running.';
+  }
+  if (statusCode === 404) {
+    return 'The requested API resource was not found.';
+  }
+  if (statusCode === 422) {
+    return 'The API rejected the request because a parameter was invalid.';
+  }
+  if (statusCode === 503) {
+    return 'The Threat Hunter API is currently unavailable.';
+  }
+  if (statusCode >= 500) {
+    return 'The Threat Hunter API encountered an internal error.';
+  }
+  return fallback;
+}
+
+function extractDetail(payload: unknown): string | null {
+  if (!payload || typeof payload !== 'object') {
+    return null;
+  }
+
+  const detail = (payload as ApiError).detail;
+  if (typeof detail === 'string' && detail.trim().length > 0) {
+    return detail;
+  }
+  return null;
+}
+
+async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const url = `${getApiBaseUrl()}${path}`;
+
+  try {
+    const response = await fetch(url, {
+      ...options,
+      headers: {
+        Accept: 'application/json',
+        ...options.headers,
+      },
+    });
+
+    if (!response.ok) {
+      let payload: unknown = null;
+      try {
+        payload = await response.json();
+      } catch {
+        payload = null;
+      }
+
+      throw new ApiClientError(
+        response.status,
+        toUserMessage(response.status, extractDetail(payload) ?? 'The API request failed.'),
+      );
+    }
+
+    try {
+      return (await response.json()) as T;
+    } catch {
+      throw new ApiClientError(response.status, 'The API returned a malformed response.');
+    }
+  } catch (error) {
+    if (error instanceof ApiClientError) {
+      throw error;
+    }
+    throw new ApiClientError(
+      0,
+      'Unable to reach the Threat Hunter API. Confirm the backend is running.',
+    );
+  }
+}
+
+function buildAlertQuery(params: AlertSearchParams = {}): string {
+  const searchParams = new URLSearchParams();
+
+  if (params.limit !== undefined) {
+    searchParams.set('limit', String(params.limit));
+  }
+  if (params.min_priority) {
+    searchParams.set('min_priority', params.min_priority);
+  }
+  if (params.min_severity) {
+    searchParams.set('min_severity', params.min_severity);
+  }
+  if (params.rule_id) {
+    searchParams.set('rule_id', params.rule_id);
+  }
+  if (params.host) {
+    searchParams.set('host', params.host);
+  }
+  if (params.lifecycle_state) {
+    searchParams.set('lifecycle_state', params.lifecycle_state);
+  }
+  if (params.entity_key) {
+    searchParams.set('entity_key', params.entity_key);
+  }
+  if (params.incident_id) {
+    searchParams.set('incident_id', params.incident_id);
+  }
+
+  const query = searchParams.toString();
+  return query ? `?${query}` : '';
+}
+
+export const api = {
+  health: () => request<HealthResponse>('/api/v1/health'),
+  operationalHealth: () => request<HealthResponse>('/health'),
+  metrics: () => request<MetricsResponse>('/api/v1/metrics'),
+  alerts: (params: AlertSearchParams = {}) =>
+    request<AlertSearchResponse>(`/api/v1/alerts${buildAlertQuery(params)}`),
+};
