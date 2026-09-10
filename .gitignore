@@ -95,3 +95,4 @@ docs-internal/
 test.txt
 AGENTS.md
 graphify-out/
+.claude/settings.json

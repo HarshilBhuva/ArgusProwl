@@ -91,3 +91,11 @@ class ValidationErrorResponse(BaseModel):
 
     detail: list[dict[str, Any]] = Field(..., description="List of validation errors.")
     status_code: int = Field(..., description="HTTP status code.")
+
+
+class LifecycleActionResponse(BaseModel):
+    """Response for lifecycle action endpoints."""
+
+    alert_id: str = Field(..., description="The alert ID that was updated.")
+    previous_state: str = Field(..., description="The lifecycle state before the action.")
+    current_state: str = Field(..., description="The lifecycle state after the action.")

@@ -74,6 +74,7 @@ export interface Alert {
   investigation_pivots: string[];
   entity_context: Record<string, unknown> | null;
   incident_id: string | null;
+  attck_observations?: Record<string, unknown>[];
 }
 
 export interface AlertSearchResponse {
@@ -81,6 +82,12 @@ export interface AlertSearchResponse {
   status: string;
   reason: string | null;
   total_count: number;
+}
+
+export interface LifecycleActionResponse {
+  alert_id: string;
+  previous_state: string;
+  current_state: string;
 }
 
 export interface AlertSearchParams {

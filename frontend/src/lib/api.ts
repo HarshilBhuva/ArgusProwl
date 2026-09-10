@@ -1,8 +1,10 @@
 import type {
+  Alert,
   AlertSearchParams,
   AlertSearchResponse,
   ApiError,
   HealthResponse,
+  LifecycleActionResponse,
   MetricsResponse,
 } from '../types/api';
 
@@ -137,4 +139,14 @@ export const api = {
   metrics: () => request<MetricsResponse>('/api/v1/metrics'),
   alerts: (params: AlertSearchParams = {}) =>
     request<AlertSearchResponse>(`/api/v1/alerts${buildAlertQuery(params)}`),
+  alertDetail: (alertId: string) =>
+    request<Alert>(`/api/v1/alerts/${alertId}`),
+  acknowledgeAlert: (alertId: string) =>
+    request<LifecycleActionResponse>(`/api/v1/alerts/${alertId}/acknowledge`, {
+      method: 'POST',
+    }),
+  closeAlert: (alertId: string) =>
+    request<LifecycleActionResponse>(`/api/v1/alerts/${alertId}/close`, {
+      method: 'POST',
+    }),
 };

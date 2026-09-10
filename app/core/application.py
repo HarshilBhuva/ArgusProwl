@@ -248,6 +248,7 @@ class Application:
             )
             alert_persistence.initialize()
             self._logger.info("Alert persistence enabled at %s", alert_persistence_cfg.db_path)
+            self._container.register_singleton(AlertPersistence, alert_persistence)
 
         self._container.register_singleton(
             AlertManager,

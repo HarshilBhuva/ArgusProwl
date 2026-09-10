@@ -10,7 +10,7 @@ import logging
 from datetime import datetime, timezone
 from typing import Any
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import JSONResponse
 
 from app.api.response_models import (
@@ -20,10 +20,14 @@ from app.api.response_models import (
     HealthResponse,
     MetricItem,
     MetricsResponse,
+    LifecycleActionResponse,
 )
 from app.constants.lifecycle import AlertLifecycleState
 from app.constants.priority import AlertPriority
 from app.constants.severity import Severity
+from app.alerting.alert_manager import AlertManager
+from app.lifecycle.queue import AlertQueue
+from app.alerting.alert_persistence import AlertPersistence
 
 logger = logging.getLogger(__name__)
 
@@ -224,6 +228,218 @@ async def operational_health_check() -> JSONResponse:
             },
             status_code=503,
         )
+
+
+# ---------------------------------------------------------------------------
+# Alert detail endpoint
+# ---------------------------------------------------------------------------
+
+@router.get("/alerts/{alert_id}", summary="Get alert detail", response_model=AlertResponse)
+async def get_alert_detail(alert_id: str) -> AlertResponse:
+    """Get detailed information for a single alert.
+
+    Lookup semantics:
+    1. Search AlertQueue (in-memory) first
+    2. Fall back to AlertPersistence if persistence is enabled
+    3. Return 404 if not found in either
+
+    Args:
+        alert_id: The alert ID to look up (as string).
+    """
+    import uuid
+    from app.dependency_injection.container import ServiceContainer
+
+    # Validate UUID format
+    try:
+        parsed_alert_id = uuid.UUID(alert_id)
+    except (ValueError, AttributeError):
+        raise HTTPException(status_code=404, detail="Alert not found")
+
+    container = ServiceContainer.get_instance()
+    alert = None
+
+    # 1. Check queue first
+    if container.is_registered(AlertQueue):
+        try:
+            alert_queue = container.resolve(AlertQueue)
+            alert = alert_queue.get(parsed_alert_id)
+        except Exception:
+            pass
+
+    # 2. Fall back to persistence
+    if alert is None and container.is_registered(AlertPersistence):
+        try:
+            alert_persistence = container.resolve(AlertPersistence)
+            alert = alert_persistence.load_alert(parsed_alert_id)
+        except Exception:
+            pass
+
+    # 3. Return 404 if not found
+    if alert is None:
+        raise HTTPException(status_code=404, detail="Alert not found")
+
+    # Build and return response
+    response = _build_alert_response(alert)
+    # Ensure alert_id is included in response
+    response.alert_id = str(alert.alert_id)
+    return response
+
+
+# ---------------------------------------------------------------------------
+# Lifecycle action endpoints
+# ---------------------------------------------------------------------------
+
+@router.post("/alerts/{alert_id}/acknowledge", summary="Acknowledge an alert", response_model=LifecycleActionResponse)
+async def acknowledge_alert(alert_id: str) -> LifecycleActionResponse:
+    """Acknowledge an alert (OPEN -> ACKNOWLEDGED).
+
+    Args:
+        alert_id: The alert ID to acknowledge.
+    """
+    import uuid
+    from app.dependency_injection.container import ServiceContainer
+    from app.alerting.alert_manager import AlertManager
+
+    # Validate UUID format
+    try:
+        parsed_alert_id = uuid.UUID(alert_id)
+    except (ValueError, AttributeError):
+        raise HTTPException(status_code=404, detail="Alert not found")
+
+    container = ServiceContainer.get_instance()
+
+    # Resolve AlertManager
+    if not container.is_registered(AlertManager):
+        raise HTTPException(status_code=503, detail="Alert manager not available")
+
+    alert_manager = container.resolve(AlertManager)
+
+    try:
+        # Get the current alert to preserve its state
+        # We need to find it in the queue first
+        if not container.is_registered(AlertQueue):
+            raise HTTPException(status_code=503, detail="Alert queue not available")
+
+        alert_queue = container.resolve(AlertQueue)
+        existing_alert = alert_queue.get(parsed_alert_id)
+
+        if existing_alert is None:
+            # Check persistence as fallback
+            if container.is_registered(AlertPersistence):
+                alert_persistence = container.resolve(AlertPersistence)
+                existing_alert = alert_persistence.load_alert(parsed_alert_id)
+
+            if existing_alert is None:
+                raise HTTPException(status_code=404, detail="Alert not found")
+
+        previous_state = existing_alert.lifecycle_state.value
+
+        # Dry-run the transition to validate it before touching persistence.
+        # Raises ValueError for invalid transitions (e.g. CLOSED -> ACKNOWLEDGED).
+        from app.lifecycle.transition import transition_lifecycle
+        transition_lifecycle(existing_alert, AlertLifecycleState.ACKNOWLEDGED)
+
+        # Persist first so a failed HTTP request never leaves an unexplained
+        # in-memory mutation behind a failed request.
+        updated_alert = existing_alert
+        if container.is_registered(AlertPersistence):
+            alert_persistence = container.resolve(AlertPersistence)
+            success = alert_persistence.update_lifecycle(parsed_alert_id, AlertLifecycleState.ACKNOWLEDGED.value)
+            if not success:
+                logger.warning("Failed to persist lifecycle update for alert %s", alert_id)
+                raise HTTPException(
+                    status_code=503,
+                    detail="Failed to persist lifecycle update",
+                )
+
+        updated_alert = alert_manager.acknowledge_alert(parsed_alert_id)
+
+        return LifecycleActionResponse(
+            alert_id=str(updated_alert.alert_id),
+            previous_state=previous_state,
+            current_state=updated_alert.lifecycle_state.value,
+        )
+    except Exception as exc:
+        if isinstance(exc, HTTPException):
+            raise
+        logger.warning("Failed to acknowledge alert %s: %s", alert_id, exc)
+        raise HTTPException(status_code=500, detail="Failed to acknowledge alert")
+
+
+@router.post("/alerts/{alert_id}/close", summary="Close an alert", response_model=LifecycleActionResponse)
+async def close_alert(alert_id: str) -> LifecycleActionResponse:
+    """Close an alert (OPEN -> CLOSED or ACKNOWLEDGED -> CLOSED).
+
+    Args:
+        alert_id: The alert ID to close.
+    """
+    import uuid
+    from app.dependency_injection.container import ServiceContainer
+    from app.alerting.alert_manager import AlertManager
+
+    # Validate UUID format
+    try:
+        parsed_alert_id = uuid.UUID(alert_id)
+    except (ValueError, AttributeError):
+        raise HTTPException(status_code=404, detail="Alert not found")
+
+    container = ServiceContainer.get_instance()
+
+    # Resolve AlertManager
+    if not container.is_registered(AlertManager):
+        raise HTTPException(status_code=503, detail="Alert manager not available")
+
+    alert_manager = container.resolve(AlertManager)
+
+    try:
+        # Get the current alert to preserve its state
+        if not container.is_registered(AlertQueue):
+            raise HTTPException(status_code=503, detail="Alert queue not available")
+
+        alert_queue = container.resolve(AlertQueue)
+        existing_alert = alert_queue.get(parsed_alert_id)
+
+        if existing_alert is None:
+            # Check persistence as fallback
+            if container.is_registered(AlertPersistence):
+                alert_persistence = container.resolve(AlertPersistence)
+                existing_alert = alert_persistence.load_alert(parsed_alert_id)
+
+            if existing_alert is None:
+                raise HTTPException(status_code=404, detail="Alert not found")
+
+        previous_state = existing_alert.lifecycle_state.value
+
+        # Dry-run the transition to validate it before touching persistence.
+        # Raises ValueError for invalid transitions (e.g. CLOSED -> CLOSED).
+        from app.lifecycle.transition import transition_lifecycle
+        transition_lifecycle(existing_alert, AlertLifecycleState.CLOSED)
+
+        # Persist first so a failed HTTP request never leaves an unexplained
+        # in-memory mutation behind a failed request.
+        updated_alert = existing_alert
+        if container.is_registered(AlertPersistence):
+            alert_persistence = container.resolve(AlertPersistence)
+            success = alert_persistence.update_lifecycle(parsed_alert_id, AlertLifecycleState.CLOSED.value)
+            if not success:
+                logger.warning("Failed to persist lifecycle update for alert %s", alert_id)
+                raise HTTPException(
+                    status_code=503,
+                    detail="Failed to persist lifecycle update",
+                )
+
+        updated_alert = alert_manager.close_alert(parsed_alert_id)
+
+        return LifecycleActionResponse(
+            alert_id=str(updated_alert.alert_id),
+            previous_state=previous_state,
+            current_state=updated_alert.lifecycle_state.value,
+        )
+    except Exception as exc:
+        if isinstance(exc, HTTPException):
+            raise
+        logger.warning("Failed to close alert %s: %s", alert_id, exc)
+        raise HTTPException(status_code=500, detail="Failed to close alert")
 
 
 # ---------------------------------------------------------------------------
