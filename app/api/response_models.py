@@ -99,3 +99,55 @@ class LifecycleActionResponse(BaseModel):
     alert_id: str = Field(..., description="The alert ID that was updated.")
     previous_state: str = Field(..., description="The lifecycle state before the action.")
     current_state: str = Field(..., description="The lifecycle state after the action.")
+
+
+class EntityItemResponse(BaseModel):
+    """Single entity summary item in list response."""
+
+    entity_type: str = Field(..., description="Type of entity (e.g., 'hostname', 'src_ip').")
+    entity_id: str = Field(..., description="Unique entity identifier.")
+    has_correlation_support: bool = Field(..., description="Whether alert correlation is supported for this entity type.")
+    maturity: str = Field(..., description="Behavioral baseline maturity state.")
+    observation_count: int = Field(..., description="Total observation count.")
+    last_seen: str | None = Field(default=None, description="ISO 8601 timestamp of last observation.")
+
+
+class EntityListResponse(BaseModel):
+    """Response for entity listing endpoint."""
+
+    entities: list[EntityItemResponse] = Field(default_factory=list, description="List of entity summaries.")
+    total_count: int = Field(..., description="Total count of entities returned.")
+
+
+class EntityDetailResponse(BaseModel):
+    """Response for entity detail endpoint preserving identity vs correlation key separation."""
+
+    entity_type: str = Field(..., description="Type of entity.")
+    entity_id: str = Field(..., description="Unique entity identifier.")
+    observed_correlation_keys: list[str] = Field(default_factory=list, description="Canonical correlation keys observed in alert data.")
+    correlation_status: str = Field(..., description="Correlation status ('PARTIAL' or 'UNSUPPORTED').")
+    correlation_note: str = Field(..., description="Analyst note describing correlation limitations.")
+    behavior: list[dict[str, Any]] = Field(default_factory=list, description="Bounded behavioral profiles.")
+    alerts: dict[str, list[AlertResponse]] = Field(default_factory=dict, description="Alerts grouped by observed canonical correlation key.")
+    annotations: list[dict[str, Any]] = Field(default_factory=list, description="Analyst annotations for entity target.")
+    incidents: list[dict[str, Any]] = Field(default_factory=list, description="Associated incidents resolved from observed correlation keys.")
+    incident_status: str = Field(..., description="Incident status ('PARTIAL' or 'UNSUPPORTED').")
+    incident_note: str = Field(..., description="Analyst note describing incident limitations.")
+
+
+class AnnotationCreateRequest(BaseModel):
+    """Request model for creating an entity annotation."""
+
+    author: str = Field(..., max_length=128, description="Analyst identifier.")
+    comment: str = Field(..., max_length=512, description="Annotation commentary.")
+
+
+class AnnotationResponse(BaseModel):
+    """Serialized annotation response."""
+
+    annotation_id: str = Field(..., description="Unique annotation ID.")
+    target_key: str = Field(..., description="Target key (entity:type:id).")
+    author: str = Field(..., description="Author identifier.")
+    created_at: str = Field(..., description="ISO 8601 creation timestamp.")
+    comment: str = Field(..., description="Annotation commentary.")
+    tombstoned: bool = Field(default=False, description="Tombstone status.")

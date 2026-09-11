@@ -2,7 +2,11 @@ import type {
   Alert,
   AlertSearchParams,
   AlertSearchResponse,
+  AnnotationCreateRequest,
+  AnnotationResponse,
   ApiError,
+  EntityDetailResponse,
+  EntityListResponse,
   HealthResponse,
   LifecycleActionResponse,
   MetricsResponse,
@@ -148,5 +152,18 @@ export const api = {
   closeAlert: (alertId: string) =>
     request<LifecycleActionResponse>(`/api/v1/alerts/${alertId}/close`, {
       method: 'POST',
+    }),
+  entities: () => request<EntityListResponse>('/api/v1/entities'),
+  entityDetail: (entityType: string, entityId: string) =>
+    request<EntityDetailResponse>(`/api/v1/entities/${encodeURIComponent(entityType)}/${encodeURIComponent(entityId)}`),
+  entityAnnotations: (entityType: string, entityId: string) =>
+    request<AnnotationResponse[]>(`/api/v1/entities/${encodeURIComponent(entityType)}/${encodeURIComponent(entityId)}/annotations`),
+  createEntityAnnotation: (entityType: string, entityId: string, data: AnnotationCreateRequest) =>
+    request<AnnotationResponse>(`/api/v1/entities/${encodeURIComponent(entityType)}/${encodeURIComponent(entityId)}/annotations`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(data),
     }),
 };

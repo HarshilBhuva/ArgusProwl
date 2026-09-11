@@ -24,19 +24,25 @@ vi.mock('./hooks/useQueries', () => ({
   useHealth: vi.fn(),
   useMetrics: vi.fn(),
   useAlerts: vi.fn(),
+  useEntities: vi.fn(),
+  useEntityDetail: vi.fn(),
 }));
 
-import { useHealth, useMetrics, useAlerts } from './hooks/useQueries';
+import { useHealth, useMetrics, useAlerts, useEntities, useEntityDetail } from './hooks/useQueries';
 import App from './App';
 
 const mockUseHealth = useHealth as ReturnType<typeof vi.fn>;
 const mockUseMetrics = useMetrics as ReturnType<typeof vi.fn>;
 const mockUseAlerts = useAlerts as ReturnType<typeof vi.fn>;
+const mockUseEntities = useEntities as ReturnType<typeof vi.fn>;
+const mockUseEntityDetail = useEntityDetail as ReturnType<typeof vi.fn>;
 
 describe('Threat Hunter Frontend', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     window.history.pushState({}, '', '/');
+    mockUseEntities.mockReturnValue({ data: null, isLoading: false, error: null, refetch: vi.fn() });
+    mockUseEntityDetail.mockReturnValue({ data: null, isLoading: false, error: null, refetch: vi.fn() });
   });
 
   it('renders the application shell', () => {
@@ -143,8 +149,26 @@ describe('Threat Hunter Frontend', () => {
     mockUseAlerts.mockReturnValue({ data: null, isLoading: false, error: null });
 
     window.history.pushState({}, '', '/entities/host/server-1');
+    mockUseEntityDetail.mockReturnValue({
+      data: {
+        entity_type: 'host',
+        entity_id: 'server-1',
+        observed_correlation_keys: [],
+        correlation_status: 'PARTIAL',
+        correlation_note: 'Alerts are grouped by observed canonical correlation keys.',
+        behavior: [],
+        alerts: {},
+        annotations: [],
+        incidents: [],
+        incident_status: 'PARTIAL',
+        incident_note: 'Incident relationships are resolved from observed canonical correlation keys.',
+      },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
     const { unmount } = render(<App />);
-    expect(screen.getByRole('heading', { name: /Entity detail/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Entity Investigation/i, level: 1 })).toBeInTheDocument();
 
     unmount();
     window.history.pushState({}, '', '/does-not-exist');

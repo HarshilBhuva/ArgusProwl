@@ -101,6 +101,56 @@ export interface AlertSearchParams {
   incident_id?: string;
 }
 
+export interface EntityItem {
+  entity_type: string;
+  entity_id: string;
+  has_correlation_support: boolean;
+  maturity: string;
+  observation_count: number;
+  last_seen: string | null;
+}
+
+export interface EntityListResponse {
+  entities: EntityItem[];
+  total_count: number;
+}
+
+export interface EntityIncidentItem {
+  incident_id: string;
+  correlation_key: string;
+  title: string;
+  severity: string;
+  status: string;
+}
+
+export interface EntityDetailResponse {
+  entity_type: string;
+  entity_id: string;
+  observed_correlation_keys: string[];
+  correlation_status: string;
+  correlation_note: string;
+  behavior: Record<string, unknown>[];
+  alerts: Record<string, Alert[]>;
+  annotations: AnnotationResponse[];
+  incidents: EntityIncidentItem[];
+  incident_status: string;
+  incident_note: string;
+}
+
+export interface AnnotationResponse {
+  annotation_id: string;
+  target_key: string;
+  author: string;
+  created_at: string;
+  comment: string;
+  tombstoned: boolean;
+}
+
+export interface AnnotationCreateRequest {
+  author: string;
+  comment: string;
+}
+
 export interface ApiError {
   detail: string;
   status_code?: number;

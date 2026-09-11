@@ -303,6 +303,40 @@ class TestLifecycleActions:
         queue = ServiceContainer.get_instance().resolve(AlertQueue)
         assert queue.get(sample_alert.alert_id).lifecycle_state == AlertLifecycleState.OPEN
 
+    def test_persistence_exception_queue_unchanged(
+        self, api_client_with_persistence: TestClient, sample_alert: Alert
+    ) -> None:
+        """When persistence raises an exception, the queue must remain at its original state."""
+        from app.alerting.alert_persistence import AlertPersistence
+
+        persistence = ServiceContainer.get_instance().resolve(AlertPersistence)
+        with patch.object(persistence, 'update_lifecycle', side_effect=Exception("DB Error")):
+            response = api_client_with_persistence.post(f"/api/v1/alerts/{sample_alert.alert_id}/acknowledge")
+            assert response.status_code == 503
+
+        # Queue must NOT have been mutated
+        from app.lifecycle.queue import AlertQueue
+        queue = ServiceContainer.get_instance().resolve(AlertQueue)
+        queued_alert = queue.get(sample_alert.alert_id)
+        assert queued_alert is not None
+        assert queued_alert.lifecycle_state == AlertLifecycleState.OPEN
+
+    def test_invalid_transition_does_not_touch_persistence(
+        self, api_client_with_persistence: TestClient, sample_alert: Alert
+    ) -> None:
+        """Invalid transition (CLOSED -> ACKNOWLEDGED) does not call persistence."""
+        # First close
+        close_response = api_client_with_persistence.post(f"/api/v1/alerts/{sample_alert.alert_id}/close")
+        assert close_response.status_code == 200
+
+        from app.alerting.alert_persistence import AlertPersistence
+        persistence = ServiceContainer.get_instance().resolve(AlertPersistence)
+        with patch.object(persistence, 'update_lifecycle', return_value=True) as mock_update:
+            # Try to acknowledge (invalid)
+            response = api_client_with_persistence.post(f"/api/v1/alerts/{sample_alert.alert_id}/acknowledge")
+            assert response.status_code == 500
+            mock_update.assert_not_called()
+
     def test_restart_recovery_finds_persisted_state(
         self, api_client_with_persistence: TestClient, sample_alert: Alert
     ) -> None:
@@ -353,6 +387,37 @@ class TestLifecycleActions:
         queue = ServiceContainer.get_instance().resolve(AlertQueue)
         updated = queue.get(sample_alert.alert_id)
         assert updated.lifecycle_state == AlertLifecycleState.ACKNOWLEDGED
+
+    def test_persistence_succeeds_then_queue_mutation_fails(
+        self, api_client_with_persistence: TestClient, sample_alert: Alert
+    ) -> None:
+        """When persistence succeeds but queue mutation fails, HTTP 500 is returned.
+
+        This tests the narrow post-persistence/pre-queue-mutation boundary.
+        Persistence is already updated; the queue mutation failure is observable
+        via HTTP 500 (not a false 200).
+        """
+        from app.alerting.alert_manager import AlertManager
+
+        manager = ServiceContainer.get_instance().resolve(AlertManager)
+        with patch.object(manager, 'acknowledge_alert', side_effect=Exception("Queue error")):
+            response = api_client_with_persistence.post(f"/api/v1/alerts/{sample_alert.alert_id}/acknowledge")
+            # Queue mutation failure should result in 500, not 200
+            assert response.status_code == 500
+
+        # Verify persistence WAS updated (despite queue failure)
+        from app.alerting.alert_persistence import AlertPersistence
+        persistence = ServiceContainer.get_instance().resolve(AlertPersistence)
+        persisted = persistence.load_alert(sample_alert.alert_id)
+        assert persisted is not None
+        assert persisted.lifecycle_state == AlertLifecycleState.ACKNOWLEDGED
+
+        # Verify queue was NOT updated (mutation failed)
+        from app.lifecycle.queue import AlertQueue
+        queue = ServiceContainer.get_instance().resolve(AlertQueue)
+        queued = queue.get(sample_alert.alert_id)
+        assert queued is not None
+        assert queued.lifecycle_state == AlertLifecycleState.OPEN
 
 
 # ---------------------------------------------------------------------------

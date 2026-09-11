@@ -16,6 +16,11 @@ from fastapi.responses import JSONResponse
 from app.api.response_models import (
     AlertResponse,
     AlertSearchResponse,
+    AnnotationCreateRequest,
+    AnnotationResponse,
+    EntityDetailResponse,
+    EntityItemResponse,
+    EntityListResponse,
     HealthComponent,
     HealthResponse,
     MetricItem,
@@ -337,14 +342,20 @@ async def acknowledge_alert(alert_id: str) -> LifecycleActionResponse:
         # Dry-run the transition to validate it before touching persistence.
         # Raises ValueError for invalid transitions (e.g. CLOSED -> ACKNOWLEDGED).
         from app.lifecycle.transition import transition_lifecycle
-        transition_lifecycle(existing_alert, AlertLifecycleState.ACKNOWLEDGED)
+        updated_alert = transition_lifecycle(existing_alert, AlertLifecycleState.ACKNOWLEDGED)
 
         # Persist first so a failed HTTP request never leaves an unexplained
         # in-memory mutation behind a failed request.
-        updated_alert = existing_alert
         if container.is_registered(AlertPersistence):
             alert_persistence = container.resolve(AlertPersistence)
-            success = alert_persistence.update_lifecycle(parsed_alert_id, AlertLifecycleState.ACKNOWLEDGED.value)
+            try:
+                success = alert_persistence.update_lifecycle(parsed_alert_id, AlertLifecycleState.ACKNOWLEDGED.value)
+            except Exception as exc:
+                logger.warning("Error persisting lifecycle update for alert %s: %s", alert_id, exc)
+                raise HTTPException(
+                    status_code=503,
+                    detail="Failed to persist lifecycle update",
+                )
             if not success:
                 logger.warning("Failed to persist lifecycle update for alert %s", alert_id)
                 raise HTTPException(
@@ -352,7 +363,8 @@ async def acknowledge_alert(alert_id: str) -> LifecycleActionResponse:
                     detail="Failed to persist lifecycle update",
                 )
 
-        updated_alert = alert_manager.acknowledge_alert(parsed_alert_id)
+        if alert_queue.get(parsed_alert_id) is not None:
+            updated_alert = alert_manager.acknowledge_alert(parsed_alert_id)
 
         return LifecycleActionResponse(
             alert_id=str(updated_alert.alert_id),
@@ -413,14 +425,20 @@ async def close_alert(alert_id: str) -> LifecycleActionResponse:
         # Dry-run the transition to validate it before touching persistence.
         # Raises ValueError for invalid transitions (e.g. CLOSED -> CLOSED).
         from app.lifecycle.transition import transition_lifecycle
-        transition_lifecycle(existing_alert, AlertLifecycleState.CLOSED)
+        updated_alert = transition_lifecycle(existing_alert, AlertLifecycleState.CLOSED)
 
         # Persist first so a failed HTTP request never leaves an unexplained
         # in-memory mutation behind a failed request.
-        updated_alert = existing_alert
         if container.is_registered(AlertPersistence):
             alert_persistence = container.resolve(AlertPersistence)
-            success = alert_persistence.update_lifecycle(parsed_alert_id, AlertLifecycleState.CLOSED.value)
+            try:
+                success = alert_persistence.update_lifecycle(parsed_alert_id, AlertLifecycleState.CLOSED.value)
+            except Exception as exc:
+                logger.warning("Error persisting lifecycle update for alert %s: %s", alert_id, exc)
+                raise HTTPException(
+                    status_code=503,
+                    detail="Failed to persist lifecycle update",
+                )
             if not success:
                 logger.warning("Failed to persist lifecycle update for alert %s", alert_id)
                 raise HTTPException(
@@ -428,7 +446,8 @@ async def close_alert(alert_id: str) -> LifecycleActionResponse:
                     detail="Failed to persist lifecycle update",
                 )
 
-        updated_alert = alert_manager.close_alert(parsed_alert_id)
+        if alert_queue.get(parsed_alert_id) is not None:
+            updated_alert = alert_manager.close_alert(parsed_alert_id)
 
         return LifecycleActionResponse(
             alert_id=str(updated_alert.alert_id),
@@ -614,3 +633,312 @@ async def search_alerts(
             content={"detail": "Internal server error"},
             status_code=500,
         )
+
+
+# ---------------------------------------------------------------------------
+# Entity investigation endpoints (Phase 7.3)
+# ---------------------------------------------------------------------------
+
+_SUPPORTED_CORRELATION_TYPES = frozenset({"hostname", "dst_ip", "process"})
+
+
+@router.get("/entities", summary="List behavioral entities", response_model=EntityListResponse)
+async def list_entities(
+    entity_type: str | None = Query(None, max_length=64, description="Optional entity type filter."),
+    limit: int = Query(100, ge=1, le=100, description="Maximum entities to return."),
+) -> EntityListResponse:
+    """Return bounded behavioral entity list representing entity identities."""
+    from app.behavior.analyst_behavior_query_service import AnalystBehaviorQueryService
+    from app.dependency_injection.container import ServiceContainer
+
+    container = ServiceContainer.get_instance()
+    if not container.is_registered(AnalystBehaviorQueryService):
+        raise HTTPException(status_code=503, detail="Behavior query service not available")
+
+    behavior_service = container.resolve(AnalystBehaviorQueryService)
+
+    try:
+        raw_entities = behavior_service.list_entities(
+            entity_type=entity_type,
+            limit=limit,
+        )
+
+        # Deduplicate per (entity_type, entity_id) since behavior service
+        # returns one row per dimension.
+        seen: set[tuple[str, str]] = set()
+        entities: list[EntityItemResponse] = []
+        for e in raw_entities:
+            e_type = e.get("entity_type", "")
+            e_id = e.get("entity_id", "")
+            if (e_type, e_id) in seen:
+                continue
+            seen.add((e_type, e_id))
+            has_corr = e_type in _SUPPORTED_CORRELATION_TYPES
+            entities.append(
+                EntityItemResponse(
+                    entity_type=e_type,
+                    entity_id=e_id,
+                    has_correlation_support=has_corr,
+                    maturity=e.get("maturity", "empty"),
+                    observation_count=e.get("observation_count", 0),
+                    last_seen=e.get("last_seen"),
+                )
+            )
+
+        return EntityListResponse(
+            entities=entities,
+            total_count=len(entities),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        logger.warning("Failed to list entities: %s", exc)
+        raise HTTPException(status_code=500, detail="Internal server error")
+
+
+@router.get("/entities/{entity_type}/{entity_id}", summary="Get entity investigation detail", response_model=EntityDetailResponse)
+async def get_entity_detail(
+    entity_type: str,
+    entity_id: str,
+) -> EntityDetailResponse:
+    """Get entity detail preserving clear distinction between entity identity and correlation keys."""
+    if len(entity_type) > 64 or len(entity_id) > 256:
+        raise HTTPException(status_code=400, detail="Entity type or ID parameter exceeds maximum length")
+
+    from app.behavior.analyst_behavior_query_service import AnalystBehaviorQueryService
+    from app.behavior.analyst_annotation_service import AnalystAnnotationService
+    from app.correlation.entity_correlation_service import EntityCorrelationService
+    from app.services.alert_search_service import AlertSearchService
+    from app.incident.incident_service import IncidentService
+    from app.lifecycle.queue import AlertQueue
+    from app.alerting.alert_persistence import AlertPersistence
+    from app.dependency_injection.container import ServiceContainer
+
+    container = ServiceContainer.get_instance()
+
+    # 1. Behavior
+    behavior: list[dict[str, Any]] = []
+    if container.is_registered(AnalystBehaviorQueryService):
+        try:
+            b_service = container.resolve(AnalystBehaviorQueryService)
+            behavior = b_service.get_entity_behavior(entity_type, entity_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+        except Exception as exc:
+            logger.warning("Failed to fetch entity behavior: %s", exc)
+
+    # 2. Annotations
+    annotations: list[dict[str, Any]] = []
+    if container.is_registered(AnalystAnnotationService):
+        try:
+            ann_service = container.resolve(AnalystAnnotationService)
+            target_key = f"entity:{entity_type}:{entity_id}"
+            annotations = ann_service.get_annotations_by_target(target_key)
+        except Exception as exc:
+            logger.warning("Failed to fetch entity annotations: %s", exc)
+
+    # 3. Correlation & Alerts
+    has_correlation_support = entity_type in _SUPPORTED_CORRELATION_TYPES
+
+    if not has_correlation_support:
+        return EntityDetailResponse(
+            entity_type=entity_type,
+            entity_id=entity_id,
+            observed_correlation_keys=[],
+            correlation_status="UNSUPPORTED",
+            correlation_note=f"Alert correlation is unsupported for entity type '{entity_type}'. No canonical correlation keys exist.",
+            behavior=behavior,
+            alerts={},
+            annotations=annotations,
+            incidents=[],
+            incident_status="UNSUPPORTED",
+            incident_note=f"Incident correlation is unsupported for entity type '{entity_type}'.",
+        )
+
+    # For supported types: hostname, dst_ip, process
+    # Inspect actual candidate alerts from queue and persistence
+    ecs = container.resolve(EntityCorrelationService) if container.is_registered(EntityCorrelationService) else EntityCorrelationService()
+    search_service = container.resolve(AlertSearchService) if container.is_registered(AlertSearchService) else None
+
+    # Collect candidate alerts to discover actual matching entity_context
+    candidate_alerts = []
+    if container.is_registered(AlertQueue):
+        try:
+            q = container.resolve(AlertQueue)
+            candidate_alerts.extend(q.list(sort=False))
+        except Exception:
+            pass
+
+    if container.is_registered(AlertPersistence):
+        try:
+            p = container.resolve(AlertPersistence)
+            p_res = p.list_all(limit=None)
+            candidate_alerts.extend(p_res.alerts)
+        except Exception:
+            pass
+
+    # Deduplicate candidates by alert_id
+    unique_candidates = {}
+    for a in candidate_alerts:
+        unique_candidates[str(a.alert_id)] = a
+
+    # Filter candidates matching entity identity & collect observed keys
+    observed_keys_set: set[str] = set()
+    for a in unique_candidates.values():
+        ctx = a.entity_context or {}
+        matches = False
+
+        if entity_type == "hostname":
+            if ctx.get("host") == entity_id:
+                matches = True
+        elif entity_type == "dst_ip":
+            if ctx.get("dst_ip") == entity_id:
+                matches = True
+        elif entity_type == "process":
+            # Host context required for valid process correlation
+            if ctx.get("process_name") == entity_id and ctx.get("host"):
+                matches = True
+
+        if matches:
+            key = ecs.compute_entity_key(a)
+            if not key.startswith("unknown:"):
+                observed_keys_set.add(key)
+
+    sorted_observed_keys = sorted(observed_keys_set)
+
+    # Search alerts per observed correlation key using AlertSearchService
+    alerts_by_key: dict[str, list[AlertResponse]] = {}
+    seen_alert_ids: set[str] = set()
+
+    if search_service and sorted_observed_keys:
+        for key in sorted_observed_keys:
+            alerts_for_key: list[AlertResponse] = []
+            try:
+                s_res = search_service.search(limit=100, entity_key=key)
+                for alert_obj in s_res.alerts:
+                    aid_str = str(alert_obj.alert_id)
+                    if aid_str not in seen_alert_ids:
+                        seen_alert_ids.add(aid_str)
+                        alerts_for_key.append(_build_alert_response(alert_obj))
+            except Exception as exc:
+                logger.warning("Failed to search alerts for entity key %s: %s", key, exc)
+
+            alerts_by_key[key] = alerts_for_key
+
+    # Resolve incidents for observed correlation keys
+    incidents_list: list[dict[str, Any]] = []
+    incident_service = container.resolve(IncidentService) if container.is_registered(IncidentService) else None
+
+    if incident_service and sorted_observed_keys:
+        seen_incident_ids: set[str] = set()
+        for key in sorted_observed_keys:
+            try:
+                inc_id = incident_service.get_incident_for_entity(key)
+                if inc_id is not None:
+                    inc_str = str(inc_id)
+                    if inc_str not in seen_incident_ids:
+                        seen_incident_ids.add(inc_str)
+                        inc_obj = incident_service.get_incident(inc_id)
+                        incidents_list.append({
+                            "incident_id": inc_str,
+                            "correlation_key": key,
+                            "title": inc_obj.title,
+                            "severity": inc_obj.severity.name if hasattr(inc_obj.severity, "name") else str(inc_obj.severity),
+                            "status": inc_obj.status.value if hasattr(inc_obj.status, "value") else str(inc_obj.status),
+                        })
+            except Exception as exc:
+                logger.warning("Failed to resolve incident for key %s: %s", key, exc)
+
+    return EntityDetailResponse(
+        entity_type=entity_type,
+        entity_id=entity_id,
+        observed_correlation_keys=sorted_observed_keys,
+        correlation_status="PARTIAL",
+        correlation_note="Alerts are grouped by observed canonical correlation keys. Additional alerts may exist under other keys.",
+        behavior=behavior,
+        alerts=alerts_by_key,
+        annotations=annotations,
+        incidents=incidents_list,
+        incident_status="PARTIAL",
+        incident_note="Incident relationships are resolved from observed canonical correlation keys and may be affected by in-memory LRU eviction.",
+    )
+
+
+@router.get("/entities/{entity_type}/{entity_id}/annotations", summary="Get entity annotations", response_model=list[AnnotationResponse])
+async def get_entity_annotations(
+    entity_type: str,
+    entity_id: str,
+) -> list[AnnotationResponse]:
+    """Read annotations for entity identity target (entity:{entity_type}:{entity_id})."""
+    if len(entity_type) > 64 or len(entity_id) > 256:
+        raise HTTPException(status_code=400, detail="Entity type or ID parameter exceeds maximum length")
+
+    from app.behavior.analyst_annotation_service import AnalystAnnotationService
+    from app.dependency_injection.container import ServiceContainer
+
+    container = ServiceContainer.get_instance()
+    if not container.is_registered(AnalystAnnotationService):
+        raise HTTPException(status_code=503, detail="Annotation service not available")
+
+    ann_service = container.resolve(AnalystAnnotationService)
+    target_key = f"entity:{entity_type}:{entity_id}"
+
+    try:
+        raw_anns = ann_service.get_annotations_by_target(target_key)
+        return [
+            AnnotationResponse(
+                annotation_id=a["annotation_id"],
+                target_key=a["target_key"],
+                author=a["author"],
+                created_at=a["created_at"],
+                comment=a["comment"],
+                tombstoned=a["tombstoned"],
+            )
+            for a in raw_anns
+        ]
+    except Exception as exc:
+        logger.warning("Failed to fetch annotations: %s", exc)
+        raise HTTPException(status_code=500, detail="Internal server error")
+
+
+@router.post("/entities/{entity_type}/{entity_id}/annotations", summary="Create entity annotation", response_model=AnnotationResponse)
+async def create_entity_annotation(
+    entity_type: str,
+    entity_id: str,
+    body: AnnotationCreateRequest,
+) -> AnnotationResponse:
+    """Create a new annotation for entity identity target (entity:{entity_type}:{entity_id})."""
+    if len(entity_type) > 64 or len(entity_id) > 256:
+        raise HTTPException(status_code=400, detail="Entity type or ID parameter exceeds maximum length")
+
+    from app.behavior.analyst_annotation_service import AnalystAnnotationService
+    from app.dependency_injection.container import ServiceContainer
+
+    container = ServiceContainer.get_instance()
+    if not container.is_registered(AnalystAnnotationService):
+        raise HTTPException(status_code=503, detail="Annotation service not available")
+
+    ann_service = container.resolve(AnalystAnnotationService)
+    target_key = f"entity:{entity_type}:{entity_id}"
+
+    try:
+        created = ann_service.create_annotation(
+            target_key=target_key,
+            author=body.author,
+            comment=body.comment,
+        )
+        return AnnotationResponse(
+            annotation_id=str(created.annotation_id),
+            target_key=created.target_key,
+            author=created.author,
+            created_at=created.created_at.isoformat(),
+            comment=created.comment,
+            tombstoned=created.tombstoned,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except RuntimeError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    except Exception as exc:
+        logger.warning("Failed to create annotation: %s", exc)
+        raise HTTPException(status_code=500, detail="Internal server error")
