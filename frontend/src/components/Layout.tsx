@@ -6,6 +6,7 @@ const NAV_ITEMS = [
   { to: '/alerts', label: 'Alerts', end: false },
   { to: '/incidents', label: 'Incidents', end: false },
   { to: '/entities', label: 'Entities', end: false },
+  { to: '/rules', label: 'Rules', end: false },
   { to: '/attck', label: 'ATT&CK', end: false },
 ];
 

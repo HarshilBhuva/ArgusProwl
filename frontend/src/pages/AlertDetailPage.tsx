@@ -143,6 +143,14 @@ export function AlertDetailPage({ alertId }: { alertId?: string }) {
             </Link>
           </div>
         )}
+        {alert.metadata && Object.keys(alert.metadata).length > 0 && (
+          <div>
+            <h3 className="text-sm font-medium text-foreground">Metadata</h3>
+            <pre className="mt-1 text-xs font-mono bg-muted p-2 rounded overflow-x-auto">
+              {JSON.stringify(alert.metadata, null, 2)}
+            </pre>
+          </div>
+        )}
         <div className="flex gap-2 pt-4">
           {alert.lifecycle_state === 'OPEN' && (
             <button

@@ -345,6 +345,20 @@ class Application:
             ),
         )
 
+        # Phase 7.4: Register InvestigationTimelineService
+        from app.services.investigation_timeline_service import InvestigationTimelineService
+
+        self._container.register_singleton(
+            InvestigationTimelineService,
+            lambda: InvestigationTimelineService(
+                alert_search_service=self._container.resolve(AlertSearchService),
+                incident_service=self._container.resolve(IncidentService),
+                annotation_service=self._container.resolve(AnalystAnnotationService),
+                behavior_query_service=analyst_behavior_service,
+                entity_correlation_service=self._container.resolve(EntityCorrelationService),
+            ),
+        )
+
         # Phase 6.1/6.2: ATT&CK remains optional semantic enrichment only.
         # The registry has one authoritative source and is isolated from
         # detection, decision, alert, incident, and lifecycle semantics.

@@ -9,6 +9,9 @@ export const queryKeys = {
   alertDetail: (alertId: string) => ['alerts', alertId] as const,
   entities: ['entities'] as const,
   entityDetail: (entityType: string, entityId: string) => ['entities', entityType, entityId] as const,
+  entityTimeline: (entityType: string, entityId: string, limit: number) => ['entities', entityType, entityId, 'timeline', limit] as const,
+  rules: (params: any = {}) => ['rules', params] as const,
+  ruleDetail: (ruleId: string) => ['rules', ruleId] as const,
 };
 
 export function useHealth() {
@@ -62,6 +65,35 @@ export function useEntityDetail(entityType: string | null, entityId: string | nu
     queryKey: queryKeys.entityDetail(entityType ?? '', entityId ?? ''),
     queryFn: () => api.entityDetail(entityType ?? '', entityId ?? ''),
     enabled: !!entityType && !!entityId,
+    retry: 1,
+    staleTime: 15_000,
+  });
+}
+
+export function useEntityTimeline(entityType: string | null, entityId: string | null, limit: number = 50) {
+  return useQuery({
+    queryKey: queryKeys.entityTimeline(entityType ?? '', entityId ?? '', limit),
+    queryFn: () => api.entityTimeline(entityType ?? '', entityId ?? '', limit),
+    enabled: !!entityType && !!entityId,
+    retry: 1,
+    staleTime: 15_000,
+  });
+}
+
+export function useRules(params: { enabled?: boolean; detector_class?: string } = {}) {
+  return useQuery({
+    queryKey: queryKeys.rules(params),
+    queryFn: () => api.rules(params),
+    retry: 1,
+    staleTime: 15_000,
+  });
+}
+
+export function useRuleDetail(ruleId: string | null) {
+  return useQuery({
+    queryKey: queryKeys.ruleDetail(ruleId ?? ''),
+    queryFn: () => api.ruleDetail(ruleId ?? ''),
+    enabled: !!ruleId,
     retry: 1,
     staleTime: 15_000,
   });

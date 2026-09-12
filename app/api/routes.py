@@ -26,6 +26,11 @@ from app.api.response_models import (
     MetricItem,
     MetricsResponse,
     LifecycleActionResponse,
+    TimelineResponse,
+    RuleItemResponse,
+    RuleListResponse,
+    RuleDetailResponse,
+    AttckMappingResponse,
 )
 from app.constants.lifecycle import AlertLifecycleState
 from app.constants.priority import AlertPriority
@@ -942,3 +947,175 @@ async def create_entity_annotation(
     except Exception as exc:
         logger.warning("Failed to create annotation: %s", exc)
         raise HTTPException(status_code=500, detail="Internal server error")
+
+
+# ---------------------------------------------------------------------------
+# Investigation Timeline endpoint (Phase 7.4)
+# ---------------------------------------------------------------------------
+
+@router.get("/entities/{entity_type}/{entity_id}/timeline", summary="Get entity investigation timeline", response_model=TimelineResponse)
+async def get_entity_timeline(
+    entity_type: str,
+    entity_id: str,
+    limit: int = Query(50, ge=1, le=100, description="Maximum timeline items to return. Bounded to [1, 100]."),
+) -> TimelineResponse:
+    """Get a bounded, deterministic investigation timeline for an entity.
+
+    Combines evidence from alerts, incidents, annotations, and behavior
+    into a single chronological view. Does NOT modify any source state.
+    """
+    from app.services.investigation_timeline_service import InvestigationTimelineService
+    from app.dependency_injection.container import ServiceContainer
+
+    container = ServiceContainer.get_instance()
+
+    try:
+        service = container.resolve(InvestigationTimelineService)
+        result = service.get_timeline(entity_type, entity_id, limit=limit)
+        return TimelineResponse(
+            entity_type=result["entity_type"],
+            entity_id=result["entity_id"],
+            items=result["items"],
+            returned_count=result["returned_count"],
+            truncated=result["truncated"],
+            correlation_status=result["correlation_status"],
+            correlation_note=result["correlation_note"],
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        logger.warning("Failed to build timeline: %s", exc)
+        raise HTTPException(status_code=500, detail="Internal server error")
+
+# ---------------------------------------------------------------------------
+# Detection Rule endpoints (Phase 7.5)
+# ---------------------------------------------------------------------------
+
+
+def _sanitize_dict(data: dict) -> dict:
+    """Coerce dictionary values to JSON-safe primitives."""
+    from pathlib import Path
+    from datetime import timedelta
+    safe_data = {}
+    for k, v in data.items():
+        if isinstance(v, dict):
+            safe_data[k] = _sanitize_dict(v)
+        elif isinstance(v, list):
+            safe_data[k] = [str(x) if isinstance(x, (Path, timedelta)) else x for x in v]
+        elif isinstance(v, (Path, timedelta)):
+            safe_data[k] = str(v)
+        elif isinstance(v, (int, float, str, bool, type(None))):
+            safe_data[k] = v
+        else:
+            safe_data[k] = str(v)
+    return safe_data
+
+
+@router.get("/rules", summary="List detection rules", response_model=RuleListResponse)
+async def list_rules(
+    enabled: bool | None = Query(None, description="Filter rules by enabled status."),
+    detector_class: str | None = Query(None, description="Filter rules by detector class name."),
+) -> RuleListResponse:
+    """Get a read-only list of loaded detection rules from the registry."""
+    from app.dependency_injection.container import ServiceContainer
+    from app.detection.detection_manager import DetectionManager
+
+    container = ServiceContainer.get_instance()
+    if not container.is_registered(DetectionManager):
+        raise HTTPException(status_code=503, detail="Detection manager not available")
+
+    manager = container.resolve(DetectionManager)
+    registry = manager.get_registry()
+
+    detectors = registry.get_all()
+
+    filtered_detectors = []
+    for name, detector in detectors.items():
+        if enabled is not None and detector.is_enabled() != enabled:
+            continue
+        det_class = type(detector).__name__
+        if detector_class is not None and det_class != detector_class:
+            continue
+        filtered_detectors.append((name, detector))
+
+    # Deterministic sorting by name/rule_id
+    filtered_detectors.sort(key=lambda x: x[0])
+
+    items = []
+    for name, detector in filtered_detectors:
+        items.append(
+            RuleItemResponse(
+                rule_id=name,
+                name=detector.name,
+                description=detector.description,
+                enabled=detector.is_enabled(),
+                detector_class=type(detector).__name__,
+                version=detector.version,
+                confidence=detector.confidence,
+            )
+        )
+
+    return RuleListResponse(
+        rules=items,
+        total_count=len(items)
+    )
+
+
+@router.get("/rules/{rule_id}", summary="Get detection rule detail", response_model=RuleDetailResponse)
+async def get_rule_detail(
+    rule_id: str,
+) -> RuleDetailResponse:
+    """Get read-only details of a specific detection rule, including ATT&CK mappings."""
+    if len(rule_id) > 128:
+        raise HTTPException(status_code=400, detail="rule_id parameter exceeds maximum length")
+
+    from app.dependency_injection.container import ServiceContainer
+    from app.detection.detection_manager import DetectionManager
+    from app.attck.mapping_registry import AttckMappingRegistry
+
+    container = ServiceContainer.get_instance()
+    if not container.is_registered(DetectionManager):
+        raise HTTPException(status_code=503, detail="Detection manager not available")
+
+    manager = container.resolve(DetectionManager)
+    registry = manager.get_registry()
+
+    try:
+        detector = registry.get(rule_id)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Rule not found")
+
+    # Fetch ATT&CK mappings if available
+    attck_mappings = []
+    if container.is_registered(AttckMappingRegistry):
+        attck_registry = container.resolve(AttckMappingRegistry)
+        import pydantic
+        try:
+            mappings = attck_registry.get_for_rule(rule_id)
+            for m in mappings:
+                attck_mappings.append(
+                    AttckMappingResponse(
+                        technique_id=m.technique_id,
+                        mapping_type=m.mapping_type.value if hasattr(m.mapping_type, "value") else str(m.mapping_type),
+                        subtechnique_id=m.subtechnique_id,
+                        rationale=m.rationale,
+                    )
+                )
+        except pydantic.ValidationError:
+            pass
+        except ValueError:
+            pass
+
+    safe_params = _sanitize_dict(detector._config if hasattr(detector, '_config') else {})
+
+    return RuleDetailResponse(
+        rule_id=rule_id,
+        name=detector.name,
+        description=detector.description,
+        enabled=detector.is_enabled(),
+        detector_class=type(detector).__name__,
+        version=detector.version,
+        confidence=detector.confidence,
+        parameters=safe_params,
+        attck_mappings=attck_mappings,
+    )

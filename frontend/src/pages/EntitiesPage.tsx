@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Badge, Button, Card } from '../components/ui';
 import { EmptyState, ErrorState, LoadingSkeleton } from '../components/StateIndicators';
-import { useEntities, useEntityDetail } from '../hooks/useQueries';
+import { useEntities, useEntityDetail, useEntityTimeline } from '../hooks/useQueries';
 import { api, ApiClientError } from '../lib/api';
 import {
   formatRelativeTime,
@@ -109,6 +109,9 @@ export function EntityDetailPage(props: { type?: string; id?: string }) {
   const [comment, setComment] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [annotationError, setAnnotationError] = useState<string | null>(null);
+
+  const [filterType, setFilterType] = useState<string>('ALL');
+  const timelineQuery = useEntityTimeline(entityType, entityId, 50);
 
   const handleAddAnnotation = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -341,8 +344,137 @@ export function EntityDetailPage(props: { type?: string; id?: string }) {
         </div>
       </Card>
 
-      {/* 6. Annotations */}
-      <Card title="6. Analyst Annotations" description="Contextual commentary on this entity target">
+      {/* 6. Timeline */}
+      {data.correlation_status === 'PARTIAL' && (
+        <Card title="6. Investigation Timeline" description="Chronological evidence from alerts, incidents, annotations, and behavior">
+          {timelineQuery.isLoading ? (
+            <LoadingSkeleton lines={4} />
+          ) : timelineQuery.error ? (
+            <ErrorState message="Unable to load timeline data." />
+          ) : timelineQuery.data && timelineQuery.data.items.length > 0 ? (
+            <div className="space-y-4">
+              {/* Filter buttons */}
+              <div className="flex flex-wrap gap-2">
+                {['ALL', 'ALERT', 'INCIDENT', 'ANNOTATION', 'BEHAVIOR'].map((type) => (
+                  <button
+                    key={type}
+                    onClick={() => setFilterType(type)}
+                    className={`px-3 py-1 text-xs font-medium rounded-md border transition-colors ${
+                      filterType === type
+                        ? 'bg-primary text-primary-foreground border-primary'
+                        : 'bg-background text-muted-foreground border-border hover:bg-muted'
+                    }`}
+                  >
+                    {type === 'ALL' ? 'All' : type}
+                    <span className="ml-1 text-xs opacity-75">
+                      ({type === 'ALL' ? timelineQuery.data!.items.length : timelineQuery.data!.items.filter((i: {item_type: string}) => i.item_type === type).length})
+                    </span>
+                  </button>
+                ))}
+              </div>
+
+              {/* Correlation status notice */}
+              {timelineQuery.data.correlation_status === 'PARTIAL' && (
+                <div className="p-3 text-xs text-muted-foreground bg-muted/40 rounded-md">
+                  <span className="font-semibold">Partial Correlation:</span> {timelineQuery.data.correlation_note}
+                </div>
+              )}
+
+              {/* Truncation notice */}
+              {timelineQuery.data.truncated && (
+                <div className="p-3 text-xs text-amber-600 bg-amber-50 rounded-md">
+                  Timeline truncated to {timelineQuery.data.returned_count} items. More evidence may exist.
+                </div>
+              )}
+
+              {/* Timeline items */}
+              <div className="relative">
+                <div className="absolute left-4 top-0 bottom-0 w-px bg-border" aria-hidden="true" />
+                <ul className="space-y-3">
+                  {timelineQuery.data.items
+                    .filter((item: {item_type: string}) => filterType === 'ALL' || item.item_type === filterType)
+                    .map((item: {timeline_item_id: string; timestamp: string; item_type: string; title: string; summary: string; source_id: string | null; severity_or_priority: string | null; metadata: Record<string, string>}) => (
+                    <li key={item.timeline_item_id} className="relative pl-10 py-2">
+                      <div
+                        className={`absolute left-2.5 top-3 w-3 h-3 rounded-full border-2 ${
+                          item.item_type === 'ALERT'
+                            ? 'bg-red-500 border-red-600'
+                            : item.item_type === 'INCIDENT'
+                            ? 'bg-orange-500 border-orange-600'
+                            : item.item_type === 'ANNOTATION'
+                            ? 'bg-blue-500 border-blue-600'
+                            : 'bg-green-500 border-green-600'
+                        } bg-background`}
+                        aria-hidden="true"
+                      />
+                      <div className="border border-border rounded-md p-3 space-y-2">
+                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                          <span className="font-mono text-muted-foreground">{formatTimestamp(item.timestamp)}</span>
+                          <Badge
+                            className={
+                              item.item_type === 'ALERT'
+                                ? 'bg-red-100 text-red-700 border-red-200'
+                                : item.item_type === 'INCIDENT'
+                                ? 'bg-orange-100 text-orange-700 border-orange-200'
+                                : item.item_type === 'ANNOTATION'
+                                ? 'bg-blue-100 text-blue-700 border-blue-200'
+                                : 'bg-green-100 text-green-700 border-green-200'
+                            }
+                          >
+                            {item.item_type}
+                          </Badge>
+                          {item.severity_or_priority && (
+                            <Badge className={getSeverityBadgeClass(item.severity_or_priority)}>
+                              {item.severity_or_priority}
+                            </Badge>
+                          )}
+                        </div>
+                        <h4 className="text-sm font-medium text-foreground">{item.title}</h4>
+                        <p className="text-xs text-muted-foreground">{item.summary}</p>
+                        {item.metadata && Object.keys(item.metadata).length > 0 && (
+                          <div className="flex flex-wrap gap-2 text-[11px] text-muted-foreground">
+                            {Object.entries(item.metadata)
+                              .filter(([k, v]) => v && v !== 'null' && v !== 'False')
+                              .map(([k, v]) => (
+                                <span key={k} className="font-mono">
+                                  {k}: {v}
+                                </span>
+                              ))}
+                          </div>
+                        )}
+                        {item.item_type === 'ALERT' && item.source_id && (
+                          <Link
+                            to={`/alerts/${item.source_id}`}
+                            className="inline-block text-xs font-medium text-primary hover:underline"
+                          >
+                            View Alert Detail →
+                          </Link>
+                        )}
+                        {item.metadata && Object.keys(item.metadata).length > 0 && (
+                          <div className="flex flex-wrap gap-2 text-[11px] text-muted-foreground pt-1">
+                            {Object.entries(item.metadata)
+                              .filter(([k, v]) => v && v !== 'null' && v !== 'False')
+                              .map(([k, v]) => (
+                                <span key={k} className="font-mono">
+                                  {k}: {v}
+                                </span>
+                              ))}
+                          </div>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          ) : (
+            <EmptyState message="No timeline evidence found for this entity." />
+          )}
+        </Card>
+      )}
+
+      {/* 7. Annotations */}
+      <Card title="7. Analyst Annotations" description="Contextual commentary on this entity target">
         <div className="space-y-4">
           {data.annotations.length > 0 ? (
             <div className="divide-y divide-border">

@@ -10,6 +10,9 @@ import type {
   HealthResponse,
   LifecycleActionResponse,
   MetricsResponse,
+  RuleDetail,
+  RuleListResponse,
+  TimelineResponse,
 } from '../types/api';
 
 export class ApiClientError extends Error {
@@ -166,4 +169,17 @@ export const api = {
       },
       body: JSON.stringify(data),
     }),
+  entityTimeline: (entityType: string, entityId: string, limit: number = 50) =>
+    request<TimelineResponse>(`/api/v1/entities/${encodeURIComponent(entityType)}/${encodeURIComponent(entityId)}/timeline?limit=${limit}`),
+
+  rules: (params?: { enabled?: boolean; detector_class?: string }) => {
+    const qs = new URLSearchParams();
+    if (params?.enabled !== undefined) qs.set('enabled', String(params.enabled));
+    if (params?.detector_class) qs.set('detector_class', params.detector_class);
+    const query = qs.toString();
+    return request<RuleListResponse>(`/api/v1/rules${query ? `?${query}` : ''}`);
+  },
+
+  ruleDetail: (ruleId: string) =>
+    request<RuleDetail>(`/api/v1/rules/${encodeURIComponent(ruleId)}`),
 };

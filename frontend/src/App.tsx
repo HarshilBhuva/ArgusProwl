@@ -9,6 +9,7 @@ import { DashboardPage } from './pages/DashboardPage';
 import { EntitiesPage, EntityDetailPage } from './pages/EntitiesPage';
 import { IncidentDetailPage, IncidentsPage } from './pages/IncidentsPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { RuleDetailPage, RulesPage } from './pages/RulesPage';
 
 function AlertDetailRoute() {
   const { id } = useParams<{ id: string }>();
@@ -18,6 +19,11 @@ function AlertDetailRoute() {
 function IncidentDetailRoute() {
   const { id } = useParams<{ id: string }>();
   return <IncidentDetailPage incidentId={id ?? ''} />;
+}
+
+function RuleDetailRoute() {
+  const { ruleId } = useParams<{ ruleId: string }>();
+  return <RuleDetailPage />;
 }
 
 function EntityDetailRoute() {
@@ -49,6 +55,8 @@ function AppRoutes() {
       <Route path="/entities/:type/:id" element={<EntityDetailRoute />} />
       <Route path="/entities" element={<EntitiesPage />} />
       <Route path="/attck" element={<AttckPage />} />
+      <Route path="/rules" element={<RulesPage />} />
+      <Route path="/rules/:ruleId" element={<RuleDetailRoute />} />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );

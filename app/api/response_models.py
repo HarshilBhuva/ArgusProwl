@@ -135,6 +135,33 @@ class EntityDetailResponse(BaseModel):
     incident_note: str = Field(..., description="Analyst note describing incident limitations.")
 
 
+class TimelineItemResponse(BaseModel):
+    """A single item in the investigation timeline."""
+
+    timeline_item_id: str = Field(..., description="Stable identifier for this timeline item.")
+    timestamp: str = Field(..., description="UTC timestamp (ISO 8601).")
+    item_type: str = Field(..., description="Source type: ALERT, INCIDENT, ANNOTATION, or BEHAVIOR.")
+    title: str = Field(..., description="Short human-readable summary.")
+    summary: str = Field(..., description="Brief description or commentary.")
+    entity_type: str = Field(..., description="The investigated entity type.")
+    entity_id: str = Field(..., description="The investigated entity identifier.")
+    source_id: str | None = Field(default=None, description="Originating source ID.")
+    severity_or_priority: str | None = Field(default=None, description="Severity for alerts/incidents.")
+    metadata: dict[str, str] = Field(default_factory=dict, description="Bounded key-value context.")
+
+
+class TimelineResponse(BaseModel):
+    """Response for the entity timeline endpoint."""
+
+    entity_type: str = Field(..., description="The investigated entity type.")
+    entity_id: str = Field(..., description="The investigated entity identifier.")
+    items: list[TimelineItemResponse] = Field(default_factory=list, description="Timeline items, newest-first.")
+    returned_count: int = Field(..., description="Number of items returned.")
+    truncated: bool = Field(..., description="Whether the timeline was truncated due to limits.")
+    correlation_status: str = Field(..., description="Correlation status: PARTIAL or UNSUPPORTED.")
+    correlation_note: str = Field(..., description="Analyst note describing correlation limitations.")
+
+
 class AnnotationCreateRequest(BaseModel):
     """Request model for creating an entity annotation."""
 
@@ -151,3 +178,44 @@ class AnnotationResponse(BaseModel):
     created_at: str = Field(..., description="ISO 8601 creation timestamp.")
     comment: str = Field(..., description="Annotation commentary.")
     tombstoned: bool = Field(default=False, description="Tombstone status.")
+
+class RuleItemResponse(BaseModel):
+    """A single detection rule summary."""
+
+    rule_id: str = Field(..., description="Unique rule identifier.")
+    name: str = Field(..., description="Rule human-readable name.")
+    description: str = Field(..., description="Rule description.")
+    enabled: bool = Field(..., description="Whether the rule is currently enabled.")
+    detector_class: str = Field(..., description="Underlying detector implementation class.")
+    version: int = Field(..., description="Rule logic version.")
+    confidence: float = Field(..., description="Base confidence assigned to alerts from this rule.")
+
+
+class RuleListResponse(BaseModel):
+    """Response for rule list projection."""
+
+    rules: list[RuleItemResponse] = Field(default_factory=list, description="List of loaded rules.")
+    total_count: int = Field(..., description="Total count of rules matched.")
+
+
+class AttckMappingResponse(BaseModel):
+    """Serialized ATT&CK mapping for a rule."""
+
+    technique_id: str = Field(..., description="MITRE ATT&CK technique ID.")
+    mapping_type: str = Field(..., description="Type of mapping (e.g. DIRECT, SUPPORTED).")
+    subtechnique_id: str | None = Field(default=None, description="Optional subtechnique ID.")
+    rationale: str = Field(default="", description="Why this mapping applies.")
+
+
+class RuleDetailResponse(BaseModel):
+    """Detailed response for a single rule's configuration."""
+
+    rule_id: str = Field(..., description="Unique rule identifier.")
+    name: str = Field(..., description="Rule human-readable name.")
+    description: str = Field(..., description="Rule description.")
+    enabled: bool = Field(..., description="Whether the rule is currently enabled.")
+    detector_class: str = Field(..., description="Underlying detector implementation class.")
+    version: int = Field(..., description="Rule logic version.")
+    confidence: float = Field(..., description="Base confidence assigned to alerts from this rule.")
+    parameters: dict[str, Any] = Field(default_factory=dict, description="JSON-safe bounded configuration parameters.")
+    attck_mappings: list[AttckMappingResponse] = Field(default_factory=list, description="Associated ATT&CK mappings if available.")

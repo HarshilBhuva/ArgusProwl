@@ -151,7 +151,56 @@ export interface AnnotationCreateRequest {
   comment: string;
 }
 
+export interface TimelineItem {
+  timeline_item_id: string;
+  timestamp: string;
+  item_type: 'ALERT' | 'INCIDENT' | 'ANNOTATION' | 'BEHAVIOR';
+  title: string;
+  summary: string;
+  entity_type: string;
+  entity_id: string;
+  source_id: string | null;
+  severity_or_priority: string | null;
+  metadata: Record<string, string>;
+}
+
+export interface TimelineResponse {
+  entity_type: string;
+  entity_id: string;
+  items: TimelineItem[];
+  returned_count: number;
+  truncated: boolean;
+  correlation_status: string;
+  correlation_note: string;
+}
+
 export interface ApiError {
   detail: string;
   status_code?: number;
+}
+export interface AttckMapping {
+  technique_id: string;
+  mapping_type: string;
+  subtechnique_id: string | null;
+  rationale: string;
+}
+
+export interface Rule {
+  rule_id: string;
+  name: string;
+  description: string;
+  enabled: boolean;
+  detector_class: string;
+  version: number;
+  confidence: number;
+}
+
+export interface RuleDetail extends Rule {
+  parameters: Record<string, any>;
+  attck_mappings: AttckMapping[];
+}
+
+export interface RuleListResponse {
+  rules: Rule[];
+  total_count: number;
 }

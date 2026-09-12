@@ -278,6 +278,26 @@ def api_client(
         yield client
 
 
+@pytest.fixture
+def timeline_service(
+    alert_search_service: AlertSearchService,
+    incident_service: IncidentService,
+    annotation_service: AnalystAnnotationService,
+    behavior_query_service: AnalystBehaviorQueryService,
+    entity_correlation_service: EntityCorrelationService,
+) -> "InvestigationTimelineService":
+    """Create an InvestigationTimelineService for testing."""
+    from app.services.investigation_timeline_service import InvestigationTimelineService
+
+    return InvestigationTimelineService(
+        alert_search_service=alert_search_service,
+        incident_service=incident_service,
+        annotation_service=annotation_service,
+        behavior_query_service=behavior_query_service,
+        entity_correlation_service=entity_correlation_service,
+    )
+
+
 # ---------------------------------------------------------------------------
 # Entity List Tests
 # ---------------------------------------------------------------------------
