@@ -128,7 +128,7 @@ class ConfigLoader:
                 "previous_snapshot_path": "",
             },
             "api": {
-                "enabled": False,
+                "enabled": True,
                 "host": "127.0.0.1",
                 "port": 8080,
                 "cors_origins": [],

@@ -295,17 +295,14 @@ export function RulesPage() {
   });
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Rules</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Read-only projection of detection rules currently loaded in the runtime registry.
-        </p>
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-lg font-bold text-foreground uppercase tracking-tight">Detection Rules</h1>
+          <p className="mt-0.5 text-[11px] font-mono text-muted-foreground">{rulesQuery.data?.total_count ?? 0} rules loaded</p>
+        </div>
       </div>
-      <Card
-        title="Detection Rules"
-        description="Loaded rules from the detection manager registry"
-      >
+      <Card title="Rule Catalog" description="Read-only projection from the runtime registry">
         <RulesList
           data={rulesQuery.data}
           isLoading={rulesQuery.isLoading}
@@ -333,21 +330,21 @@ export function RuleDetailPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Rule detail</h1>
-          <p className="mt-1 text-sm text-muted-foreground font-mono">{cleanRuleId}</p>
+          <h1 className="text-lg font-bold text-foreground uppercase tracking-tight">Rule Detail</h1>
+          <p className="mt-0.5 text-[11px] font-mono text-muted-foreground">{cleanRuleId}</p>
         </div>
         <Link
           to="/rules"
-          className="text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="text-xs font-medium font-mono text-muted-foreground hover:text-foreground transition-colors"
         >
-          ← Back to rules
+          ← Back to catalog
         </Link>
       </div>
 
-      <Card title="Rule configuration" description="Read-only rule metadata from the detector registry">
+      <Card title="Rule Metadata" description="Detector registry fields">
         <RuleDetail
           rule={ruleQuery.data ?? null}
           isLoading={ruleQuery.isLoading}
@@ -356,7 +353,7 @@ export function RuleDetailPage() {
         />
       </Card>
 
-      <Card title="Parameters and mappings" description="Rule configuration and ATT&CK association">
+      <Card title="Configuration" description="Parameters and ATT&CK mappings">
         <div className="space-y-6">
           <ParametersSection
             parameters={ruleQuery.data?.parameters ?? {}}

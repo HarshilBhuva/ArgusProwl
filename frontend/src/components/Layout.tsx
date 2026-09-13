@@ -7,7 +7,6 @@ const NAV_ITEMS = [
   { to: '/incidents', label: 'Incidents', end: false },
   { to: '/entities', label: 'Entities', end: false },
   { to: '/rules', label: 'Rules', end: false },
-  { to: '/attck', label: 'ATT&CK', end: false },
 ];
 
 function NavItems({ className }: { className?: string }) {
@@ -20,7 +19,7 @@ function NavItems({ className }: { className?: string }) {
           end={item.end}
           className={({ isActive }) =>
             cn(
-              'rounded-md px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+              'rounded-sm px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
               isActive
                 ? 'bg-primary/10 text-primary'
                 : 'text-muted-foreground hover:bg-muted hover:text-foreground',
@@ -36,26 +35,29 @@ function NavItems({ className }: { className?: string }) {
 
 export function Sidebar() {
   return (
-    <aside className="hidden w-60 shrink-0 border-r border-border bg-popover p-4 md:block">
-      <div className="px-2">
-        <h1 className="text-lg font-semibold tracking-tight text-foreground">ArgusProwl — Threat Hunter</h1>
-        <p className="mt-1 text-xs text-muted-foreground">Security operations console</p>
+    <aside className="hidden w-52 shrink-0 border-r border-border bg-surface p-4 md:block">
+      <div className="px-2 mb-6">
+        <h1 className="text-sm font-bold tracking-tight text-foreground uppercase">ArgusProwl</h1>
+        <p className="mt-0.5 text-[10px] text-muted-foreground font-mono">THREAT HUNTER CONSOLE</p>
       </div>
-      <NavItems className="mt-8 flex flex-col gap-1" />
-      <p className="mt-8 px-2 text-xs text-muted-foreground">Phase 7.1-B foundation</p>
+      <NavItems className="flex flex-col gap-0.5" />
+      <div className="mt-auto pt-8 px-2">
+        <p className="text-[10px] font-mono text-muted-foreground/50">System v0.1.0-B</p>
+      </div>
     </aside>
   );
 }
 
 export function Header() {
   return (
-    <header className="border-b border-border bg-popover px-4 py-3 sm:px-6">
+    <header className="border-b border-border bg-surface px-4 py-2 sm:px-6">
       <div className="flex items-center justify-between gap-4">
-        <div>
-          <p className="text-sm font-semibold text-foreground">ArgusProwl — Threat Hunter</p>
-          <p className="text-xs text-muted-foreground">Operations dashboard</p>
+        <div className="flex items-center gap-3">
+          <p className="text-xs font-semibold text-foreground uppercase tracking-wider">Operations Dashboard</p>
+          <div className="h-3 w-px bg-border" />
+          <p className="text-[10px] text-muted-foreground font-mono uppercase">System Active</p>
         </div>
-        <p className="hidden text-xs text-muted-foreground sm:block">Read-only API view</p>
+        <p className="hidden text-[10px] font-mono text-muted-foreground sm:block">READ-ONLY API VIEW</p>
       </div>
     </header>
   );

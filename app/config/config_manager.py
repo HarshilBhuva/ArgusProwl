@@ -258,7 +258,7 @@ class ConfigManager:
         # API configuration (Phase 7.0)
         api_data = raw.get("api", {})
         api_cfg = ApiConfig(
-            enabled=api_data.get("enabled", False),
+            enabled=api_data.get("enabled", True),
             host=api_data.get("host", "127.0.0.1"),
             port=int(api_data.get("port", 8080)),
             cors_origins=api_data.get("cors_origins", []),

@@ -85,7 +85,7 @@ describe('RulesPage', () => {
         <RulesPage />
       </MemoryRouter>
     );
-    expect(screen.getByText(/Read-only projection of detection rules/i)).toBeInTheDocument();
+    expect(screen.getByText(/Read-only projection from the runtime registry/i)).toBeInTheDocument();
   });
 
   it('renders error state', () => {
@@ -155,7 +155,7 @@ describe('RulesPage', () => {
     expect(screen.getByText(/rule-002/i)).toBeInTheDocument();
     expect(screen.getByText(/Port Scan Detection/i)).toBeInTheDocument();
     expect(screen.getByText(/Brute Force Detection/i)).toBeInTheDocument();
-    expect(screen.getByText(/2 rules/i)).toBeInTheDocument();
+    expect(screen.getByText(/2 rules loaded/i)).toBeInTheDocument();
   });
 
   it('renders Enabled/Disabled badges', () => {
@@ -452,7 +452,7 @@ describe('RuleDetailPage', () => {
 
     renderWithRouter();
 
-    const backLink = screen.getByRole('link', { name: /Back to rules/i });
+    const backLink = screen.getByRole('link', { name: /Back to catalog/i });
     expect(backLink).toBeInTheDocument();
     expect(backLink).toHaveAttribute('href', '/rules');
   });

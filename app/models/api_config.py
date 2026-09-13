@@ -18,7 +18,7 @@ class ApiConfig:
         max_alert_limit: Hard server-side maximum for alert search limit.
     """
 
-    enabled: bool = False
+    enabled: bool = True
     host: str = "127.0.0.1"
     port: int = 8080
     cors_origins: list[str] = field(default_factory=list)

@@ -61,15 +61,15 @@ export function truncateString(value: string, maxLength: number): string {
 export function getSeverityBadgeClass(severity: Severity | string): string {
   switch (severity) {
     case 'INFO':
-      return 'border-slate-500/30 bg-slate-500/10 text-slate-300';
+      return 'border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-400';
     case 'LOW':
-      return 'border-sky-500/30 bg-sky-500/10 text-sky-300';
+      return 'border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-400';
     case 'MEDIUM':
-      return 'border-amber-500/30 bg-amber-500/10 text-amber-300';
+      return 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400';
     case 'HIGH':
-      return 'border-orange-500/30 bg-orange-500/10 text-orange-300';
+      return 'border-orange-500/30 bg-orange-500/10 text-orange-700 dark:text-orange-400';
     case 'CRITICAL':
-      return 'border-red-500/30 bg-red-500/10 text-red-300';
+      return 'border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-400';
     default:
       return 'border-border bg-muted text-muted-foreground';
   }
@@ -78,13 +78,13 @@ export function getSeverityBadgeClass(severity: Severity | string): string {
 export function getPriorityBadgeClass(priority: string | null): string {
   switch (priority) {
     case 'LOW':
-      return 'border-slate-500/30 bg-slate-500/10 text-slate-300';
+      return 'border-slate-500/30 bg-slate-500/10 text-slate-700 dark:text-slate-400';
     case 'MEDIUM':
-      return 'border-sky-500/30 bg-sky-500/10 text-sky-300';
+      return 'border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-400';
     case 'HIGH':
-      return 'border-amber-500/30 bg-amber-500/10 text-amber-300';
+      return 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400';
     case 'CRITICAL':
-      return 'border-red-500/30 bg-red-500/10 text-red-300';
+      return 'border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-400';
     default:
       return 'border-border bg-muted text-muted-foreground';
   }
@@ -93,11 +93,11 @@ export function getPriorityBadgeClass(priority: string | null): string {
 export function getLifecycleBadgeClass(lifecycle: AlertLifecycleState | string): string {
   switch (lifecycle) {
     case 'OPEN':
-      return 'border-sky-500/30 bg-sky-500/10 text-sky-300';
+      return 'border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-400';
     case 'ACKNOWLEDGED':
-      return 'border-amber-500/30 bg-amber-500/10 text-amber-300';
+      return 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400';
     case 'CLOSED':
-      return 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300';
+      return 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400';
     default:
       return 'border-border bg-muted text-muted-foreground';
   }

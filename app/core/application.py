@@ -69,6 +69,8 @@ class Application:
         self._event_queue: queue.Queue[NormalizedEvent] = queue.Queue()
         self._api_server: Any = None
         self._api_thread: Thread | None = None
+        self._api_startup_event: Event | None = None
+        self._api_startup_error: Exception | None = None
 
     def startup(self) -> None:
         if self._running:
@@ -131,34 +133,65 @@ class Application:
 
         try:
             from app.api.app import create_api_app
-            import uvicorn
 
             self._api_server = create_api_app(
                 cors_origins=api_cfg.cors_origins if api_cfg.cors_origins else None,
             )
+            self._api_startup_event = Event()
+            self._api_startup_error: Exception | None = None
             self._api_thread = Thread(
                 target=self._run_api_server,
                 args=(api_cfg.host, api_cfg.port),
                 daemon=True,
             )
             self._api_thread.start()
+
+            # Wait for the API thread to either bind successfully or fail
+            # before reporting startup.  This guarantees a startup failure
+            # (e.g. missing module, port in use) is surfaced rather than
+            # reported as a successful startup.
+            self._api_startup_event.wait(timeout=5.0)
+
+            if self._api_startup_error is not None:
+                err = self._api_startup_error
+                self._logger.error("Failed to start API server: %s", err, exc_info=True)
+                raise LifecycleError("API server startup failed", {"reason": str(err)}) from err
+
             self._logger.info(
                 "API server started on http://%s:%d", api_cfg.host, api_cfg.port
             )
+        except LifecycleError:
+            raise
         except Exception as exc:
-            self._logger.warning("Failed to start API server: %s", exc)
+            self._logger.error("Failed to start API server: %s", exc, exc_info=True)
+            raise LifecycleError("API server startup failed", {"reason": str(exc)}) from exc
 
     def _run_api_server(self, host: str, port: int) -> None:
-        """Run the API server (called in a daemon thread)."""
+        """Run the API server (called in a daemon thread).
+
+        uvicorn.run binds the socket synchronously and only returns once
+        the server is accepting connections (or raises on bind failure).
+        Signaling the event AFTER uvicorn.run returns lets the parent
+        thread distinguish "started" from "crashed before bind".
+        """
         import uvicorn
 
-        uvicorn.run(
-            "app.api.app:app",
-            host=host,
-            port=port,
-            log_level="warning",
-            access_log=False,
-        )
+        try:
+            uvicorn.run(
+                self._api_server,
+                host=host,
+                port=port,
+                log_level="warning",
+                access_log=False,
+            )
+        except Exception as exc:
+            self._api_startup_error = exc
+            if self._api_startup_event is not None:
+                self._api_startup_event.set()
+            raise
+        else:
+            if self._api_startup_event is not None:
+                self._api_startup_event.set()
 
     def _stop_api_server(self) -> None:
         """Stop the API server if running."""
