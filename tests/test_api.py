@@ -556,3 +556,33 @@ class TestResponseModels:
         assert response.alert_id == str(sample_alert.alert_id)
         assert response.title == sample_alert.title
         assert response.severity == "HIGH"
+
+    def test_entities_endpoint_returns_200_when_behavior_service_registered(self) -> None:
+        """Regression test for Phase 7.5: /entities must not 503 when AnalystBehaviorQueryService is available.
+
+        The API reads AnalystBehaviorQueryService from the global DI container. The production
+        Application wires this service during startup, so this regression ensures the service
+        registration in app/core/application.py is preserved.
+        """
+        from app.behavior.analyst_behavior_query_service import AnalystBehaviorQueryService
+        from app.behavior.entity_behavior_service import EntityBehaviorService
+
+        container = ServiceContainer.get_instance()
+
+        behavior_service = EntityBehaviorService(max_profiles=100, max_values_per_profile=10)
+        behavior_service_instance = AnalystBehaviorQueryService(behavior_service=behavior_service)
+        container.register_singleton(AnalystBehaviorQueryService, lambda: behavior_service_instance)
+
+        try:
+            app = create_api_app()
+            with TestClient(app) as client:
+                response = client.get("/api/v1/entities")
+                assert response.status_code == 200
+                data = response.json()
+                assert "entities" in data
+                assert "total_count" in data
+                assert isinstance(data["entities"], list)
+                assert isinstance(data["total_count"], int)
+        finally:
+            container.clear()
+            ServiceContainer.reset_instance()

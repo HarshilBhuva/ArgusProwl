@@ -91,6 +91,25 @@ export function AlertDetailPage({ alertId }: { alertId?: string }) {
             <pre className="mt-1 text-xs font-mono bg-muted p-2 rounded overflow-x-auto">
               {JSON.stringify(alert.entity_context, null, 2)}
             </pre>
+            {(['src_ip', 'dst_ip', 'domain'] as const).some(
+              (field) => typeof alert.entity_context?.[field] === 'string' && String(alert.entity_context[field]).trim(),
+            ) && (
+              <div className="mt-2 flex flex-wrap gap-2">
+                {(['src_ip', 'dst_ip', 'domain'] as const).map((field) => {
+                  const value = alert.entity_context?.[field];
+                  if (typeof value !== 'string' || !value.trim()) return null;
+                  return (
+                    <Link
+                      key={field}
+                      to={`/iocs/${encodeURIComponent(value)}`}
+                      className="text-xs font-mono text-primary hover:underline"
+                    >
+                      Investigate {field}: {value}
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
         {alert.supporting_evidence.length > 0 && (

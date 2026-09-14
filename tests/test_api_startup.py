@@ -15,11 +15,14 @@ These tests cover:
 import logging
 import tomllib
 from pathlib import Path
+from threading import Event
 
 import pytest
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, patch, AsyncMock
 
+from app.core import application as application_mod
 from app.core.application import Application
+from app.exceptions.exceptions import LifecycleError
 from app.models.api_config import ApiConfig
 from app.models.configuration import AppConfiguration
 from app.config.config_loader import ConfigLoader
@@ -87,84 +90,179 @@ def test_api_dependencies_are_not_dev_or_optional():
 # ---------------------------------------------------------------------------
 
 def test_run_api_server_passes_app_instance():
-    """_run_api_server must pass the FastAPI app instance to uvicorn.run."""
+    """_run_api_server must call uvicorn.run with the FastAPI app instance."""
     app_instance = Application()
     mock_fastapi_app = MagicMock()
     app_instance._api_server = mock_fastapi_app
+    app_instance._api_startup_event = Event()
 
-    with patch("uvicorn.run") as mock_uvicorn_run:
+    mock_config = MagicMock()
+    mock_config.load = MagicMock()
+    mock_config.lifespan_class = MagicMock(return_value=MagicMock())
+    mock_server = MagicMock()
+    mock_server.started = False
+    mock_server.should_exit = False
+
+    def _fake_asyncio_run(coro):
+        import asyncio
+        asyncio.get_event_loop().run_until_complete(coro)
+
+    with patch("uvicorn.Config", return_value=mock_config) as mock_config_cls, \
+         patch("uvicorn.Server", return_value=mock_server) as mock_server_cls, \
+         patch("asyncio.run", _fake_asyncio_run):
         app_instance._run_api_server("127.0.0.1", 8080)
-        mock_uvicorn_run.assert_called_once_with(
-            mock_fastapi_app,
+        mock_config_cls.assert_called_once_with(
+            app=mock_fastapi_app,
             host="127.0.0.1",
             port=8080,
             log_level="warning",
             access_log=False,
         )
+        mock_config.load.assert_called_once()
+        mock_server_cls.assert_called_once_with(mock_config)
+        mock_config.lifespan_class.assert_called_once_with(mock_config)
 
 
 def test_run_api_server_preserves_host_port_logging_accesslog():
-    """_run_api_server preserves host/port/log-level/access-log args."""
+    """_run_api_server passes host/port/log-level/access-log to uvicorn.Config."""
     app_instance = Application()
     app_instance._api_server = MagicMock()
+    app_instance._api_startup_event = Event()
 
-    with patch("uvicorn.run") as mock_uvicorn_run:
+    mock_config = MagicMock()
+    mock_config.load = MagicMock()
+    mock_config.lifespan_class = MagicMock(return_value=MagicMock())
+    mock_server = MagicMock()
+    mock_server.started = False
+    mock_server.should_exit = False
+
+    def _fake_asyncio_run(coro):
+        import asyncio
+        asyncio.get_event_loop().run_until_complete(coro)
+
+    with patch("uvicorn.Config", return_value=mock_config) as mock_config_cls, \
+         patch("uvicorn.Server", return_value=mock_server):
         app_instance._run_api_server("127.0.0.1", 8080)
-        _, kwargs = mock_uvicorn_run.call_args
-        assert kwargs.get("host") == "127.0.0.1"
-        assert kwargs.get("port") == 8080
-        assert kwargs.get("log_level") == "warning"
-        assert kwargs.get("access_log") is False
+        _, kwargs = mock_config_cls.call_args
+        assert kwargs["host"] == "127.0.0.1"
+        assert kwargs["port"] == 8080
+        assert kwargs["log_level"] == "warning"
+        assert kwargs["access_log"] is False
+
+
+def test_run_api_server_records_error_without_reraise():
+    """A uvicorn Config construction failure must be recorded and not re-raised."""
+    app_instance = Application()
+    app_instance._api_server = MagicMock()
+    app_instance._api_startup_event = Event()
+
+    with patch("uvicorn.Config", side_effect=RuntimeError("simulated config failure")):
+        app_instance._run_api_server("127.0.0.1", 8080)
+
+    assert isinstance(app_instance._api_startup_error, RuntimeError)
+    assert "simulated config failure" in str(app_instance._api_startup_error)
+    assert app_instance._api_startup_event.is_set()
 
 
 # ---------------------------------------------------------------------------
 # Startup failure tests (regression for "API started" logged despite failure)
 # ---------------------------------------------------------------------------
 
-def test_application_api_startup_failure_not_reported_as_success(temp_dir, caplog):
-    """A uvicorn startup failure must NOT be reported as successful startup.
-
-    Root cause: _start_api_server previously logged 'API server started'
-    before uvicorn had bound, so a uvicorn crash (e.g. missing module)
-    was reported as success and Vite saw ECONNREFUSED.
-
-    The mock captures the expected error on the application instance so
-    the daemon thread does not propagate an unhandled exception after
-    the test has already verified the error contract.
-    """
+def test_application_api_startup_failure_not_reported_as_success(temp_dir, caplog, recwarn):
+    """A uvicorn startup failure must NOT be reported as successful startup."""
     cfg_file = temp_dir / "failed_api.yaml"
     cfg_file.write_text("api:\n  enabled: true\n")
 
     app_instance = Application(config_path=cfg_file)
 
-    def _uvicorn_crash(*_a, **_k):
-        app_instance._api_startup_error = RuntimeError("simulated uvicorn startup failure")
-
-    with patch("uvicorn.run", side_effect=_uvicorn_crash), caplog.at_level(logging.INFO):
-        with pytest.raises(Exception):
+    with (
+        patch("asyncio.run", side_effect=RuntimeError("simulated uvicorn startup failure")),
+        caplog.at_level(logging.INFO),
+    ):
+        with pytest.raises(LifecycleError):
             app_instance.startup()
 
-        # The application must never have claimed success.
         assert not any(
             "API server started" in record.getMessage()
             for record in caplog.records
         ), "API start must not be logged on startup failure"
 
+        unhandled = [
+            warning
+            for warning in recwarn.list
+            if "unhandled" in str(warning.message).lower()
+            or "UnhandledThreadException" in getattr(warning.category, "__name__", "")
+        ]
+        assert unhandled == [], f"daemon thread leaked unhandled exceptions: {unhandled}"
+
         app_instance.shutdown()
 
 
+def test_application_api_startup_timeout_not_reported_as_success(temp_dir, caplog):
+    """A startup wait timeout must never produce a false 'API server started' log.
+
+    If the ready event is not set before the wait times out, startup must fail closed.
+    """
+    cfg_file = temp_dir / "timeout_api.yaml"
+    cfg_file.write_text("api:\n  enabled: true\n")
+
+    app_instance = Application(config_path=cfg_file)
+    app_instance._config = app_instance._config_manager.load(cfg_file)
+
+    mock_event = MagicMock()
+    mock_event.wait.return_value = False
+
+    def _fake_asyncio_run(coro):
+        import asyncio
+        asyncio.get_event_loop().run_until_complete(coro)
+
+    with (
+        patch("app.api.app.create_api_app", return_value=MagicMock()),
+        patch("asyncio.run", side_effect=_fake_asyncio_run),
+        patch.object(application_mod, "Event", return_value=mock_event),
+        caplog.at_level(logging.INFO),
+    ):
+        with pytest.raises(LifecycleError) as exc_info:
+            app_instance._start_api_server()
+
+    message = str(exc_info.value).lower()
+    assert "timeout" in message or "timed out" in message
+    assert not any(
+        "API server started" in record.getMessage()
+        for record in caplog.records
+    ), "API start must not be logged when readiness times out"
+
+
 def test_application_logs_api_started_when_uvicorn_succeeds(temp_dir, caplog):
-    """The 'API server started' log is emitted once uvicorn is running."""
+    """The 'API server started' log is emitted once uvicorn has been launched."""
     cfg_file = temp_dir / "success_api.yaml"
     cfg_file.write_text("api:\n  enabled: true\n")
 
     app_instance = Application(config_path=cfg_file)
+    app_instance._config = app_instance._config_manager.load(cfg_file)
 
-    with patch("uvicorn.run") as mock_uvicorn_run, caplog.at_level(logging.INFO):
+    mock_config = MagicMock()
+    mock_config.load = MagicMock()
+    mock_config.lifespan_class = MagicMock(return_value=MagicMock())
+    mock_server = MagicMock()
+    mock_server.started = True
+    mock_server.should_exit = False
+    mock_server.startup = AsyncMock()
+    mock_server.main_loop = AsyncMock()
+    mock_server.shutdown = AsyncMock()
+
+    def _fake_asyncio_run(coro):
+        import asyncio
+        asyncio.get_event_loop().run_until_complete(coro)
+
+    with (
+        patch("uvicorn.Config", return_value=mock_config),
+        patch("uvicorn.Server", return_value=mock_server),
+        caplog.at_level(logging.INFO),
+    ):
         with patch("app.api.app.create_api_app") as mock_create:
             mock_create.return_value = MagicMock()
             app_instance.startup()
-            mock_uvicorn_run.assert_called_once()
             app_instance.shutdown()
 
         assert any(

@@ -119,9 +119,9 @@ def main() -> int:
             return ExitCode.SUCCESS
 
         application = Application(config_path=config_path)
-        application.startup()
 
         if command == "health":
+            application.startup(start_api=False)
             status = application.health_check()
             print("\n=== Threat Hunter System Status ===")
             print(f"Overall Status: {status.status.upper()}")
@@ -135,8 +135,24 @@ def main() -> int:
 
         elif command in {"start", "run"}:
             print(f"\n[+] Threat Hunter v{app.__version__} initialized.")
+            # Single-process mode: start the application (loading config,
+            # wiring DI, starting the processing loop) before accessing
+            # config-dependent values.  The API server is created but not
+            # started as a daemon thread; run_foreground() binds uvicorn
+            # in the foreground so the process blocks until interrupted.
+            application.startup(start_api=False)
             print(f"[+] Environment: {application.config.environment}")
             print("[+] Phase 1 Infrastructure active. Press Ctrl+C to stop.\n")
+            api_cfg = application.config.api
+            if api_cfg.enabled:
+                application.run_foreground(api_cfg.host, api_cfg.port)
+            else:
+                # No API — block on the processing loop until interrupted.
+                try:
+                    while application.is_running:
+                        time.sleep(1)
+                except KeyboardInterrupt:
+                    pass
 
         elif command == "replay":
             from app.replay.replay_engine import ReplayEngine
@@ -162,6 +178,7 @@ def main() -> int:
             print(f"[+] Alerts generated: {len(alerts)}\n")
 
         elif command == "server":
+            application.startup(start_api=False)
             api_cfg = application.config.api
             if not api_cfg.enabled:
                 print("[!] API server is disabled in configuration. Set api.enabled=true to start.", file=sys.stderr)
@@ -169,12 +186,7 @@ def main() -> int:
             print(f"\n[+] Threat Hunter API server starting on http://{api_cfg.host}:{api_cfg.port}")
             print(f"[+] OpenAPI docs available at http://{api_cfg.host}:{api_cfg.port}/docs")
             print("[+] Press Ctrl+C to stop.\n")
-            # Block until interrupted (API server runs in daemon thread)
-            try:
-                while application.is_running:
-                    time.sleep(1)
-            except KeyboardInterrupt:
-                pass
+            application.run_foreground(api_cfg.host, api_cfg.port)
 
         return ExitCode.SUCCESS
 

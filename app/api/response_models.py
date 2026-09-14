@@ -219,3 +219,58 @@ class RuleDetailResponse(BaseModel):
     confidence: float = Field(..., description="Base confidence assigned to alerts from this rule.")
     parameters: dict[str, Any] = Field(default_factory=dict, description="JSON-safe bounded configuration parameters.")
     attck_mappings: list[AttckMappingResponse] = Field(default_factory=list, description="Associated ATT&CK mappings if available.")
+
+
+class IocObservationResponse(BaseModel):
+    """Single IOC observation from retained alert evidence."""
+
+    alert_id: str = Field(..., description="Associated alert ID.")
+    timestamp: str = Field(..., description="ISO 8601 UTC timestamp from the alert.")
+    field: str = Field(..., description="Entity context field matched (src_ip/dst_ip/domain).")
+    value: str = Field(..., description="Normalized indicator value.")
+    host: str | None = Field(default=None, description="Source host if present.")
+    rule_id: str | None = Field(default=None, description="Rule ID from alert metadata.")
+    severity: str | None = Field(default=None, description="Alert severity.")
+
+
+class RelatedIocResponse(BaseModel):
+    """Another IOC co-observed in the same alert as the queried indicator."""
+
+    indicator: str = Field(..., description="Normalized indicator value.")
+    ioc_type: str = Field(..., description="Indicator type: 'ip' or 'domain'.")
+    field: str = Field(..., description="Entity context field where the related IOC was found.")
+    co_observed_in_alert_id: str = Field(..., description="Alert ID where co-observation occurred.")
+
+
+class IocTimelineItemResponse(BaseModel):
+    """A single item in the IOC investigation timeline."""
+
+    timeline_item_id: str = Field(..., description="Stable identifier for this timeline item.")
+    timestamp: str | None = Field(default=None, description="ISO 8601 UTC timestamp. Omitted for static context items.")
+    item_type: str = Field(..., description="Source type: OBSERVATION, ALERT, INTELLIGENCE, or RELATED_IOC.")
+    title: str = Field(..., description="Short human-readable summary.")
+    summary: str = Field(..., description="Brief description.")
+    source_id: str | None = Field(default=None, description="Originating source ID.")
+    metadata: dict[str, str] = Field(default_factory=dict, description="Bounded key-value context.")
+
+
+class IocInvestigationResponse(BaseModel):
+    """Response for IOC investigation endpoint."""
+
+    indicator: str = Field(..., description="Normalized IOC indicator.")
+    ioc_type: str = Field(..., description="Indicator type: 'ip' or 'domain'.")
+    reputation: dict[str, Any] = Field(..., description="Threat intelligence reputation.")
+    observations: list[IocObservationResponse] = Field(default_factory=list, description="Observations from retained alert evidence.")
+    first_observed: str | None = Field(default=None, description="Earliest observation timestamp.")
+    last_observed: str | None = Field(default=None, description="Latest observation timestamp.")
+    associated_alert_ids: list[str] = Field(default_factory=list, description="Associated alert IDs.")
+    associated_hosts: list[str] = Field(default_factory=list, description="Associated hostnames.")
+    associated_rule_ids: list[str] = Field(default_factory=list, description="Associated rule IDs.")
+    related_iocs: list[RelatedIocResponse] = Field(default_factory=list, description="Co-observed related IOCs.")
+    timeline: list[IocTimelineItemResponse] = Field(default_factory=list, description="Investigation timeline.")
+    prevalence: dict[str, Any] | None = Field(default=None, description="Environmental prevalence if destination-attributable.")
+    status: str = Field(..., description="Investigation status: AVAILABLE, DEGRADED, or EMPTY.")
+    reason: str | None = Field(default=None, description="Optional explanation for DEGRADED status.")
+    truncated: bool = Field(..., description="Whether results were truncated by bounds.")
+    inspected_alert_count: int = Field(..., description="Number of alerts inspected.")
+    observation_note: str = Field(..., description="Provenance note for observations.")

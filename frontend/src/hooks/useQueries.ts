@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api';
-import type { AlertSearchParams } from '../types/api';
+import type { AlertSearchParams, IocInvestigationResponse } from '../types/api';
 
 export const queryKeys = {
   health: ['health'] as const,
@@ -12,6 +12,7 @@ export const queryKeys = {
   entityTimeline: (entityType: string, entityId: string, limit: number) => ['entities', entityType, entityId, 'timeline', limit] as const,
   rules: (params: any = {}) => ['rules', params] as const,
   ruleDetail: (ruleId: string) => ['rules', ruleId] as const,
+  iocLookup: (indicator: string) => ['iocs', indicator] as const,
 };
 
 export function useHealth() {
@@ -94,6 +95,16 @@ export function useRuleDetail(ruleId: string | null) {
     queryKey: queryKeys.ruleDetail(ruleId ?? ''),
     queryFn: () => api.ruleDetail(ruleId ?? ''),
     enabled: !!ruleId,
+    retry: 1,
+    staleTime: 15_000,
+  });
+}
+
+export function useIocLookup(indicator: string | null) {
+  return useQuery({
+    queryKey: queryKeys.iocLookup(indicator ?? ''),
+    queryFn: () => api.iocLookup(indicator ?? ''),
+    enabled: !!indicator,
     retry: 1,
     staleTime: 15_000,
   });

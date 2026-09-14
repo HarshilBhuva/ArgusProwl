@@ -8,6 +8,7 @@ import type {
   EntityDetailResponse,
   EntityListResponse,
   HealthResponse,
+  IocInvestigationResponse,
   LifecycleActionResponse,
   MetricsResponse,
   RuleDetail,
@@ -182,4 +183,6 @@ export const api = {
 
   ruleDetail: (ruleId: string) =>
     request<RuleDetail>(`/api/v1/rules/${encodeURIComponent(ruleId)}`),
+  iocLookup: (indicator: string) =>
+    request<IocInvestigationResponse>(`/api/v1/iocs/${encodeURIComponent(indicator)}`),
 };

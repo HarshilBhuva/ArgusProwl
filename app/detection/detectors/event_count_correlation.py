@@ -147,6 +147,10 @@ class EventCountCorrelationDetector(Detector):
         self._lock = Lock()
 
     @property
+    def confidence(self) -> float:
+        return self._confidence
+
+    @property
     def name(self) -> str:
         return self._name
 

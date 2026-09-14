@@ -23,6 +23,10 @@ from app.api.response_models import (
     EntityListResponse,
     HealthComponent,
     HealthResponse,
+    IocInvestigationResponse,
+    IocObservationResponse,
+    IocTimelineItemResponse,
+    RelatedIocResponse,
     MetricItem,
     MetricsResponse,
     LifecycleActionResponse,
@@ -1118,4 +1122,81 @@ async def get_rule_detail(
         confidence=detector.confidence,
         parameters=safe_params,
         attck_mappings=attck_mappings,
+    )
+
+
+# ---------------------------------------------------------------------------
+# IOC Investigation endpoint (Phase 7.6)
+# ---------------------------------------------------------------------------
+
+@router.get("/iocs/{indicator}", summary="Investigate an IOC", response_model=IocInvestigationResponse)
+async def investigate_ioc(indicator: str) -> IocInvestigationResponse:
+    """Investigate an IP or domain indicator against threat intelligence and retained alerts."""
+    from app.dependency_injection.container import ServiceContainer
+    from app.services.ioc_investigation_service import IocInvestigationService
+
+    if not indicator or not indicator.strip():
+        raise HTTPException(status_code=400, detail="Indicator must be a non-empty string.")
+    if len(indicator) > 256:
+        raise HTTPException(status_code=400, detail="Indicator exceeds maximum length of 256 characters.")
+
+    container = ServiceContainer.get_instance()
+    if not container.is_registered(IocInvestigationService):
+        raise HTTPException(status_code=503, detail="IOC investigation service not available")
+
+    service = container.resolve(IocInvestigationService)
+
+    try:
+        result = service.investigate(indicator)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    return IocInvestigationResponse(
+        indicator=result.indicator,
+        ioc_type=result.ioc_type.value,
+        reputation=result.reputation.to_dict(),
+        observations=[
+            IocObservationResponse(
+                alert_id=obs.alert_id,
+                timestamp=obs.timestamp.isoformat(),
+                field=obs.field,
+                value=obs.value,
+                host=obs.host,
+                rule_id=obs.rule_id,
+                severity=obs.severity,
+            )
+            for obs in result.observations
+        ],
+        first_observed=result.first_observed.isoformat() if result.first_observed else None,
+        last_observed=result.last_observed.isoformat() if result.last_observed else None,
+        associated_alert_ids=list(result.associated_alert_ids),
+        associated_hosts=list(result.associated_hosts),
+        associated_rule_ids=list(result.associated_rule_ids),
+        related_iocs=[
+            RelatedIocResponse(
+                indicator=rel.indicator,
+                ioc_type=rel.ioc_type.value,
+                field=rel.field,
+                co_observed_in_alert_id=rel.co_observed_in_alert_id,
+            )
+            for rel in result.related_iocs
+        ],
+        timeline=[
+            IocTimelineItemResponse(
+                timeline_item_id=item.timeline_item_id,
+                timestamp=item.timestamp,
+                item_type=item.item_type,
+                title=item.title,
+                summary=item.summary,
+                source_id=item.source_id,
+                metadata=dict(item.metadata),
+            )
+            for item in result.timeline
+        ],
+        prevalence=result.prevalence.to_dict() if result.prevalence else None,
+        status=result.status.value,
+        reason=result.reason,
+        truncated=result.truncated,
+        inspected_alert_count=result.inspected_alert_count,
+        observation_note=result.observation_note,
     )

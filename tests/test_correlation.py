@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import uuid4
+import socket
 
 import pytest
 
@@ -22,6 +23,12 @@ from app.models.detection_result import DetectionResult
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
+def _free_port() -> int:
+    """Return a randomly available TCP port."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
 
 def _make_event(
     dst_ip: str = "203.0.113.10",
@@ -806,7 +813,7 @@ class TestEndpointCorrelator:
 
         with tempfile.TemporaryDirectory() as tmpdir:
             cfg = Path(tmpdir) / "config.yaml"
-            cfg.write_text("app_name: 'Test'\nenvironment: 'test'\n")
+            cfg.write_text(f"app_name: 'Test'\nenvironment: 'test'\napi:\n  enabled: true\n  port: {_free_port()}\n")
             app = Application(config_path=cfg)
             app.startup()
             try:

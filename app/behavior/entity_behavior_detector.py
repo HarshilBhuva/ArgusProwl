@@ -127,6 +127,21 @@ class EntityBehaviorDetector(Detector):
         return self._name
 
     @property
+    def confidence(self) -> float:
+        """Return the confidence score for detections."""
+        return self._confidence
+
+    @property
+    def description(self) -> str:
+        """Return the detector description."""
+        return "Detects first-seen values for entity+dimension combinations"
+
+    @property
+    def version(self) -> int:
+        """Return the detector version."""
+        return self._version
+
+    @property
     def entity_type(self) -> str:
         """Return the entity type being tracked."""
         return self._entity_type

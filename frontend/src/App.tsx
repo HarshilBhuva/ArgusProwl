@@ -9,6 +9,7 @@ import { DashboardPage } from './pages/DashboardPage';
 import { EntitiesPage, EntityDetailPage } from './pages/EntitiesPage';
 import { IncidentDetailPage, IncidentsPage } from './pages/IncidentsPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { IocDetailPage, IocPage } from './pages/IocPage';
 import { RuleDetailPage, RulesPage } from './pages/RulesPage';
 
 function AlertDetailRoute() {
@@ -57,6 +58,8 @@ function AppRoutes() {
       <Route path="/attck" element={<AttckPage />} />
       <Route path="/rules" element={<RulesPage />} />
       <Route path="/rules/:ruleId" element={<RuleDetailRoute />} />
+      <Route path="/iocs" element={<IocPage />} />
+      <Route path="/iocs/:indicator" element={<IocDetailPage />} />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );

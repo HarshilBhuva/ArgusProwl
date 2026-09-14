@@ -6,6 +6,7 @@ adapter directly.
 """
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from app.config.config_manager import ConfigManager
 from app.constants.log_names import LogName
@@ -60,8 +61,8 @@ class Application:
         self._start_time: datetime | None = None
         self._running = False
         self._config: AppConfiguration | None = None
-        # A container per application prevents test and multi-instance state leaks.
-        self._container = container or ServiceContainer()
+        # Use the singleton container so routes (ServiceContainer.get_instance()) see the same services
+        self._container = container or ServiceContainer.get_instance()
         self._config_manager = ConfigManager()
         self._logger = LoggerFactory.get_logger(LogName.CORE)
         self._processing_thread: Thread | None = None
@@ -72,7 +73,7 @@ class Application:
         self._api_startup_event: Event | None = None
         self._api_startup_error: Exception | None = None
 
-    def startup(self) -> None:
+    def startup(self, *, start_api: bool = True) -> None:
         if self._running:
             return
         try:
@@ -85,7 +86,14 @@ class Application:
             self._logger.info("%s started", self._config.app_name)
             self._start_processing_loop()
             self._start_collectors()
-            self._start_api_server()
+            if start_api:
+                self._start_api_server()
+            else:
+                if self._config.api.enabled:
+                    from app.api.app import create_api_app
+                    self._api_server = create_api_app(
+                        cors_origins=self._config.api.cors_origins if self._config.api.cors_origins else None,
+                    )
         except Exception as exc:
             self._safe_clear()
             raise LifecycleError("Application startup failed", {"reason": str(exc)}) from exc
@@ -138,7 +146,7 @@ class Application:
                 cors_origins=api_cfg.cors_origins if api_cfg.cors_origins else None,
             )
             self._api_startup_event = Event()
-            self._api_startup_error: Exception | None = None
+            self._api_startup_error = None
             self._api_thread = Thread(
                 target=self._run_api_server,
                 args=(api_cfg.host, api_cfg.port),
@@ -150,7 +158,10 @@ class Application:
             # before reporting startup.  This guarantees a startup failure
             # (e.g. missing module, port in use) is surfaced rather than
             # reported as a successful startup.
-            self._api_startup_event.wait(timeout=5.0)
+            ready = self._api_startup_event.wait(timeout=5.0)
+
+            if not ready:
+                raise LifecycleError("API server startup timed out", {"timeout": 5.0})
 
             if self._api_startup_error is not None:
                 err = self._api_startup_error
@@ -169,37 +180,92 @@ class Application:
     def _run_api_server(self, host: str, port: int) -> None:
         """Run the API server (called in a daemon thread).
 
-        uvicorn.run binds the socket synchronously and only returns once
-        the server is accepting connections (or raises on bind failure).
-        Signaling the event AFTER uvicorn.run returns lets the parent
-        thread distinguish "started" from "crashed before bind".
+        Uses uvicorn.Config + uvicorn.Server so readiness can be signaled after
+        the socket is bound (``server.started``), not after ``run()`` returns.
+        ``run()`` blocks until shutdown, so we invoke the serve lifecycle
+        manually: startup -> signal -> main_loop -> shutdown.
         """
+        import asyncio
         import uvicorn
 
         try:
-            uvicorn.run(
-                self._api_server,
+            config = uvicorn.Config(
+                app=self._api_server,
                 host=host,
                 port=port,
                 log_level="warning",
                 access_log=False,
             )
+            config.load()  # required before using Server methods
+            server = uvicorn.Server(config)
+            server.lifespan = config.lifespan_class(config)  # required for startup()
+
+            async def _serve_and_signal() -> None:
+                await server.startup()
+                if self._api_startup_event is not None:
+                    self._api_startup_event.set()
+                if not server.should_exit:
+                    await server.main_loop()
+                if server.started:
+                    await server.shutdown()
+
+            asyncio.run(_serve_and_signal())
         except Exception as exc:
             self._api_startup_error = exc
             if self._api_startup_event is not None:
                 self._api_startup_event.set()
-            raise
-        else:
-            if self._api_startup_event is not None:
-                self._api_startup_event.set()
+            # Do not re-raise from daemon thread to avoid PytestUnhandledThreadExceptionWarning
+
+
+    def run_foreground(self, host: str, port: int) -> None:
+        """Run the API server in the foreground (blocking).
+
+        Replaces the daemon-thread pattern with a direct asyncio.run() call so
+        the calling process stays alive until shutdown is requested.
+        """
+        import asyncio
+        import uvicorn
+
+        if self._api_server is None:
+            from app.api.app import create_api_app
+            self._api_server = create_api_app(
+                cors_origins=self._config.api.cors_origins if self._config.api.cors_origins else None,
+            )
+
+        config = uvicorn.Config(
+            app=self._api_server,
+            host=host,
+            port=port,
+            log_level="warning",
+            access_log=False,
+        )
+        config.load()
+        server = uvicorn.Server(config)
+        server.lifespan = config.lifespan_class(config)
+
+        async def _serve() -> None:
+            await server.startup()
+            try:
+                await server.main_loop()
+            finally:
+                if server.started:
+                    await server.shutdown()
+
+        try:
+            asyncio.run(_serve())
+        except KeyboardInterrupt:
+            pass
 
     def _stop_api_server(self) -> None:
         """Stop the API server if running."""
         if self._api_thread is not None and self._api_thread.is_alive():
-            # uvicorn doesn't have a clean stop API, so we just let the daemon thread die
-            self._logger.info("API server thread will stop on next request")
+            # Signal uvicorn to exit its main loop, then let the daemon thread drain
+            if self._api_server is not None:
+                self._api_server.should_exit = True
+            self._api_thread.join(timeout=3.0)
             self._api_thread = None
             self._api_server = None
+            self._logger.info("API server stopped")
 
     def _safe_clear(self) -> None:
         self._container.clear()
@@ -391,6 +457,16 @@ class Application:
                 entity_correlation_service=self._container.resolve(EntityCorrelationService),
             ),
         )
+        # Phase 7.6: Register IocInvestigationService
+        from app.services.ioc_investigation_service import IocInvestigationService
+
+        self._container.register_singleton(
+            IocInvestigationService,
+            lambda: IocInvestigationService(
+                alert_search_service=self._container.resolve(AlertSearchService),
+                intelligence_service=self._container.resolve(ContextualIntelligenceService),
+            ),
+        )
 
         # Phase 6.1/6.2: ATT&CK remains optional semantic enrichment only.
         # The registry has one authoritative source and is isolated from
@@ -434,6 +510,10 @@ class Application:
         # Create analyst behavior query service wrapping EntityBehaviorService
         analyst_behavior_service = AnalystBehaviorQueryService(
             behavior_service=behavior_service,
+        )
+        self._container.register_singleton(
+            AnalystBehaviorQueryService,
+            lambda: analyst_behavior_service,
         )
 
         self._container.register_singleton(

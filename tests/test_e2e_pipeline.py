@@ -4,6 +4,7 @@
 Proves that one NormalizedEvent entering the live runtime actually travels
 through the full detection, decision, deduplication, and alert-delivery path.
 """
+import socket
 import threading
 import time
 from datetime import UTC, datetime, timedelta
@@ -43,11 +44,22 @@ class MockAlertProvider(AlertProvider):
         return True
 
 
+def _free_port() -> int:
+    """Return a randomly available TCP port."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
 def _make_app(temp_dir: Path, app_name: str = "E2E Test App") -> tuple[Application, MockAlertProvider]:
     """Create and start an application with a mock alert provider wired in."""
+    port = _free_port()
     cfg_file = temp_dir / "app_config.yaml"
     cfg_file.write_text(f"""app_name: '{app_name}'
 environment: 'test'
+api:
+  enabled: true
+  port: {port}
 endpoint_correlation:
   enabled: true
   correlation_window_seconds: 30.0

@@ -12,6 +12,8 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from app.api.frontend_serving import FRONTEND_DIST_DIR
+
 logger = logging.getLogger(__name__)
 
 
@@ -60,6 +62,49 @@ def create_api_app(
     from app.api.routes import router, operational_router
     app.include_router(router)
     app.include_router(operational_router)
+
+    # Frontend static-file and SPA fallback routes (single-process mode).
+    # Placed *after* API routes so that API paths take precedence in FastAPI's
+    # route table.  The factory fails closed when the production build is
+    # expected but missing so the launcher can surface a clear error.
+    from app.api.frontend_serving import serve_frontend_file, validate_frontend_build
+
+    # Always validate — the single-process product requires a frontend build.
+    validate_frontend_build()
+
+    if FRONTEND_DIST_DIR.exists():
+
+        @app.get("/assets/{path:path}")
+        async def serve_asset(path: str) -> Any:  # noqa: ANN401
+            """Serve a static asset from the frontend build directory."""
+            # The route captures the sub-path after "/assets/"; prefix it back
+            # so serve_frontend_file resolves against frontend/dist/assets/.
+            content, content_type, status = serve_frontend_file(f"assets/{path}")
+            if content is None:
+                from fastapi.responses import PlainTextResponse
+                return PlainTextResponse("Not Found", status_code=status)
+            from starlette.responses import Response
+            return Response(content=content, media_type=content_type, status_code=status)
+
+        @app.get("/{path:path}")
+        async def serve_spa(path: str) -> Any:  # noqa: ANN401
+            """SPA fallback: serve index.html for client-side routes."""
+            # Never intercept API, OpenAPI, or docs paths — they must
+            # remain JSON/HTML via the routes registered above.
+            if any(path.startswith(prefix) for prefix in ("api/", "docs", "redoc", "openapi.json")):
+                from fastapi.responses import JSONResponse
+                return JSONResponse(content={"detail": "Not Found", "status_code": 404}, status_code=404)
+            content, content_type, status = serve_frontend_file(path)
+            if content is not None:
+                from starlette.responses import Response
+                return Response(content=content, media_type=content_type, status_code=status)
+            # SPA fallback: return index.html for every unknown UI route.
+            from starlette.responses import HTMLResponse
+            idx = serve_frontend_file("index.html")
+            if idx[0] is None:
+                from fastapi.responses import PlainTextResponse
+                return PlainTextResponse("Not Found", status_code=404)
+            return HTMLResponse(content=idx[0])
 
     # Custom error handlers
     @app.exception_handler(RequestValidationError)

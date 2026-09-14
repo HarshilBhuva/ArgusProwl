@@ -1,11 +1,18 @@
 """Tests for HealthService and Application."""
 import sys
+import socket
 from pathlib import Path
 sys.path.append(str(Path(__file__).parent.parent))
 from app.config.config_manager import ConfigManager
 from app.core.application import Application
 from app.models.system_status import HealthStatus
 from app.services.health_service import HealthService
+
+def _free_port() -> int:
+    """Return a randomly available TCP port."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
 
 def test_health_service_unloaded():
     hs = HealthService()
@@ -27,7 +34,7 @@ def test_health_service_loaded(temp_dir: Path):
 
 def test_application_lifecycle(temp_dir: Path):
     cfg_file = temp_dir / "app_config.yaml"
-    cfg_file.write_text("app_name: 'Test App'\n")
+    cfg_file.write_text(f"app_name: 'Test App'\napi:\n  enabled: true\n  port: {_free_port()}\n")
 
     app_instance = Application(config_path=cfg_file)
     assert app_instance.is_running is False

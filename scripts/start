@@ -1,8 +1,9 @@
 #!/bin/bash
-# Start the Threat Hunter platform (Backend API + Frontend Dashboard).
+# Start the Threat Hunter platform (single-process local product mode).
 #
-# This script orchestrates the startup of both components, ensures the backend
-# is fully reachable before launching the frontend, and handles cleanup on exit.
+# This script launches one Python process that serves both the backend API
+# and the React frontend from frontend/dist/. No separate Vite or backend
+# process is required.
 #
 # Usage:
 #   ./scripts/start
@@ -20,83 +21,52 @@ if [ ! -d "$REPO_ROOT/.venv" ]; then
 fi
 
 # Use the provided config or the default
-CONFIG_ARG=""
-if [[ "$1" == "--config" && -n "$2" ]]; then
-  CONFIG_ARG="--config $2"
-  shift 2
-elif [[ "$1" == "--config" ]]; then
-  printf "Error: --config requires an argument\n" >&2
-  exit 1
+ARGS=()
+if [[ "$1" == "--config" ]]; then
+  if [[ -n "$2" ]]; then
+    ARGS+=("--config" "$2")
+    shift 2
+  else
+    printf "Error: --config requires an argument\n" >&2
+    exit 1
+  fi
 fi
 
-# Process remaining args for the backend/frontend
-EXTRA_ARGS="$@"
+# Add any remaining arguments
+ARGS+=("$@")
 
-# Port configurations (matching app/models/api_config.py and vite.config.ts)
+# Single-port: both API and UI are served from one uvicorn process on this port.
 BACKEND_HOST="127.0.0.1"
-BACKEND_PORT=8080
-FRONTEND_PORT=5173
+BACKEND_PORT="${BACKEND_PORT:-8080}"
 
-# Cleanup function to kill all child processes on exit
-cleanup() {
-  printf "\n[!] Stopping Threat Hunter platform...\n"
-  # Kill the process group to ensure all children (uvicorn, vite) are terminated
-  trap - SIGINT SIGTERM
-  kill 0
+# Port preflight: check that expected ports are free before launching anything.
+# Report which service/port is unavailable; do NOT kill the existing process.
+check_port_available() {
+  local host="$1"
+  local port="$2"
+  local service="$3"
+  if ss -tlnp 2>/dev/null | grep -qE ":${port} +"; then
+    printf "Error: port %s is already in use (expected by %s on %s:%s)\n" \
+      "$port" "$service" "$host" "$port" >&2
+    return 1
+  fi
+  return 0
 }
 
-# Trap signals for graceful shutdown
-trap cleanup SIGINT SIGTERM
+# Set up signal trap so we exit cleanly on SIGINT/SIGTERM.
+trap 'exit 130' SIGINT
+trap 'exit 143' SIGTERM
 
-printf "[+] Starting Threat Hunter Orchestration\n"
+printf "[+] Starting Threat Hunter (single-process mode)\n"
 
-# 1. Start the Backend API Server
-printf "[+] Launching Backend API Server...\n"
-"$REPO_ROOT/scripts/server" $CONFIG_ARG $EXTRA_ARGS &
-BACKEND_PID=$!
+# Port preflight: fail before starting the service.
+printf "[+] Checking port availability...\n"
+check_port_available "$BACKEND_HOST" "$BACKEND_PORT" "Backend API" \
+  || { printf "Error: port conflict detected. Aborting without starting any services.\n" >&2; exit 1; }
+# Frontend is served by the same process on the same port; no separate preflight.
 
-# 2. Wait for Backend Readiness
-printf "[+] Waiting for API to be reachable at http://%s:%s/health...\n" "$BACKEND_HOST" "$BACKEND_PORT"
-MAX_RETRIES=30
-COUNT=0
-until curl -s "http://${BACKEND_HOST}:${BACKEND_PORT}/health" | grep -q '"status": "healthy"'; do
-  COUNT=$((COUNT + 1))
-  if [ $COUNT -ge $MAX_RETRIES ]; then
-    printf "Error: Backend API failed to become healthy after %s seconds\n" "$MAX_RETRIES" >&2
-    kill $BACKEND_PID
-    exit 1
-  fi
-  sleep 1
-done
-printf "[✓] Backend API is healthy\n"
+# Launch the single-process server (foreground, blocking).
+printf "[+] Launching Threat Hunter on http://%s:%s (API + UI)\n" "$BACKEND_HOST" "$BACKEND_PORT"
+printf "[+] Press Ctrl+C to stop.\n\n"
 
-# 3. Start the Frontend Dashboard
-printf "[+] Launching Frontend Dashboard...\n"
-cd "$REPO_ROOT/frontend"
-npm run dev -- --port $FRONTEND_PORT &
-FRONTEND_PID=$!
-cd "$REPO_ROOT"
-
-# 4. Wait for Frontend Readiness
-printf "[+] Waiting for Frontend to be reachable at http://%s:%s...\n" "$BACKEND_HOST" "$FRONTEND_PORT"
-COUNT=0
-until curl -s "http://%s:%s" "$BACKEND_HOST" "$FRONTEND_PORT" > /dev/null; do
-  COUNT=$((COUNT + 1))
-  if [ $COUNT -ge $MAX_RETRIES ]; then
-    printf "Error: Frontend failed to start after %s seconds\n" "$MAX_RETRIES" >&2
-    kill $BACKEND_PID $FRONTEND_PID
-    exit 1
-  fi
-  sleep 1
-done
-printf "[✓] Frontend Dashboard is active\n"
-
-printf "\n========================================================\n"
-printf "  THREAT HUNTER PLATFORM IS RUNNING\n"
-printf "  Backend API:  http://%s:%s\n" "$BACKEND_HOST" "$BACKEND_PORT"
-printf "  Frontend UI:  http://%s:%s\n" "$BACKEND_HOST" "$FRONTEND_PORT"
-printf "========================================================\n"
-printf "Press Ctrl+C to stop all services.\n\n"
-
-# Keep the script running to maintain the process group
-wait
+exec "$REPO_ROOT/.venv/bin/python" "$REPO_ROOT/main.py" start "${ARGS[@]}"

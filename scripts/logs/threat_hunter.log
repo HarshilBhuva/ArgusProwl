@@ -1,0 +1,38 @@
+2026-09-13 21:37:22,217 | threat_hunter.core             | INFO     | Threat Hunter started
+2026-09-13 21:37:22,217 | threat_hunter.core             | INFO     | Starting continuous processing loop
+2026-09-13 21:37:22,801 | threat_hunter.core             | INFO     | API server started on http://127.0.0.1:8080
+2026-09-13 21:37:31,655 | threat_hunter.core             | INFO     | API server thread will stop on next request
+2026-09-13 21:37:31,655 | threat_hunter.core             | INFO     | Application shutdown complete
+2026-09-13 21:37:39,716 | threat_hunter.core             | INFO     | Threat Hunter started
+2026-09-13 21:37:39,717 | threat_hunter.core             | INFO     | Starting continuous processing loop
+2026-09-13 21:37:45,222 | threat_hunter.core             | INFO     | API server started on http://127.0.0.1:8080
+2026-09-13 22:22:26,802 | threat_hunter.core             | INFO     | Threat Hunter started
+2026-09-13 22:22:26,803 | threat_hunter.core             | INFO     | Starting continuous processing loop
+2026-09-13 22:22:27,350 | threat_hunter.core             | INFO     | API server started on http://127.0.0.1:8080
+2026-09-13 22:44:32,395 | threat_hunter.core             | INFO     | Threat Hunter started
+2026-09-13 22:44:32,395 | threat_hunter.core             | INFO     | Starting continuous processing loop
+2026-09-13 22:44:32,968 | threat_hunter.core             | INFO     | API server started on http://127.0.0.1:8080
+2026-09-13 23:11:15,117 | threat_hunter.core             | INFO     | Threat Hunter started
+2026-09-13 23:11:15,118 | threat_hunter.core             | INFO     | Starting continuous processing loop
+2026-09-13 23:11:20,852 | threat_hunter.core             | INFO     | Application shutdown complete
+2026-09-13 23:13:49,033 | threat_hunter.core             | INFO     | Threat Hunter started
+2026-09-13 23:13:49,034 | threat_hunter.core             | INFO     | Starting continuous processing loop
+2026-09-13 23:13:54,759 | threat_hunter.core             | INFO     | Application shutdown complete
+2026-09-13 23:16:09,494 | threat_hunter.core             | INFO     | Threat Hunter started
+2026-09-13 23:16:09,496 | threat_hunter.core             | INFO     | Starting continuous processing loop
+2026-09-13 23:16:15,258 | threat_hunter.core             | INFO     | Application shutdown complete
+2026-09-13 23:17:12,458 | threat_hunter.core             | INFO     | Threat Hunter started
+2026-09-13 23:17:12,458 | threat_hunter.core             | INFO     | Starting continuous processing loop
+2026-09-13 23:17:18,089 | threat_hunter.core             | INFO     | Application shutdown complete
+2026-09-14 03:08:35,893 | threat_hunter.core             | INFO     | Threat Hunter started
+2026-09-14 03:08:35,894 | threat_hunter.core             | INFO     | Starting continuous processing loop
+2026-09-14 18:04:51,092 | threat_hunter.core             | INFO     | Threat Hunter started
+2026-09-14 18:04:51,095 | threat_hunter.core             | INFO     | Starting continuous processing loop
+2026-09-14 18:05:13,024 | threat_hunter.core             | INFO     | Application shutdown complete
+2026-09-14 18:18:31,282 | threat_hunter.core             | INFO     | Threat Hunter started
+2026-09-14 18:18:31,283 | threat_hunter.core             | INFO     | Starting continuous processing loop
+2026-09-14 18:31:42,099 | threat_hunter.core             | INFO     | Application shutdown complete
+2026-09-14 18:36:44,903 | threat_hunter.core             | INFO     | Threat Hunter started
+2026-09-14 18:36:44,904 | threat_hunter.core             | INFO     | Starting continuous processing loop
+2026-09-14 18:38:52,132 | threat_hunter.di               | WARNING  | Error closing service: AlertQueue.close() missing 1 required positional argument: 'alert_id'
+2026-09-14 18:38:52,133 | threat_hunter.core             | INFO     | Application shutdown complete

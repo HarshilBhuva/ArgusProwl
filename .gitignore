@@ -96,3 +96,6 @@ test.txt
 AGENTS.md
 graphify-out/
 .claude/settings.json
+chatgpt-packages/
+chatgpt_request.txt
+pack.sh

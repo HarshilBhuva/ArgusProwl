@@ -204,3 +204,50 @@ export interface RuleListResponse {
   rules: Rule[];
   total_count: number;
 }
+
+export interface IocObservation {
+  alert_id: string;
+  timestamp: string;
+  field: string;
+  value: string;
+  host: string | null;
+  rule_id: string | null;
+  severity: string | null;
+}
+
+export interface RelatedIoc {
+  indicator: string;
+  ioc_type: string;
+  field: string;
+  co_observed_in_alert_id: string;
+}
+
+export interface IocTimelineItem {
+  timeline_item_id: string;
+  timestamp: string | null;
+  item_type: string;
+  title: string;
+  summary: string;
+  source_id: string | null;
+  metadata: Record<string, string>;
+}
+
+export interface IocInvestigationResponse {
+  indicator: string;
+  ioc_type: string;
+  reputation: Record<string, unknown>;
+  observations: IocObservation[];
+  first_observed: string | null;
+  last_observed: string | null;
+  associated_alert_ids: string[];
+  associated_hosts: string[];
+  associated_rule_ids: string[];
+  related_iocs: RelatedIoc[];
+  timeline: IocTimelineItem[];
+  prevalence: Record<string, unknown> | null;
+  status: string;
+  reason: string | null;
+  truncated: boolean;
+  inspected_alert_count: number;
+  observation_note: string;
+}
