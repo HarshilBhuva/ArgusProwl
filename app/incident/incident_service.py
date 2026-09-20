@@ -336,12 +336,6 @@ class IncidentService:
             if incident is None:
                 raise IncidentNotFound(f"Incident {incident_id} not found")
 
-            # Validation: prevent invalid transitions
-            # Legal transitions:
-            # OPEN -> INVESTIGATING, RESOLVED
-            # INVESTIGATING -> RESOLVED
-            # RESOLVED -> CLOSED, INVESTIGATING (if evidence reappears)
-            # Any state -> CLOSED
             current = incident.status
             if current == new_status:
                 return incident
@@ -349,21 +343,16 @@ class IncidentService:
             if current == IncidentStatus.CLOSED:
                 raise ValueError("Cannot change status of a CLOSED incident.")
 
-            # Determine valid transitions from current state
-            valid_transitions: set[IncidentStatus] = set()
+            # Strict linear lifecycle: OPEN -> INVESTIGATING -> RESOLVED -> CLOSED
             if current == IncidentStatus.OPEN:
-                valid_transitions = {IncidentStatus.INVESTIGATING, IncidentStatus.RESOLVED}
+                valid_transitions = {IncidentStatus.INVESTIGATING}
             elif current == IncidentStatus.INVESTIGATING:
                 valid_transitions = {IncidentStatus.RESOLVED}
             elif current == IncidentStatus.RESOLVED:
-                valid_transitions = {IncidentStatus.CLOSED, IncidentStatus.INVESTIGATING}
-            elif current == IncidentStatus.CLOSED:
-                # Terminal state, handled by the check above but kept for completeness
+                valid_transitions = {IncidentStatus.CLOSED}
+            else:
+                # CLOSED is terminal (also catches CLOSED in the check above)
                 valid_transitions = set()
-
-            # CLOSED is always allowed from any non-closed state
-            if current != IncidentStatus.CLOSED:
-                valid_transitions.add(IncidentStatus.CLOSED)
 
             if new_status not in valid_transitions:
                 raise ValueError(f"Invalid transition: {current.value} -> {new_status.value}")

@@ -88,7 +88,12 @@ class TestListIncidents:
         """Status filter matches incident lifecycle values from the API."""
         incident_service.create_incident([sample_alert], title="Open one")
         open_id = incident_service.list_incidents()[0].incident_id
+
+        # Legal path to CLOSED: OPEN -> INVESTIGATING -> RESOLVED -> CLOSED
+        incident_service.update_status(open_id, IncidentStatus.INVESTIGATING)
+        incident_service.update_status(open_id, IncidentStatus.RESOLVED)
         updated = incident_service.update_status(open_id, IncidentStatus.CLOSED)
+
 
         response = api_client.get("/api/v1/incidents?status=closed")
         assert response.status_code == 200
@@ -170,25 +175,33 @@ class TestGetIncidentDetail:
 class TestCloseIncident:
     """Tests for POST /api/v1/incidents/{id}/close."""
 
-    def test_closes_an_incident(self, api_client: TestClient, sample_incident: Incident) -> None:
-        """Closing an OPEN incident returns LifecycleActionResponse with status closed."""
+    def test_closes_an_incident(self, api_client: TestClient, sample_incident: Incident, incident_service: IncidentService) -> None:
+        """Closing an incident returns LifecycleActionResponse with status closed.
+        Legal path: OPEN -> INVESTIGATING -> RESOLVED -> CLOSED.
+        """
+        # Move to RESOLVED first
+        incident_service.update_status(sample_incident.incident_id, IncidentStatus.INVESTIGATING)
+        incident_service.update_status(sample_incident.incident_id, IncidentStatus.RESOLVED)
+
         response = api_client.post(f"/api/v1/incidents/{sample_incident.incident_id}/close")
         assert response.status_code == 200
         data = response.json()
         assert data["alert_id"] == str(sample_incident.incident_id)
         assert data["current_state"] == "closed"
-        # previous_state should reflect the actual previous state (OPEN)
-        assert data["previous_state"] == "open"
+        assert data["previous_state"] == "resolved"
+
 
     def test_closes_an_investigating_incident(self, api_client: TestClient, incident_service: IncidentService, sample_alert: Alert) -> None:
-        """INCIDENTS in INVESTIGATING can transition to CLOSED."""
+        """INCIDENTS in RESOLVED can transition to CLOSED."""
         incident = incident_service.create_incident([sample_alert])
-        updated = incident_service.update_status(incident.incident_id, IncidentStatus.INVESTIGATING)
+        incident_service.update_status(incident.incident_id, IncidentStatus.INVESTIGATING)
+        updated = incident_service.update_status(incident.incident_id, IncidentStatus.RESOLVED)
 
         response = api_client.post(f"/api/v1/incidents/{updated.incident_id}/close")
         assert response.status_code == 200
         data = response.json()
         assert data["current_state"] == "closed"
+
 
     def test_missing_incident_returns_404(self, api_client: TestClient) -> None:
         """POST /close on an unknown UUID returns 404."""
@@ -200,8 +213,13 @@ class TestCloseIncident:
         response = api_client.post("/api/v1/incidents/not-a-uuid/close")
         assert response.status_code == 404
 
-    def test_already_closed_returns_200(self, api_client: TestClient, sample_incident: Incident) -> None:
+    def test_already_closed_returns_200(self, api_client: TestClient, sample_incident: Incident, incident_service: IncidentService) -> None:
         """Closing an already-CLOSED incident is idempotent and returns 200."""
+        # Move to CLOSED
+        incident_service.update_status(sample_incident.incident_id, IncidentStatus.INVESTIGATING)
+        incident_service.update_status(sample_incident.incident_id, IncidentStatus.RESOLVED)
+        incident_service.update_status(sample_incident.incident_id, IncidentStatus.CLOSED)
+
         api_client.post(f"/api/v1/incidents/{sample_incident.incident_id}/close")
         response = api_client.post(f"/api/v1/incidents/{sample_incident.incident_id}/close")
         assert response.status_code == 200

@@ -233,11 +233,11 @@ export function IncidentDetailPage({ incidentId }: { incidentId?: string }) {
   // Determine supported transitions based on current status
   const supportedTransitions: string[] = [];
   if (data.status === 'OPEN') {
-    supportedTransitions.push('investigating', 'resolved');
+    supportedTransitions.push('investigating');
   } else if (data.status === 'INVESTIGATING') {
     supportedTransitions.push('resolved');
   } else if (data.status === 'RESOLVED') {
-    supportedTransitions.push('closed', 'investigating');
+    supportedTransitions.push('closed');
   } else if (data.status === 'CLOSED') {
     // No transitions from CLOSED
   }

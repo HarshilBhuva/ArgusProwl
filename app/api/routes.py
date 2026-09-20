@@ -345,28 +345,26 @@ async def get_incident_timeline(
 
     # Extract host entities from constituent alerts
     host_entities: set[str] = set()
-    if container.is_registered(AlertSearchService):
-        search_service = container.resolve(AlertSearchService)
-        for alert_id_str in incident.alert_ids[:20]:  # Bound to 20 alerts for timeline
+
+    # Search AlertQueue (in-memory) first, then fall back to AlertPersistence
+    # We avoid AlertSearchService here because it only supports bulk search, not single lookup.
+    for alert_uuid in incident.alert_ids[:20]:  # Bound to 20 alerts for timeline
+        alert = None
+        if container.is_registered(AlertQueue):
             try:
-                alert_uuid = uuid.UUID(alert_id_str)
-                alert = None
-                if container.is_registered(AlertQueue):
-                    try:
-                        alert_queue = container.resolve(AlertQueue)
-                        alert = alert_queue.get(alert_uuid)
-                    except Exception:
-                        pass
-                if alert is None and container.is_registered(AlertPersistence):
-                    try:
-                        alert_persistence = container.resolve(AlertPersistence)
-                        alert = alert_persistence.load_alert(alert_uuid)
-                    except Exception:
-                        pass
-                if alert and alert.entity_context and alert.entity_context.get("host"):
-                    host_entities.add(alert.entity_context["host"])
-            except (ValueError, AttributeError):
+                alert_queue = container.resolve(AlertQueue)
+                alert = alert_queue.get(alert_uuid)
+            except Exception:
                 pass
+        if alert is None and container.is_registered(AlertPersistence):
+            try:
+                alert_persistence = container.resolve(AlertPersistence)
+                alert = alert_persistence.load_alert(alert_uuid)
+            except Exception:
+                pass
+        if alert and alert.entity_context and alert.entity_context.get("host"):
+            host_entities.add(alert.entity_context["host"])
+
 
     if not host_entities:
         return {
@@ -537,6 +535,53 @@ async def close_incident(incident_id: str) -> LifecycleActionResponse:
         if isinstance(exc, HTTPException):
             raise
         raise HTTPException(status_code=400, detail=str(exc))
+
+    return LifecycleActionResponse(
+        alert_id=str(updated_incident.incident_id),
+        previous_state=previous_state,
+        current_state=updated_incident.status.value,
+    )
+
+
+@router.post("/incidents/{incident_id}/transition", summary="Transition incident status", response_model=LifecycleActionResponse)
+async def transition_incident(
+    incident_id: str,
+    status: str = Query(..., description="The target status for the transition")
+) -> LifecycleActionResponse:
+    """Update incident status with authoritative lifecycle validation."""
+    import uuid
+    from app.incident.incident_service import IncidentService
+    from app.models.incident import IncidentStatus
+    from app.dependency_injection.container import ServiceContainer
+
+    try:
+        parsed_id = uuid.UUID(incident_id)
+    except (ValueError, AttributeError):
+        raise HTTPException(status_code=404, detail="Incident not found")
+
+    try:
+        target_status = IncidentStatus(status)
+    except ValueError:
+        raise HTTPException(status_code=422, detail=f"Invalid status value: {status}")
+
+    container = ServiceContainer.get_instance()
+    if not container.is_registered(IncidentService):
+        raise HTTPException(status_code=503, detail="Incident service not available")
+
+    service = container.resolve(IncidentService)
+    incident = service.get_incident(parsed_id)
+
+    if incident is None:
+        raise HTTPException(status_code=404, detail="Incident not found")
+
+    previous_state = incident.status.value
+
+    try:
+        updated_incident = service.update_status(parsed_id, target_status)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
 
     return LifecycleActionResponse(
         alert_id=str(updated_incident.incident_id),
