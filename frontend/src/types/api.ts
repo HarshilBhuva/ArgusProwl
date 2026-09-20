@@ -205,6 +205,54 @@ export interface RuleListResponse {
   total_count: number;
 }
 
+export interface Incident {
+  incident_id: string;
+  title: string;
+  description: string;
+  severity: Severity;
+  status: string;
+  created_at: string;
+  updated_at: string;
+  alert_ids: string[];
+  tags: string[];
+  assigned_analyst: string | null;
+  investigation_notes: string;
+  metadata: Record<string, unknown>;
+}
+
+export interface IncidentListResponse {
+  incidents: Incident[];
+  total_count: number;
+}
+
+export interface IncidentAlertsResponse {
+  incident_id: string;
+  total_alerts: number;
+  retrieved_count: number;
+  missing_count: number;
+  degraded: boolean;
+  alerts: Alert[];
+}
+
+export interface IncidentTimelineResponse {
+  incident_id: string;
+  primary_entity: string;
+  items: TimelineItem[];
+  returned_count: number;
+  truncated: boolean;
+  correlation_status: string;
+  correlation_note: string;
+}
+
+export interface AnnotationResponse {
+  annotation_id: string;
+  target_key: string;
+  author: string;
+  created_at: string;
+  comment: string;
+  tombstoned: boolean;
+}
+
 export interface IocObservation {
   alert_id: string;
   timestamp: string;

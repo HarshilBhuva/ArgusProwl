@@ -17,7 +17,7 @@ class IncidentStatus(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class Incident:
-    """A durable investigation aggregate; no correlation policy belongs here."""
+    """A process-local investigation aggregate; no correlation policy belongs here."""
     title: str
     description: str
     severity: Severity
@@ -27,8 +27,11 @@ class Incident:
     updated_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     alert_ids: tuple[UUID, ...] = ()
     tags: tuple[str, ...] = ()
+    assigned_analyst: str | None = None
+    investigation_notes: str = ""
     metadata: dict[str, Any] = field(default_factory=dict)
     schema_version: int = 1
+
 
     def __post_init__(self) -> None:
         if not self.title.strip():

@@ -207,29 +207,33 @@ class InvestigationTimelineService:
 
             for key in observed_keys:
                 try:
-                    incident = self._incident_service.get_incident_for_entity(key)
-                    if incident and incident.created_at:
-                        item_id = str(incident.incident_id)
-                        if item_id in seen_ids:
-                            continue
-                        seen_ids.add(item_id)
+                    incident_id = self._incident_service.get_incident_for_entity(key)
+                    if incident_id is None:
+                        continue
+                    incident = self._incident_service.get_incident(incident_id)
+                    if incident is None:
+                        continue
+                    item_id = str(incident.incident_id)
+                    if item_id in seen_ids:
+                        continue
+                    seen_ids.add(item_id)
 
-                        ts = incident.created_at
-                        if ts.tzinfo is None:
-                            ts = ts.replace(tzinfo=timezone.utc)
+                    ts = incident.created_at
+                    if ts.tzinfo is None:
+                        ts = ts.replace(tzinfo=timezone.utc)
 
-                        items.append(TimelineItem(
-                            timeline_item_id=item_id,
-                            timestamp=ts,
-                            item_type=TimelineItemType.INCIDENT,
-                            title=incident.title,
-                            summary=incident.description[:_MAX_SUMMARY_LENGTH],
-                            entity_type=entity_type,
-                            entity_id=entity_id,
-                            source_id=item_id,
-                            severity_or_priority=incident.severity.name if hasattr(incident.severity, 'name') else str(incident.severity),
-                            metadata={},
-                        ))
+                    items.append(TimelineItem(
+                        timeline_item_id=item_id,
+                        timestamp=ts,
+                        item_type=TimelineItemType.INCIDENT,
+                        title=incident.title,
+                        summary=incident.description[:_MAX_SUMMARY_LENGTH],
+                        entity_type=entity_type,
+                        entity_id=entity_id,
+                        source_id=item_id,
+                        severity_or_priority=incident.severity.name if hasattr(incident.severity, 'name') else str(incident.severity),
+                        metadata={},
+                    ))
                 except Exception as e:
                     logger.debug("Failed to get incident for key %s: %s", key, e)
         except Exception as e:

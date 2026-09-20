@@ -13,6 +13,11 @@ export const queryKeys = {
   rules: (params: any = {}) => ['rules', params] as const,
   ruleDetail: (ruleId: string) => ['rules', ruleId] as const,
   iocLookup: (indicator: string) => ['iocs', indicator] as const,
+  incidents: ['incidents'] as const,
+  incidentDetail: (incidentId: string) => ['incidents', incidentId] as const,
+  incidentAlerts: (incidentId: string) => ['incidents', incidentId, 'alerts'] as const,
+  incidentTimeline: (incidentId: string, limit: number) => ['incidents', incidentId, 'timeline', limit] as const,
+  incidentAnnotations: (incidentId: string) => ['incidents', incidentId, 'annotations'] as const,
 };
 
 export function useHealth() {
@@ -105,6 +110,55 @@ export function useIocLookup(indicator: string | null) {
     queryKey: queryKeys.iocLookup(indicator ?? ''),
     queryFn: () => api.iocLookup(indicator ?? ''),
     enabled: !!indicator,
+    retry: 1,
+    staleTime: 15_000,
+  });
+}
+
+export function useIncidents() {
+  return useQuery({
+    queryKey: queryKeys.incidents,
+    queryFn: () => api.incidents(),
+    retry: 1,
+    staleTime: 15_000,
+  });
+}
+
+export function useIncidentDetail(incidentId: string | null) {
+  return useQuery({
+    queryKey: queryKeys.incidentDetail(incidentId ?? ''),
+    queryFn: () => api.incidentDetail(incidentId ?? ''),
+    enabled: !!incidentId,
+    retry: 1,
+    staleTime: 15_000,
+  });
+}
+
+export function useIncidentAlerts(incidentId: string | null) {
+  return useQuery({
+    queryKey: queryKeys.incidentAlerts(incidentId ?? ''),
+    queryFn: () => api.incidentAlerts(incidentId ?? ''),
+    enabled: !!incidentId,
+    retry: 1,
+    staleTime: 15_000,
+  });
+}
+
+export function useIncidentTimeline(incidentId: string | null, limit: number = 50) {
+  return useQuery({
+    queryKey: queryKeys.incidentTimeline(incidentId ?? '', limit),
+    queryFn: () => api.incidentTimeline(incidentId ?? '', limit),
+    enabled: !!incidentId,
+    retry: 1,
+    staleTime: 15_000,
+  });
+}
+
+export function useIncidentAnnotations(incidentId: string | null) {
+  return useQuery({
+    queryKey: queryKeys.incidentAnnotations(incidentId ?? ''),
+    queryFn: () => api.incidentAnnotations(incidentId ?? ''),
+    enabled: !!incidentId,
     retry: 1,
     staleTime: 15_000,
   });

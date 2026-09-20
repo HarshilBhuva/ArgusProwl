@@ -153,14 +153,20 @@ export function AlertDetailPage({ alertId }: { alertId?: string }) {
           </div>
         )}
         {alert.incident_id && (
-          <div>
-            <Link
-              to={`/incidents/${alert.incident_id}`}
-              className="text-xs text-primary hover:underline"
-            >
-              View Incident {alert.incident_id}
-            </Link>
-          </div>
+          <Card title="Associated Incident">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-muted-foreground">Incident ID</span>
+                <code className="text-xs font-mono">{alert.incident_id}</code>
+              </div>
+              <Link
+                to={`/incidents/${encodeURIComponent(alert.incident_id)}`}
+                className="text-xs font-medium text-primary hover:underline inline-flex items-center"
+              >
+                View Full Incident Investigation →
+              </Link>
+            </div>
+          </Card>
         )}
         {alert.metadata && Object.keys(alert.metadata).length > 0 && (
           <div>

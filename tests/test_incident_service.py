@@ -138,7 +138,7 @@ class TestAssociateAlert:
 
         updated = service.associate_alert(incident.incident_id, new_alert)
         assert len(updated.alert_ids) == 2
-        assert str(new_alert.alert_id) in updated.alert_ids
+        assert new_alert.alert_id in updated.alert_ids
 
     def test_associate_alert_not_found(self, service: IncidentService) -> None:
         """Test associating alert with non-existent incident."""

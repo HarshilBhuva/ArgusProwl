@@ -124,14 +124,22 @@ def test_assets_endpoint_serves_known_file(spa_client):
 
 def test_assets_js_served_from_assets_subdir(spa_client):
     """Real JS asset under /assets/ must return 200 (Vite bundles JS into assets/)."""
-    resp = spa_client.get("/assets/index-B6MGeBAA.js")
+    from app.api.frontend_serving import FRONTEND_DIST_DIR
+    js_file = next((p.name for p in (FRONTEND_DIST_DIR / "assets").glob("*.js")), None)
+    if not js_file:
+        pytest.skip("no JS file found in frontend/dist/assets/")
+    resp = spa_client.get(f"/assets/{js_file}")
     assert resp.status_code == 200
     assert "javascript" in resp.headers["content-type"]
 
 
 def test_assets_css_served_from_assets_subdir(spa_client):
     """Real CSS asset under /assets/ must return 200 (Vite bundles CSS into assets/)."""
-    resp = spa_client.get("/assets/index-BbcRenbF.css")
+    from app.api.frontend_serving import FRONTEND_DIST_DIR
+    css_file = next((p.name for p in (FRONTEND_DIST_DIR / "assets").glob("*.css")), None)
+    if not css_file:
+        pytest.skip("no CSS file found in frontend/dist/assets/")
+    resp = spa_client.get(f"/assets/{css_file}")
     assert resp.status_code == 200
     assert resp.headers["content-type"].startswith("text/css")
 

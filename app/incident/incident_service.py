@@ -89,7 +89,7 @@ class IncidentService:
             description = self._generate_description(alerts)
 
         now = datetime.now(UTC)
-        alert_ids = tuple(str(a.alert_id) for a in alerts)
+        alert_ids = tuple(a.alert_id for a in alerts)
 
         incident = Incident(
             title=title,
@@ -187,7 +187,7 @@ class IncidentService:
         description = self._generate_description(alerts)
 
         now = datetime.now(UTC)
-        alert_ids = tuple(str(a.alert_id) for a in alerts)
+        alert_ids = tuple(a.alert_id for a in alerts)
 
         incident = Incident(
             title=title,
@@ -218,7 +218,7 @@ class IncidentService:
         if incident is None:
             raise IncidentNotFound(f"Incident {incident_id} not found")
 
-        updated_alert_ids = incident.alert_ids + (str(alert.alert_id),)
+        updated_alert_ids = incident.alert_ids + (alert.alert_id,)
         now = datetime.now(UTC)
         updated_incident = Incident(
             title=incident.title,
@@ -261,7 +261,7 @@ class IncidentService:
                 raise IncidentNotFound(f"Incident {incident_id} not found")
 
             # Create new incident with updated alert_ids
-            updated_alert_ids = incident.alert_ids + (str(alert.alert_id),)
+            updated_alert_ids = incident.alert_ids + (alert.alert_id,)
             now = datetime.now(UTC)
             updated_incident = Incident(
                 title=incident.title,
@@ -282,6 +282,25 @@ class IncidentService:
             self._incidents[incident_id] = updated_incident
             return updated_incident
 
+    def list_incidents(
+        self,
+        status: IncidentStatus | None = None,
+        severity: Severity | None = None,
+    ) -> Sequence[Incident]:
+        """List incidents with optional filters, sorted by created_at descending."""
+        with self._lock:
+            incidents = list(self._incidents.values())
+
+            if status is not None:
+                incidents = [inc for inc in incidents if inc.status == status]
+
+            if severity is not None:
+                incidents = [inc for inc in incidents if inc.severity == severity]
+
+            # Sort by created_at descending (most recent first)
+            incidents.sort(key=lambda x: x.created_at, reverse=True)
+            return incidents
+
     def get_incident(self, incident_id: UUID) -> Incident | None:
         """Get incident by ID.
 
@@ -294,32 +313,79 @@ class IncidentService:
         with self._lock:
             return self._incidents.get(incident_id)
 
-    def list_incidents(
+    def update_status(
         self,
-        *,
-        status: IncidentStatus | None = None,
-        severity: Severity | None = None,
-    ) -> list[Incident]:
-        """List incidents with optional filters.
+        incident_id: UUID,
+        new_status: IncidentStatus,
+    ) -> Incident:
+        """Update the status of an incident with transition validation.
 
         Args:
-            status: Filter by incident status.
-            severity: Filter by severity.
+            incident_id: ID of the incident to update.
+            new_status: New status to set.
 
         Returns:
-            List of matching incidents, sorted by created_at descending.
+            Updated incident.
+
+        Raises:
+            IncidentNotFound: If incident_id not found.
+            ValueError: If the transition is invalid.
         """
         with self._lock:
-            incidents = list(self._incidents.values())
+            incident = self._incidents.get(incident_id)
+            if incident is None:
+                raise IncidentNotFound(f"Incident {incident_id} not found")
 
-        if status is not None:
-            incidents = [i for i in incidents if i.status == status]
-        if severity is not None:
-            incidents = [i for i in incidents if i.severity == severity]
+            # Validation: prevent invalid transitions
+            # Legal transitions:
+            # OPEN -> INVESTIGATING, RESOLVED
+            # INVESTIGATING -> RESOLVED
+            # RESOLVED -> CLOSED, INVESTIGATING (if evidence reappears)
+            # Any state -> CLOSED
+            current = incident.status
+            if current == new_status:
+                return incident
 
-        # Sort by created_at descending (newest first)
-        incidents.sort(key=lambda i: i.created_at, reverse=True)
-        return incidents
+            if current == IncidentStatus.CLOSED:
+                raise ValueError("Cannot change status of a CLOSED incident.")
+
+            # Determine valid transitions from current state
+            valid_transitions: set[IncidentStatus] = set()
+            if current == IncidentStatus.OPEN:
+                valid_transitions = {IncidentStatus.INVESTIGATING, IncidentStatus.RESOLVED}
+            elif current == IncidentStatus.INVESTIGATING:
+                valid_transitions = {IncidentStatus.RESOLVED}
+            elif current == IncidentStatus.RESOLVED:
+                valid_transitions = {IncidentStatus.CLOSED, IncidentStatus.INVESTIGATING}
+            elif current == IncidentStatus.CLOSED:
+                # Terminal state, handled by the check above but kept for completeness
+                valid_transitions = set()
+
+            # CLOSED is always allowed from any non-closed state
+            if current != IncidentStatus.CLOSED:
+                valid_transitions.add(IncidentStatus.CLOSED)
+
+            if new_status not in valid_transitions:
+                raise ValueError(f"Invalid transition: {current.value} -> {new_status.value}")
+
+            now = datetime.now(UTC)
+            updated_incident = Incident(
+                title=incident.title,
+                description=incident.description,
+                severity=incident.severity,
+                status=new_status,
+                incident_id=incident.incident_id,
+                created_at=incident.created_at,
+                updated_at=now,
+                alert_ids=incident.alert_ids,
+                tags=incident.tags,
+                metadata={
+                    **incident.metadata,
+                    f"status_changed_to_{new_status.value}": now.isoformat(),
+                },
+            )
+            self._incidents[incident_id] = updated_incident
+            return updated_incident
 
     @staticmethod
     def _derive_severity(alerts: Sequence[Alert]) -> Severity:

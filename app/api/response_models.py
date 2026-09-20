@@ -254,6 +254,28 @@ class IocTimelineItemResponse(BaseModel):
     metadata: dict[str, str] = Field(default_factory=dict, description="Bounded key-value context.")
 
 
+class IncidentResponse(BaseModel):
+    """Serialized incident for API response."""
+
+    incident_id: str = Field(..., description="Unique incident identifier.")
+    title: str = Field(..., description="Incident title.")
+    description: str = Field(..., description="Incident description.")
+    severity: str = Field(..., description="Incident severity.")
+    status: str = Field(..., description="Incident lifecycle status.")
+    created_at: str = Field(..., description="UTC timestamp of creation (ISO 8601).")
+    updated_at: str = Field(..., description="UTC timestamp of last update (ISO 8601).")
+    alert_ids: list[str] = Field(default_factory=list, description="Associated alert IDs.")
+    tags: list[str] = Field(default_factory=list, description="Incident tags.")
+    metadata: dict[str, Any] = Field(default_factory=dict, description="Additional metadata.")
+
+
+class IncidentListResponse(BaseModel):
+    """Response for incident listing endpoint."""
+
+    incidents: list[IncidentResponse] = Field(default_factory=list, description="List of incidents.")
+    total_count: int = Field(..., description="Total count of incidents.")
+
+
 class IocInvestigationResponse(BaseModel):
     """Response for IOC investigation endpoint."""
 

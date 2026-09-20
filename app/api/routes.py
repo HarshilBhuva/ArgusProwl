@@ -23,6 +23,8 @@ from app.api.response_models import (
     EntityListResponse,
     HealthComponent,
     HealthResponse,
+    IncidentResponse,
+    IncidentListResponse,
     IocInvestigationResponse,
     IocObservationResponse,
     IocTimelineItemResponse,
@@ -154,7 +156,394 @@ def _build_alert_response(alert) -> AlertResponse:
 
 
 # ---------------------------------------------------------------------------
-# Health endpoint
+# Incident endpoints
+# ---------------------------------------------------------------------------
+
+def _build_incident_response(incident) -> IncidentResponse:
+    """Build an IncidentResponse from an Incident domain object."""
+    from app.models.incident import Incident
+
+    if not isinstance(incident, Incident):
+        return IncidentResponse(
+            incident_id="unknown",
+            title="Unknown",
+            description="Invalid incident object",
+            severity="INFO",
+            status="open",
+            created_at="",
+            updated_at="",
+        )
+
+    return IncidentResponse(
+        incident_id=str(incident.incident_id),
+        title=incident.title,
+        description=incident.description,
+        severity=incident.severity.name if hasattr(incident.severity, "name") else str(incident.severity),
+        status=incident.status.value if hasattr(incident.status, "value") else str(incident.status),
+        created_at=incident.created_at.isoformat(),
+        updated_at=incident.updated_at.isoformat(),
+        alert_ids=list(map(str, incident.alert_ids)),
+        tags=list(incident.tags),
+        metadata=dict(incident.metadata),
+    )
+
+
+@router.get("/incidents", summary="List incidents", response_model=IncidentListResponse)
+async def list_incidents(
+    status: str | None = Query(None, description="Filter by incident status."),
+    severity: str | None = Query(None, description="Filter by severity."),
+) -> IncidentListResponse:
+    """List incidents with optional filters."""
+    import uuid
+    from app.incident.incident_service import IncidentService
+    from app.models.incident import IncidentStatus
+    from app.constants.severity import Severity
+    from app.dependency_injection.container import ServiceContainer
+
+    container = ServiceContainer.get_instance()
+    if not container.is_registered(IncidentService):
+        raise HTTPException(status_code=503, detail="Incident service not available")
+
+    service = container.resolve(IncidentService)
+
+    # Parse filters
+    parsed_status = None
+    if status:
+        try:
+            parsed_status = IncidentStatus(status)
+        except ValueError:
+            return JSONResponse(
+                content={"detail": f"Invalid status. Valid values: {', '.join(s.value for s in IncidentStatus)}"},
+                status_code=422,
+            )
+
+    parsed_severity = None
+    if severity:
+        try:
+            parsed_severity = Severity.from_string(severity)
+        except ValueError:
+            return JSONResponse(
+                content={"detail": f"Invalid severity. Valid values: {', '.join(s.name for s in Severity)}"},
+                status_code=422,
+            )
+
+    incidents = service.list_incidents(status=parsed_status, severity=parsed_severity)
+    responses = [_build_incident_response(inc) for inc in incidents]
+
+    return IncidentListResponse(
+        incidents=responses,
+        total_count=len(responses),
+    )
+
+
+@router.get("/incidents/{incident_id}", summary="Get incident detail", response_model=IncidentResponse)
+async def get_incident_detail(incident_id: str) -> IncidentResponse:
+    """Get detailed information for a single incident."""
+    import uuid
+    from app.incident.incident_service import IncidentService
+    from app.dependency_injection.container import ServiceContainer
+
+    try:
+        parsed_id = uuid.UUID(incident_id)
+    except (ValueError, AttributeError):
+        raise HTTPException(status_code=404, detail="Incident not found")
+
+    container = ServiceContainer.get_instance()
+    if not container.is_registered(IncidentService):
+        raise HTTPException(status_code=503, detail="Incident service not available")
+
+    service = container.resolve(IncidentService)
+    incident = service.get_incident(parsed_id)
+
+    if incident is None:
+        raise HTTPException(status_code=404, detail="Incident not found")
+
+    return _build_incident_response(incident)
+
+
+@router.get("/incidents/{incident_id}/alerts", summary="Get constituent alerts for incident")
+async def get_incident_alerts(incident_id: str) -> dict[str, Any]:
+    """Get constituent alerts for an incident through AlertSearchService.
+
+    Returns bounded alert data with explicit degraded state if alerts
+    cannot be fully retrieved.
+    """
+    import uuid
+    from app.incident.incident_service import IncidentService
+    from app.services.alert_search_service import AlertSearchService
+    from app.dependency_injection.container import ServiceContainer
+
+    try:
+        parsed_id = uuid.UUID(incident_id)
+    except (ValueError, AttributeError):
+        raise HTTPException(status_code=404, detail="Incident not found")
+
+    container = ServiceContainer.get_instance()
+    if not container.is_registered(IncidentService):
+        raise HTTPException(status_code=503, detail="Incident service not available")
+
+    service = container.resolve(IncidentService)
+    incident = service.get_incident(parsed_id)
+
+    if incident is None:
+        raise HTTPException(status_code=404, detail="Incident not found")
+
+    # Retrieve constituent alerts through AlertSearchService
+    alerts_data: list[dict[str, Any]] = []
+    missing_count = 0
+    degraded = False
+
+    if container.is_registered(AlertSearchService):
+        search_service = container.resolve(AlertSearchService)
+        for alert_id in incident.alert_ids:
+            try:
+                alert = search_service.get_alert(alert_id)
+                if alert is not None:
+                    alerts_data.append(_build_alert_response(alert).model_dump())
+                else:
+                    missing_count += 1
+            except (ValueError, AttributeError):
+                missing_count += 1
+    else:
+        degraded = True
+
+    return {
+        "incident_id": str(incident.incident_id),
+        "total_alerts": len(incident.alert_ids),
+        "retrieved_count": len(alerts_data),
+        "missing_count": missing_count,
+        "degraded": degraded or missing_count > 0,
+        "alerts": alerts_data,
+    }
+
+
+@router.get("/incidents/{incident_id}/timeline", summary="Get incident investigation timeline")
+async def get_incident_timeline(
+    incident_id: str,
+    limit: int = Query(50, ge=1, le=100, description="Maximum timeline items to return."),
+) -> dict[str, Any]:
+    """Get investigation timeline for an incident by extracting entity keys from constituent alerts."""
+    import uuid
+    from app.incident.incident_service import IncidentService
+    from app.services.investigation_timeline_service import InvestigationTimelineService
+    from app.dependency_injection.container import ServiceContainer
+
+    try:
+        parsed_id = uuid.UUID(incident_id)
+    except (ValueError, AttributeError):
+        raise HTTPException(status_code=404, detail="Incident not found")
+
+    container = ServiceContainer.get_instance()
+    if not container.is_registered(IncidentService):
+        raise HTTPException(status_code=503, detail="Incident service not available")
+
+    service = container.resolve(IncidentService)
+    incident = service.get_incident(parsed_id)
+
+    if incident is None:
+        raise HTTPException(status_code=404, detail="Incident not found")
+
+    # Extract host entities from constituent alerts
+    host_entities: set[str] = set()
+    if container.is_registered(AlertSearchService):
+        search_service = container.resolve(AlertSearchService)
+        for alert_id_str in incident.alert_ids[:20]:  # Bound to 20 alerts for timeline
+            try:
+                alert_uuid = uuid.UUID(alert_id_str)
+                alert = None
+                if container.is_registered(AlertQueue):
+                    try:
+                        alert_queue = container.resolve(AlertQueue)
+                        alert = alert_queue.get(alert_uuid)
+                    except Exception:
+                        pass
+                if alert is None and container.is_registered(AlertPersistence):
+                    try:
+                        alert_persistence = container.resolve(AlertPersistence)
+                        alert = alert_persistence.load_alert(alert_uuid)
+                    except Exception:
+                        pass
+                if alert and alert.entity_context and alert.entity_context.get("host"):
+                    host_entities.add(alert.entity_context["host"])
+            except (ValueError, AttributeError):
+                pass
+
+    if not host_entities:
+        return {
+            "incident_id": str(incident.incident_id),
+            "items": [],
+            "returned_count": 0,
+            "truncated": False,
+            "correlation_status": "EMPTY",
+            "correlation_note": "No host entities found in constituent alerts.",
+        }
+
+    # Use first host entity for timeline (incidents are host-centric)
+    primary_host = sorted(host_entities)[0]
+
+    if container.is_registered(InvestigationTimelineService):
+        try:
+            timeline_service = container.resolve(InvestigationTimelineService)
+            result = timeline_service.get_timeline("hostname", primary_host, limit=limit)
+            return {
+                "incident_id": str(incident.incident_id),
+                "primary_entity": f"hostname:{primary_host}",
+                **result,
+            }
+        except Exception as exc:
+            logger.warning("Failed to build incident timeline: %s", exc)
+
+    return {
+        "incident_id": str(incident.incident_id),
+        "primary_entity": f"hostname:{primary_host}",
+        "items": [],
+        "returned_count": 0,
+        "truncated": False,
+        "correlation_status": "DEGRADED",
+        "correlation_note": "Timeline service unavailable.",
+    }
+
+
+@router.get("/incidents/{incident_id}/annotations", summary="Get incident annotations")
+async def get_incident_annotations(incident_id: str) -> list[AnnotationResponse]:
+    """Get annotations for an incident."""
+    import uuid
+    from app.incident.incident_service import IncidentService
+    from app.behavior.analyst_annotation_service import AnalystAnnotationService
+    from app.dependency_injection.container import ServiceContainer
+
+    try:
+        parsed_id = uuid.UUID(incident_id)
+    except (ValueError, AttributeError):
+        raise HTTPException(status_code=404, detail="Incident not found")
+
+    container = ServiceContainer.get_instance()
+    if not container.is_registered(IncidentService):
+        raise HTTPException(status_code=503, detail="Incident service not available")
+
+    service = container.resolve(IncidentService)
+    incident = service.get_incident(parsed_id)
+
+    if incident is None:
+        raise HTTPException(status_code=404, detail="Incident not found")
+
+    if not container.is_registered(AnalystAnnotationService):
+        return []
+
+    ann_service = container.resolve(AnalystAnnotationService)
+    target_key = f"entity:incident:{str(incident.incident_id)}"
+
+    try:
+        raw_anns = ann_service.get_annotations_by_target(target_key)
+        return [
+            AnnotationResponse(
+                annotation_id=a["annotation_id"],
+                target_key=a["target_key"],
+                author=a["author"],
+                created_at=a["created_at"],
+                comment=a["comment"],
+                tombstoned=a["tombstoned"],
+            )
+            for a in raw_anns
+        ]
+    except Exception as exc:
+        logger.warning("Failed to fetch incident annotations: %s", exc)
+        raise HTTPException(status_code=500, detail="Internal server error")
+
+
+@router.post("/incidents/{incident_id}/annotations", summary="Create incident annotation")
+async def create_incident_annotation(
+    incident_id: str,
+    body: AnnotationCreateRequest,
+) -> AnnotationResponse:
+    """Create a new annotation for an incident."""
+    import uuid
+    from app.incident.incident_service import IncidentService
+    from app.behavior.analyst_annotation_service import AnalystAnnotationService
+    from app.dependency_injection.container import ServiceContainer
+
+    try:
+        parsed_id = uuid.UUID(incident_id)
+    except (ValueError, AttributeError):
+        raise HTTPException(status_code=404, detail="Incident not found")
+
+    container = ServiceContainer.get_instance()
+    if not container.is_registered(IncidentService):
+        raise HTTPException(status_code=503, detail="Incident service not available")
+
+    service = container.resolve(IncidentService)
+    incident = service.get_incident(parsed_id)
+
+    if incident is None:
+        raise HTTPException(status_code=404, detail="Incident not found")
+
+    if not container.is_registered(AnalystAnnotationService):
+        raise HTTPException(status_code=503, detail="Annotation service not available")
+
+    ann_service = container.resolve(AnalystAnnotationService)
+    target_key = f"entity:incident:{str(incident.incident_id)}"
+
+    try:
+        created = ann_service.create_annotation(
+            target_key=target_key,
+            author=body.author,
+            comment=body.comment,
+        )
+        return AnnotationResponse(
+            annotation_id=str(created.annotation_id),
+            target_key=created.target_key,
+            author=created.author,
+            created_at=created.created_at.isoformat(),
+            comment=created.comment,
+            tombstoned=created.tombstoned,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except RuntimeError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    except Exception as exc:
+        logger.warning("Failed to create incident annotation: %s", exc)
+        raise HTTPException(status_code=500, detail="Internal server error")
+
+
+@router.post("/incidents/{incident_id}/close", summary="Close an incident", response_model=LifecycleActionResponse)
+async def close_incident(incident_id: str) -> LifecycleActionResponse:
+    """Close an incident (marks status as CLOSED)."""
+    import uuid
+    from app.incident.incident_service import IncidentService
+    from app.models.incident import IncidentStatus
+    from app.dependency_injection.container import ServiceContainer
+
+    try:
+        parsed_id = uuid.UUID(incident_id)
+    except (ValueError, AttributeError):
+        raise HTTPException(status_code=404, detail="Incident not found")
+
+    container = ServiceContainer.get_instance()
+    if not container.is_registered(IncidentService):
+        raise HTTPException(status_code=503, detail="Incident service not available")
+
+    service = container.resolve(IncidentService)
+    incident = service.get_incident(parsed_id)
+
+    if incident is None:
+        raise HTTPException(status_code=404, detail="Incident not found")
+
+    previous_state = incident.status.value
+
+    try:
+        updated_incident = service.update_status(parsed_id, IncidentStatus.CLOSED)
+    except Exception as exc:
+        if isinstance(exc, HTTPException):
+            raise
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    return LifecycleActionResponse(
+        alert_id=str(updated_incident.incident_id),
+        previous_state=previous_state,
+        current_state=updated_incident.status.value,
+    )
+
 # ---------------------------------------------------------------------------
 
 @router.get("/health", summary="System health check", response_model=HealthResponse)

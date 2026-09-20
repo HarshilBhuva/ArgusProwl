@@ -8,6 +8,10 @@ import type {
   EntityDetailResponse,
   EntityListResponse,
   HealthResponse,
+  Incident,
+  IncidentAlertsResponse,
+  IncidentListResponse,
+  IncidentTimelineResponse,
   IocInvestigationResponse,
   LifecycleActionResponse,
   MetricsResponse,
@@ -185,4 +189,30 @@ export const api = {
     request<RuleDetail>(`/api/v1/rules/${encodeURIComponent(ruleId)}`),
   iocLookup: (indicator: string) =>
     request<IocInvestigationResponse>(`/api/v1/iocs/${encodeURIComponent(indicator)}`),
+
+  incidents: () => request<IncidentListResponse>('/api/v1/incidents'),
+  incidentDetail: (incidentId: string) =>
+    request<Incident>(`/api/v1/incidents/${encodeURIComponent(incidentId)}`),
+  incidentAlerts: (incidentId: string) =>
+    request<IncidentAlertsResponse>(`/api/v1/incidents/${encodeURIComponent(incidentId)}/alerts`),
+  incidentTimeline: (incidentId: string, limit: number = 50) =>
+    request<IncidentTimelineResponse>(`/api/v1/incidents/${encodeURIComponent(incidentId)}/timeline?limit=${limit}`),
+  incidentAnnotations: (incidentId: string) =>
+    request<AnnotationResponse[]>(`/api/v1/incidents/${encodeURIComponent(incidentId)}/annotations`),
+  createIncidentAnnotation: (incidentId: string, data: AnnotationCreateRequest) =>
+    request<AnnotationResponse>(`/api/v1/incidents/${encodeURIComponent(incidentId)}/annotations`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(data),
+    }),
+  closeIncident: (incidentId: string) =>
+    request<LifecycleActionResponse>(`/api/v1/incidents/${encodeURIComponent(incidentId)}/close`, {
+      method: 'POST',
+    }),
+  transitionIncident: (incidentId: string, status: string) =>
+    request<LifecycleActionResponse>(`/api/v1/incidents/${encodeURIComponent(incidentId)}/transition?status=${encodeURIComponent(status)}`, {
+      method: 'POST',
+    }),
 };
