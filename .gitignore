@@ -64,6 +64,9 @@ secrets/
 # Logs
 logs/*
 !logs/.gitkeep
+scripts/logs/*
+!scripts/logs/.gitkeep
+*.log
 
 # Reports
 reports/*
@@ -88,6 +91,7 @@ Desktop.ini
 
 # Project helpers
 project.txt
+projetc.txt
 
 # Internal documentation
 docs-internal/
