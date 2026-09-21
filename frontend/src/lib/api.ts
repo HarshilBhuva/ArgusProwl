@@ -5,6 +5,10 @@ import type {
   AnnotationCreateRequest,
   AnnotationResponse,
   ApiError,
+  EvidenceSearchParams,
+  EvidenceSearchResponse,
+  EvidenceDetailResponse,
+  EvidenceStatsResponse,
   EntityDetailResponse,
   EntityListResponse,
   HealthResponse,
@@ -215,4 +219,23 @@ export const api = {
     request<LifecycleActionResponse>(`/api/v1/incidents/${encodeURIComponent(incidentId)}/transition?status=${encodeURIComponent(status)}`, {
       method: 'POST',
     }),
+  evidence: (params: EvidenceSearchParams = {}) => {
+    const qs = new URLSearchParams();
+    if (params.limit) qs.set('limit', String(params.limit));
+    if (params.event_id) qs.set('event_id', params.event_id);
+    if (params.start_time) qs.set('start_time', params.start_time);
+    if (params.end_time) qs.set('end_time', params.end_time);
+    if (params.entity_type) qs.set('entity_type', params.entity_type);
+    if (params.entity_id) qs.set('entity_id', params.entity_id);
+    if (params.src_ip) qs.set('src_ip', params.src_ip);
+    if (params.dst_ip) qs.set('dst_ip', params.dst_ip);
+    if (params.domain) qs.set('domain', params.domain);
+    if (params.event_type) qs.set('event_type', params.event_type);
+    if (params.source_type) qs.set('source_type', params.source_type);
+    const query = qs.toString();
+    return request<EvidenceSearchResponse>(`/api/v1/evidence${query ? `?${query}` : ''}`);
+  },
+  evidenceDetail: (eventId: string) =>
+    request<EvidenceDetailResponse>(`/api/v1/evidence/${encodeURIComponent(eventId)}`),
+  evidenceStats: () => request<EvidenceStatsResponse>('/api/v1/evidence/stats'),
 };

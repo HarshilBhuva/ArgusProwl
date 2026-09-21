@@ -2,8 +2,9 @@ import { FormEvent, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Badge, Card } from '../components/ui';
 import { EmptyState, ErrorState, LoadingSkeleton } from '../components/StateIndicators';
-import { useIocLookup } from '../hooks/useQueries';
+import { useIocLookup, useEvidence } from '../hooks/useQueries';
 import { ApiClientError } from '../lib/api';
+import type { EvidenceRecord, EvidenceEvent } from '../types/api';
 import type {
   IocInvestigationResponse,
   IocObservation,
@@ -483,6 +484,49 @@ export function IocDetailPage() {
           </Card>
           <Card title="Related IOCs" description="Co-observed src_ip, dst_ip, or domain values">
             <RelatedIocs related={query.data.related_iocs} />
+          </Card>
+          <Card title="Telemetry Evidence" description="Raw events matching indicators from this investigation">
+            {(() => {
+              const relatedIndicators = [
+                query.data.indicator,
+                ...query.data.related_iocs.map((r) => r.indicator),
+              ];
+              const evidenceQueries = relatedIndicators.map((ind) =>
+                useEvidence({ domain: ind, limit: 20 }),
+              );
+              const allRecords: { rec: EvidenceRecord; evt: EvidenceEvent | undefined; ind: string }[] = [];
+              for (let i = 0; i < evidenceQueries.length; i++) {
+                const q = evidenceQueries[i];
+                if (q.data?.records) {
+                  for (const rec of q.data.records) {
+                    allRecords.push({ rec, evt: q.data?.events?.[rec.event_id], ind: relatedIndicators[i] });
+                  }
+                }
+              }
+              if (allRecords.length === 0) {
+                return <p className="text-xs text-muted-foreground italic">No telemetry events matching these indicators.</p>;
+              }
+              return (
+                <div className="space-y-2 max-h-64 overflow-y-auto">
+                  {allRecords.slice(0, 20).map(({ rec, evt, ind }) => (
+                    <div key={rec.event_id} className="border border-border rounded-md p-2 space-y-1">
+                      <div className="flex items-center gap-2">
+                        <code className="text-xs font-mono text-foreground">{rec.event_id}</code>
+                        <span className="text-[11px] text-muted-foreground">{rec.provenance}</span>
+                        <span className="text-[11px] font-mono text-primary">ind: {ind}</span>
+                      </div>
+                      {evt && (
+                        <div className="text-[11px] text-muted-foreground font-mono">
+                          {evt.timestamp} · {evt.source_type}:{evt.event_type}
+                          {evt.src_ip && ` · src=${evt.src_ip}`}
+                          {evt.dst_ip && ` · dst=${evt.dst_ip}`}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
           </Card>
         </>
       )}

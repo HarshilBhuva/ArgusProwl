@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Badge, Button, Card } from '../components/ui';
 import { EmptyState, ErrorState, LoadingSkeleton } from '../components/StateIndicators';
-import { useEntities, useEntityDetail, useEntityTimeline } from '../hooks/useQueries';
+import { useEntities, useEntityDetail, useEntityTimeline, useEvidence } from '../hooks/useQueries';
 import { api, ApiClientError } from '../lib/api';
+import type { EvidenceRecord, EvidenceEvent } from '../types/api';
 import {
   formatRelativeTime,
   formatTimestamp,
@@ -346,7 +347,7 @@ export function EntityDetailPage(props: { type?: string; id?: string }) {
 
       {/* 6. Timeline */}
       {data.correlation_status === 'PARTIAL' && (
-        <Card title="6. Investigation Timeline" description="Chronological evidence from alerts, incidents, annotations, and behavior">
+        <Card title="6. Investigation Timeline" description="Chronological evidence from alerts, incidents, annotations, behavior, and telemetry">
           {timelineQuery.isLoading ? (
             <LoadingSkeleton lines={4} />
           ) : timelineQuery.error ? (
@@ -473,8 +474,66 @@ export function EntityDetailPage(props: { type?: string; id?: string }) {
         </Card>
       )}
 
-      {/* 7. Annotations */}
-      <Card title="7. Analyst Annotations" description="Contextual commentary on this entity target">
+      {/* 7. Telemetry Evidence */}
+      {data.correlation_status === 'PARTIAL' && (() => {
+        const entityKey = `entity:${entityType}:${entityId}`;
+        const evidenceQuery = useEvidence({ entity_type: entityType, entity_id: entityId, limit: 50 });
+
+        if (evidenceQuery.isLoading) {
+          return <Card title="7. Telemetry Evidence"><LoadingSkeleton lines={3} /></Card>;
+        }
+        if (evidenceQuery.error) {
+          return <Card title="7. Telemetry Evidence"><p className="text-xs text-muted-foreground">Unable to load evidence.</p></Card>;
+        }
+        const records = evidenceQuery.data?.records ?? [];
+        const events = evidenceQuery.data?.events ?? {};
+
+        return (
+          <Card title="7. Telemetry Evidence" description="Raw events matching this entity identity">
+            {records.length > 0 ? (
+              <div className="space-y-2">
+                {records.map((rec: EvidenceRecord) => {
+                  const evt: EvidenceEvent | undefined = events[rec.event_id];
+                  return (
+                    <div key={rec.event_id} className="border border-border rounded-md p-2 space-y-1">
+                      <div className="flex items-center gap-2">
+                        <code className="text-xs font-mono text-foreground">{rec.event_id}</code>
+                        <span className="text-[11px] text-muted-foreground">{rec.provenance}</span>
+                        {evt && (
+                          <span className="text-[11px] font-mono text-muted-foreground">{evt.timestamp}</span>
+                        )}
+                      </div>
+                      {evt && (
+                        <div className="text-[11px] text-muted-foreground font-mono">
+                          {evt.source_type}:{evt.event_type}
+                          {evt.hostname && ` @${evt.hostname}`}
+                          {evt.src_ip && ` src=${evt.src_ip}`}
+                          {evt.dst_ip && ` dst=${evt.dst_ip}`}
+                        </div>
+                      )}
+                      {rec.contributing_event_ids.length > 0 && (
+                        <div className="text-[11px] text-muted-foreground">
+                          Contributes: {rec.contributing_event_ids.length} event{rec.contributing_event_ids.length > 1 ? 's' : ''}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+                {evidenceQuery.data?.truncated && (
+                  <p className="text-[11px] text-muted-foreground italic">
+                    Results truncated. {evidenceQuery.data.total_count} total matching events.
+                  </p>
+                )}
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground italic">No telemetry evidence found for this entity.</p>
+            )}
+          </Card>
+        );
+      })()}
+
+      {/* 8. Annotations */}
+      <Card title="8. Analyst Annotations" description="Contextual commentary on this entity target">
         <div className="space-y-4">
           {data.annotations.length > 0 ? (
             <div className="divide-y divide-border">

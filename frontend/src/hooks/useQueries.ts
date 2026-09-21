@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api';
-import type { AlertSearchParams, IocInvestigationResponse } from '../types/api';
+import type { AlertSearchParams, EvidenceSearchParams, IocInvestigationResponse } from '../types/api';
 
 export const queryKeys = {
   health: ['health'] as const,
@@ -18,6 +18,9 @@ export const queryKeys = {
   incidentAlerts: (incidentId: string) => ['incidents', incidentId, 'alerts'] as const,
   incidentTimeline: (incidentId: string, limit: number) => ['incidents', incidentId, 'timeline', limit] as const,
   incidentAnnotations: (incidentId: string) => ['incidents', incidentId, 'annotations'] as const,
+  evidence: (params: EvidenceSearchParams = {}) => ['evidence', params] as const,
+  evidenceDetail: (eventId: string) => ['evidence', eventId] as const,
+  evidenceStats: ['evidence', 'stats'] as const,
 };
 
 export function useHealth() {
@@ -161,5 +164,33 @@ export function useIncidentAnnotations(incidentId: string | null) {
     enabled: !!incidentId,
     retry: 1,
     staleTime: 15_000,
+  });
+}
+
+export function useEvidence(params: EvidenceSearchParams = {}) {
+  return useQuery({
+    queryKey: queryKeys.evidence(params),
+    queryFn: () => api.evidence(params),
+    retry: 1,
+    staleTime: 15_000,
+  });
+}
+
+export function useEvidenceDetail(eventId: string | null) {
+  return useQuery({
+    queryKey: queryKeys.evidenceDetail(eventId ?? ''),
+    queryFn: () => api.evidenceDetail(eventId ?? ''),
+    enabled: !!eventId,
+    retry: 1,
+    staleTime: 15_000,
+  });
+}
+
+export function useEvidenceStats() {
+  return useQuery({
+    queryKey: queryKeys.evidenceStats,
+    queryFn: () => api.evidenceStats(),
+    retry: 1,
+    staleTime: 30_000,
   });
 }

@@ -75,6 +75,9 @@ export interface Alert {
   entity_context: Record<string, unknown> | null;
   incident_id: string | null;
   attck_observations?: Record<string, unknown>[];
+  detection_source_event_id?: string | null;
+  contributing_event_ids?: string[];
+  contributing_event_status?: Record<string, 'AVAILABLE' | 'EVICTED'>;
 }
 
 export interface AlertSearchResponse {
@@ -242,6 +245,64 @@ export interface IncidentTimelineResponse {
   truncated: boolean;
   correlation_status: string;
   correlation_note: string;
+}
+
+export interface EvidenceEvent {
+  event_id: string;
+  timestamp: string;
+  source_type: string;
+  event_type: string;
+  hostname: string | null;
+  src_ip: string | null;
+  dst_ip: string | null;
+  process_name: string | null;
+  username: string | null;
+}
+
+export interface EvidenceRecord {
+  event_id: string;
+  provenance: string;
+  detection_result_id: string | null;
+  contributing_event_ids: string[];
+}
+
+export interface EvidenceSearchResponse {
+  records: EvidenceRecord[];
+  events: Record<string, EvidenceEvent>;
+  status: string;
+  reason: string | null;
+  truncated: boolean;
+  total_count: number;
+  returned_count: number;
+}
+
+export interface EvidenceDetailResponse {
+  event_id: string;
+  status: 'AVAILABLE' | 'EVICTED';
+  reason: string | null;
+  event: EvidenceEvent | null;
+  record: EvidenceRecord | null;
+}
+
+export interface EvidenceStatsResponse {
+  retained_events: number;
+  max_retained_events: number;
+  eviction_count: number;
+  capacity_used_pct: number;
+}
+
+export interface EvidenceSearchParams {
+  limit?: number;
+  event_id?: string;
+  start_time?: string;
+  end_time?: string;
+  entity_type?: string;
+  entity_id?: string;
+  src_ip?: string;
+  dst_ip?: string;
+  domain?: string;
+  event_type?: string;
+  source_type?: string;
 }
 
 export interface AnnotationResponse {

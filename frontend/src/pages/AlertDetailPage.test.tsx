@@ -209,4 +209,74 @@ describe('AlertDetailPage', () => {
     expect(backButton).toBeInTheDocument();
     expect(backButton.getAttribute('href')).toBe('/alerts');
   });
+
+  it('shows contributing events with status when present', () => {
+    const alertWithContributing = {
+      ...mockAlert,
+      detection_source_event_id: 'source-event-id',
+      contributing_event_ids: ['contrib-1', 'contrib-2'],
+      contributing_event_status: {
+        'contrib-1': 'AVAILABLE',
+        'contrib-2': 'EVICTED',
+      },
+    };
+    mockUseAlertDetail.mockReturnValue({
+      isLoading: false,
+      error: null,
+      data: alertWithContributing,
+      refetch: vi.fn(),
+    });
+
+    renderWithRouter();
+
+    expect(screen.getByText(/Telemetry Evidence Provenance/i)).toBeInTheDocument();
+    expect(screen.getByText(/Contributing Events \(2\)/i)).toBeInTheDocument();
+    expect(screen.getByText('contrib-1')).toBeInTheDocument();
+    expect(screen.getByText('contrib-2')).toBeInTheDocument();
+    expect(screen.getByText('Available')).toBeInTheDocument();
+    expect(screen.getByText('Unavailable / evicted')).toBeInTheDocument();
+  });
+
+  it('shows evidence link for available contributing events', () => {
+    const alertWithContributing = {
+      ...mockAlert,
+      contributing_event_ids: ['contrib-1'],
+      contributing_event_status: {
+        'contrib-1': 'AVAILABLE',
+      },
+    };
+    mockUseAlertDetail.mockReturnValue({
+      isLoading: false,
+      error: null,
+      data: alertWithContributing,
+      refetch: vi.fn(),
+    });
+
+    renderWithRouter();
+
+    const link = screen.getByRole('link', { name: /view/i });
+    expect(link).toBeInTheDocument();
+    expect(link.getAttribute('href')).toBe('/evidence/contrib-1');
+  });
+
+  it('does not show evidence link for evicted contributing events', () => {
+    const alertWithContributing = {
+      ...mockAlert,
+      contributing_event_ids: ['contrib-1'],
+      contributing_event_status: {
+        'contrib-1': 'EVICTED',
+      },
+    };
+    mockUseAlertDetail.mockReturnValue({
+      isLoading: false,
+      error: null,
+      data: alertWithContributing,
+      refetch: vi.fn(),
+    });
+
+    renderWithRouter();
+
+    expect(screen.getByText('Unavailable / evicted')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /view/i })).not.toBeInTheDocument();
+  });
 });

@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 from datetime import datetime, timezone
 from typing import Any
+from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import JSONResponse
@@ -21,6 +22,11 @@ from app.api.response_models import (
     EntityDetailResponse,
     EntityItemResponse,
     EntityListResponse,
+    EvidenceEventResponse,
+    EvidenceRecordResponse,
+    EvidenceDetailResponse,
+    EvidenceSearchResponse,
+    EvidenceStatsResponse,
     HealthComponent,
     HealthResponse,
     IncidentResponse,
@@ -152,7 +158,40 @@ def _build_alert_response(alert) -> AlertResponse:
         investigation_pivots=list(alert.investigation_pivots),
         entity_context=dict(alert.entity_context) if alert.entity_context else None,
         incident_id=str(alert.incident_id) if alert.incident_id else None,
+        detection_source_event_id=str(alert.detection_source_event_id) if alert.detection_source_event_id else None,
+        contributing_event_ids=[str(eid) for eid in alert.contributing_event_ids],
+        contributing_event_status=_resolve_contributing_event_status(alert.contributing_event_ids),
     )
+
+
+def _resolve_contributing_event_status(
+    contributing_event_ids: tuple[UUID, ...],
+) -> dict[str, str]:
+    """Resolve per-event availability status from the evidence store.
+
+    Returns a mapping from event ID string to 'AVAILABLE' or 'EVICTED'.
+    Never fabricates telemetry; only reports what the evidence store knows.
+    """
+    from app.services.telemetry_evidence_service import TelemetryEvidenceService
+    from app.dependency_injection.container import ServiceContainer
+
+    status: dict[str, str] = {}
+    if not contributing_event_ids:
+        return status
+
+    container = ServiceContainer.get_instance()
+    if not container.is_registered(TelemetryEvidenceService):
+        return status
+
+    try:
+        evidence_service = container.resolve(TelemetryEvidenceService)
+        resolved = evidence_service.resolve_referenced_status(contributing_event_ids)
+        return {str(eid): value for eid, value in resolved.items()}
+    except Exception:
+        # Evidence service failures must never break alert projection.
+        pass
+
+    return status
 
 
 # ---------------------------------------------------------------------------
@@ -1634,3 +1673,233 @@ async def investigate_ioc(indicator: str) -> IocInvestigationResponse:
         inspected_alert_count=result.inspected_alert_count,
         observation_note=result.observation_note,
     )
+
+
+# ---------------------------------------------------------------------------
+# Telemetry Evidence endpoints (Phase 7.8)
+# ---------------------------------------------------------------------------
+
+@router.get("/evidence", summary="Search telemetry evidence")
+async def search_evidence(
+    limit: int = Query(50, ge=1, le=500, description="Maximum evidence records to return."),
+    event_id: str | None = Query(None, description="Exact event ID lookup."),
+    start_time: str | None = Query(None, description="ISO 8601 start timestamp (inclusive)."),
+    end_time: str | None = Query(None, description="ISO 8601 end timestamp (inclusive)."),
+    entity_type: str | None = Query(None, max_length=64, description="Entity type filter (hostname, src_ip, dst_ip, process, user)."),
+    entity_id: str | None = Query(None, max_length=256, description="Entity ID filter."),
+    src_ip: str | None = Query(None, max_length=64, description="Source IP filter."),
+    dst_ip: str | None = Query(None, max_length=64, description="Destination IP filter."),
+    domain: str | None = Query(None, max_length=256, description="Domain name filter."),
+    event_type: str | None = Query(None, max_length=128, description="Event type filter."),
+    source_type: str | None = Query(None, max_length=128, description="Source type filter (e.g. zeek, sysmon)."),
+) -> dict[str, Any]:
+    """Search telemetry evidence with bounded filters.
+
+    All filters are ANDed. Results are sorted by timestamp then event_id.
+    """
+    import uuid
+    from datetime import datetime
+    from app.services.telemetry_evidence_service import TelemetryEvidenceService
+    from app.dependency_injection.container import ServiceContainer
+
+    container = ServiceContainer.get_instance()
+    if not container.is_registered(TelemetryEvidenceService):
+        return JSONResponse(
+            content={"detail": "Telemetry evidence service not available"},
+            status_code=503,
+        )
+
+    # Validate optional UUID
+    parsed_event_id = None
+    if event_id is not None:
+        try:
+            parsed_event_id = uuid.UUID(event_id)
+        except ValueError:
+            return JSONResponse(
+                content={"detail": "Invalid event_id format. Expected UUID."},
+                status_code=422,
+            )
+
+    # Validate optional timestamps
+    parsed_start_time = None
+    parsed_end_time = None
+    if start_time is not None:
+        try:
+            parsed_start_time = datetime.fromisoformat(start_time)
+        except ValueError:
+            return JSONResponse(
+                content={"detail": "Invalid start_time format. Expected ISO 8601."},
+                status_code=422,
+            )
+    if end_time is not None:
+        try:
+            parsed_end_time = datetime.fromisoformat(end_time)
+        except ValueError:
+            return JSONResponse(
+                content={"detail": "Invalid end_time format. Expected ISO 8601."},
+                status_code=422,
+            )
+
+    # Validate string lengths
+    if entity_id is not None and len(entity_id) > 256:
+        return JSONResponse(
+            content={"detail": "entity_id must be at most 256 characters"},
+            status_code=422,
+        )
+    if src_ip is not None and len(src_ip) > 64:
+        return JSONResponse(
+            content={"detail": "src_ip must be at most 64 characters"},
+            status_code=422,
+        )
+    if dst_ip is not None and len(dst_ip) > 64:
+        return JSONResponse(
+            content={"detail": "dst_ip must be at most 64 characters"},
+            status_code=422,
+        )
+    if domain is not None and len(domain) > 256:
+        return JSONResponse(
+            content={"detail": "domain must be at most 256 characters"},
+            status_code=422,
+        )
+    if event_type is not None and len(event_type) > 128:
+        return JSONResponse(
+            content={"detail": "event_type must be at most 128 characters"},
+            status_code=422,
+        )
+    if source_type is not None and len(source_type) > 128:
+        return JSONResponse(
+            content={"detail": "source_type must be at most 128 characters"},
+            status_code=422,
+        )
+
+    service = container.resolve(TelemetryEvidenceService)
+    try:
+        result = service.search(
+            limit=limit,
+            event_id=parsed_event_id,
+            start_time=parsed_start_time,
+            end_time=parsed_end_time,
+            entity_type=entity_type,
+            entity_id=entity_id,
+            src_ip=src_ip,
+            dst_ip=dst_ip,
+            domain=domain,
+            event_type=event_type,
+            source_type=source_type,
+        )
+    except ValueError as exc:
+        return JSONResponse(
+            content={"detail": str(exc)},
+            status_code=400,
+        )
+
+    records = [
+        EvidenceRecordResponse(
+            event_id=str(r.event_id),
+            provenance=r.provenance,
+            detection_result_id=str(r.detection_result_id) if r.detection_result_id else None,
+            contributing_event_ids=[str(eid) for eid in r.contributing_event_ids],
+        )
+        for r in result.records
+    ]
+
+    events: dict[str, EvidenceEventResponse] = {}
+    for eid, event in result.events.items():
+        events[str(eid)] = EvidenceEventResponse(
+            event_id=str(event.event_id),
+            timestamp=event.timestamp.isoformat(),
+            source_type=event.source_type,
+            event_type=event.event_type,
+            hostname=event.hostname,
+            src_ip=event.src_ip,
+            dst_ip=event.dst_ip,
+            process_name=event.process_name,
+            username=event.username,
+        )
+
+    return EvidenceSearchResponse(
+        records=records,
+        events=events,
+        status=result.status,
+        reason=result.reason,
+        truncated=result.truncated,
+        total_count=result.total_count,
+        returned_count=result.returned_count,
+    ).model_dump()
+
+
+@router.get("/evidence/stats", summary="Telemetry evidence store stats")
+async def get_evidence_stats() -> dict[str, Any]:
+    """Return telemetry evidence store statistics."""
+    from app.services.telemetry_evidence_service import TelemetryEvidenceService
+    from app.dependency_injection.container import ServiceContainer
+
+    container = ServiceContainer.get_instance()
+    if not container.is_registered(TelemetryEvidenceService):
+        raise HTTPException(status_code=503, detail="Telemetry evidence service not available")
+
+    service = container.resolve(TelemetryEvidenceService)
+    stats = service.get_stats()
+
+    return EvidenceStatsResponse(
+        retained_events=stats["retained_events"],
+        max_retained_events=stats["max_retained_events"],
+        eviction_count=stats["eviction_count"],
+        capacity_used_pct=stats["capacity_used_pct"],
+    ).model_dump()
+
+
+@router.get("/evidence/{event_id}", summary="Get single evidence record")
+async def get_evidence_detail(event_id: str) -> dict[str, Any]:
+    """Get a single telemetry evidence record by event ID."""
+    import uuid
+    from app.services.telemetry_evidence_service import TelemetryEvidenceService
+    from app.dependency_injection.container import ServiceContainer
+
+    try:
+        parsed_id = uuid.UUID(event_id)
+    except (ValueError, AttributeError):
+        raise HTTPException(status_code=404, detail="Event not found")
+
+    container = ServiceContainer.get_instance()
+    if not container.is_registered(TelemetryEvidenceService):
+        raise HTTPException(status_code=503, detail="Telemetry evidence service not available")
+
+    service = container.resolve(TelemetryEvidenceService)
+    detail = service.get_detail(parsed_id)
+
+    if detail is None:
+        raise HTTPException(status_code=404, detail="Event not found")
+
+    event_response = None
+    if detail.event is not None:
+        event = detail.event
+        event_response = EvidenceEventResponse(
+            event_id=str(event.event_id),
+            timestamp=event.timestamp.isoformat(),
+            source_type=event.source_type,
+            event_type=event.event_type,
+            hostname=event.hostname,
+            src_ip=event.src_ip,
+            dst_ip=event.dst_ip,
+            process_name=event.process_name,
+            username=event.username,
+        )
+
+    record_response = None
+    if detail.record is not None:
+        record = detail.record
+        record_response = EvidenceRecordResponse(
+            event_id=str(record.event_id),
+            provenance=record.provenance,
+            detection_result_id=str(record.detection_result_id) if record.detection_result_id else None,
+            contributing_event_ids=[str(eid) for eid in record.contributing_event_ids],
+        )
+
+    return EvidenceDetailResponse(
+        event_id=str(detail.event_id),
+        status=detail.status,
+        reason=detail.reason,
+        event=event_response,
+        record=record_response,
+    ).model_dump()

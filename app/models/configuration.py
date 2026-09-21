@@ -303,6 +303,19 @@ class AlertPersistenceConfig:
 
 
 @dataclass(slots=True)
+class TelemetryEvidenceConfig:
+    """Telemetry evidence store configuration.
+
+    Attributes:
+        enabled: Whether the evidence store is active.
+        max_retained_events: Maximum number of events to retain in memory.
+    """
+
+    enabled: bool = True
+    max_retained_events: int = 100_000
+
+
+@dataclass(slots=True)
 class AttckConfig:
     """ATT&CK knowledge layer configuration.
 
@@ -354,6 +367,7 @@ class AppConfiguration:
     windows_event_log: WindowsEventLogConfig = field(default_factory=WindowsEventLogConfig)
     linux_audit: LinuxAuditConfig = field(default_factory=LinuxAuditConfig)
     api: ApiConfig = field(default_factory=ApiConfig)
+    telemetry_evidence: TelemetryEvidenceConfig = field(default_factory=TelemetryEvidenceConfig)
 
 
 # Short public name used by external plugin authors; keep the explicit name in

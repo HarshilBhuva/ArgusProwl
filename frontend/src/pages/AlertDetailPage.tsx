@@ -176,6 +176,51 @@ export function AlertDetailPage({ alertId }: { alertId?: string }) {
             </pre>
           </div>
         )}
+        {(alert.detection_source_event_id || (alert.contributing_event_ids?.length ?? 0) > 0) && (
+          <Card title="Telemetry Evidence Provenance" description="Events referenced by this alert's detection result">
+            <div className="space-y-3 text-xs">
+              {alert.detection_source_event_id && (
+                <div>
+                  <span className="text-muted-foreground font-medium">Detection Source Event:</span>
+                  <div className="mt-1 flex items-center gap-2 flex-wrap">
+                    <code className="font-mono text-foreground">{alert.detection_source_event_id}</code>
+                    <EvidenceLink eventId={alert.detection_source_event_id} />
+                  </div>
+                </div>
+              )}
+              {(alert.contributing_event_ids?.length ?? 0) > 0 && (
+                <div>
+                  <span className="text-muted-foreground font-medium">Contributing Events ({alert.contributing_event_ids!.length}):</span>
+                  <div className="mt-1 flex flex-col gap-1">
+                    {alert.contributing_event_ids!.map((eid) => {
+                      const status = alert.contributing_event_status?.[eid];
+                      const evicted = status === 'EVICTED';
+                      return (
+                        <div key={eid} className="flex items-center gap-2 flex-wrap">
+                          <code className="font-mono text-foreground">{eid}</code>
+                          {evicted ? (
+                            <span className="inline-flex items-center rounded border border-amber-500/20 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-700">
+                              Unavailable / evicted
+                            </span>
+                          ) : (
+                            <>
+                              {status === 'AVAILABLE' && (
+                                <span className="inline-flex items-center rounded border border-primary/20 bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+                                  Available
+                                </span>
+                              )}
+                              <EvidenceLink eventId={eid} />
+                            </>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          </Card>
+        )}
         <div className="flex gap-2 pt-4">
           {alert.lifecycle_state === 'OPEN' && (
             <button
@@ -230,5 +275,16 @@ export function AlertDetailPage({ alertId }: { alertId?: string }) {
         </Link>
       </div>
     </div>
+  );
+}
+
+function EvidenceLink({ eventId }: { eventId: string }) {
+  return (
+    <Link
+      to={`/evidence/${encodeURIComponent(eventId)}`}
+      className="text-primary hover:underline"
+    >
+      View
+    </Link>
   );
 }

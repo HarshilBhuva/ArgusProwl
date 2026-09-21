@@ -68,6 +68,9 @@ class AlertResponse(BaseModel):
     investigation_pivots: list[str] = Field(default_factory=list, description="Recommended next investigation steps.")
     entity_context: dict[str, Any] | None = Field(default=None, description="Serialized entity attribution.")
     incident_id: str | None = Field(default=None, description="Associated incident ID.")
+    detection_source_event_id: str | None = Field(default=None, description="Event ID that directly triggered the detection.")
+    contributing_event_ids: list[str] = Field(default_factory=list, description="Event IDs that contributed to the detection.")
+    contributing_event_status: dict[str, str] = Field(default_factory=dict, description="Per-event status: 'AVAILABLE' or 'EVICTED'.")
 
 
 class AlertSearchResponse(BaseModel):
@@ -296,3 +299,57 @@ class IocInvestigationResponse(BaseModel):
     truncated: bool = Field(..., description="Whether results were truncated by bounds.")
     inspected_alert_count: int = Field(..., description="Number of alerts inspected.")
     observation_note: str = Field(..., description="Provenance note for observations.")
+
+
+class EvidenceRecordResponse(BaseModel):
+    """Single evidence record from the telemetry evidence store."""
+
+    event_id: str = Field(..., description="Unique event identifier.")
+    provenance: str = Field(..., description="Provenance label: DETECTION_SOURCE, CONTRIBUTING_EVENT, or OBSERVED_CONTEXT.")
+    detection_result_id: str | None = Field(default=None, description="UUID of the triggering DetectionResult.")
+    contributing_event_ids: list[str] = Field(default_factory=list, description="UUIDs of contributing events.")
+
+
+class EvidenceEventResponse(BaseModel):
+    """Normalized event attached to an evidence record."""
+
+    event_id: str = Field(..., description="Unique event identifier.")
+    timestamp: str = Field(..., description="ISO 8601 UTC timestamp.")
+    source_type: str = Field(..., description="Telemetry source type (e.g. zeek, sysmon).")
+    event_type: str = Field(..., description="Normalized event type.")
+    hostname: str | None = Field(default=None, description="Source hostname.")
+    src_ip: str | None = Field(default=None, description="Source IP address.")
+    dst_ip: str | None = Field(default=None, description="Destination IP address.")
+    process_name: str | None = Field(default=None, description="Process name if applicable.")
+    username: str | None = Field(default=None, description="Username if applicable.")
+
+
+class EvidenceSearchResponse(BaseModel):
+    """Response for telemetry evidence search endpoint."""
+
+    records: list[EvidenceRecordResponse] = Field(default_factory=list, description="Evidence records matching the query.")
+    events: dict[str, EvidenceEventResponse] = Field(default_factory=dict, description="Event details keyed by event_id.")
+    status: str = Field(..., description="Search status: 'AVAILABLE' or 'DEGRADED'.")
+    reason: str | None = Field(default=None, description="Optional explanation for DEGRADED status.")
+    truncated: bool = Field(..., description="Whether results were truncated by the limit.")
+    total_count: int = Field(..., description="Total matching events in the store.")
+    returned_count: int = Field(..., description="Number of records returned in this response.")
+
+
+class EvidenceDetailResponse(BaseModel):
+    """Single evidence lookup, including an explicit evicted state."""
+
+    event_id: str = Field(..., description="Requested event identifier.")
+    status: str = Field(..., description="Evidence availability: AVAILABLE or EVICTED.")
+    reason: str | None = Field(default=None, description="Explanation when retained telemetry is unavailable.")
+    event: EvidenceEventResponse | None = Field(default=None, description="Retained telemetry event; absent when evicted.")
+    record: EvidenceRecordResponse | None = Field(default=None, description="Known provenance record, if available.")
+
+
+class EvidenceStatsResponse(BaseModel):
+    """Store statistics for health reporting."""
+
+    retained_events: int = Field(..., description="Number of events currently retained.")
+    max_retained_events: int = Field(..., description="Maximum capacity of the store.")
+    eviction_count: int = Field(..., description="Total events evicted since startup.")
+    capacity_used_pct: float = Field(..., description="Percentage of store capacity currently used.")

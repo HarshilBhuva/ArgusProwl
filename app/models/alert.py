@@ -58,6 +58,9 @@ class Alert:
     priority: AlertPriority | None = None
     # --- Phase 4.7.5A: Alert lifecycle state ---
     lifecycle_state: AlertLifecycleState = AlertLifecycleState.OPEN
+    # --- Phase 7.8: Telemetry evidence provenance ---
+    detection_source_event_id: UUID | None = None
+    contributing_event_ids: tuple[UUID, ...] = ()
     # --- Phase 4.8.1: Incident association (optional) ---
     incident_id: UUID | None = None
 
@@ -97,6 +100,8 @@ class Alert:
             "investigation_pivots": list(self.investigation_pivots),
             "entity_context": dict(self.entity_context) if self.entity_context else None,
             "incident_id": str(self.incident_id) if self.incident_id else None,
+            "detection_source_event_id": str(self.detection_source_event_id) if self.detection_source_event_id else None,
+            "contributing_event_ids": [str(eid) for eid in self.contributing_event_ids],
         }
 
     @classmethod
@@ -140,6 +145,15 @@ class Alert:
                     else AlertLifecycleState.OPEN
                 ),
                 incident_id=UUID(str(data["incident_id"])) if data.get("incident_id") else None,
+                detection_source_event_id=(
+                    UUID(str(data["detection_source_event_id"]))
+                    if "detection_source_event_id" in data and data["detection_source_event_id"]
+                    else None
+                ),
+                contributing_event_ids=tuple(
+                    UUID(str(eid))
+                    for eid in data.get("contributing_event_ids", ())
+                ),
             )
         except (KeyError, ValueError, TypeError) as exc:
             raise ValueError(f"Invalid Alert mapping: {exc}") from exc

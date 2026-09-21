@@ -191,6 +191,8 @@ class DecisionEngine:
             contradictory_evidence=contradictory_evidence,
             investigation_pivots=investigation_pivots,
             entity_context=entity_context,
+            detection_source_event_id=detection_result.event_id,
+            contributing_event_ids=detection_result.contributing_event_ids,
         )
 
         # Legacy callers/tests can explicitly clear or age this compatibility

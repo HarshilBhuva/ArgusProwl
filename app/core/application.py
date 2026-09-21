@@ -468,6 +468,17 @@ class Application:
             ),
         )
 
+        # Phase 7.8: Register TelemetryEvidenceService (independent, side-channel)
+        evidence_cfg = self._config.telemetry_evidence
+        if evidence_cfg.enabled:
+            from app.services.telemetry_evidence_service import TelemetryEvidenceService
+            self._container.register_singleton(
+                TelemetryEvidenceService,
+                lambda: TelemetryEvidenceService(
+                    max_retained_events=evidence_cfg.max_retained_events,
+                ),
+            )
+
         # Phase 6.1/6.2: ATT&CK remains optional semantic enrichment only.
         # The registry has one authoritative source and is isolated from
         # detection, decision, alert, incident, and lifecycle semantics.
@@ -655,6 +666,43 @@ class Application:
                 alert = decision_engine.process_detection_result(result, assessment=assessment)
                 if alert is not None:
                     alert_manager.send_alert(alert)
+
+            # Phase 7.8: Insert event into evidence store (side-channel, never blocks)
+            try:
+                from app.services.telemetry_evidence_service import (
+                    PROVENANCE_CONTRIBUTING_EVENT,
+                    PROVENANCE_DETECTION_SOURCE,
+                    PROVENANCE_OBSERVED_CONTEXT,
+                    TelemetryEvidenceService,
+                )
+
+                if self._container.is_registered(TelemetryEvidenceService):
+                    evidence_service = self._container.resolve(TelemetryEvidenceService)
+                    evidence_service.record_event(event, provenance=PROVENANCE_OBSERVED_CONTEXT)
+                    for result in detection_results:
+                        if result.matched:
+                            try:
+                                evidence_service.record_provenance(
+                                    event_id=result.event_id,
+                                    provenance=PROVENANCE_DETECTION_SOURCE,
+                                    detection_result_id=result.result_id,
+                                    contributing_event_ids=result.contributing_event_ids,
+                                )
+                            except ValueError:
+                                pass
+
+                            for contrib_id in result.contributing_event_ids:
+                                try:
+                                    evidence_service.record_provenance(
+                                        event_id=contrib_id,
+                                        provenance=PROVENANCE_CONTRIBUTING_EVENT,
+                                        detection_result_id=result.result_id,
+                                    )
+                                except ValueError:
+                                    pass
+            except Exception:
+                # Evidence store must never affect detection pipeline
+                pass
 
         except Exception as exc:
             self._logger.error("Error processing event: %s", exc, exc_info=True)
