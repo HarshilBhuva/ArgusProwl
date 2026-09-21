@@ -94,7 +94,6 @@ project.txt
 
 # Internal documentation
 docs-internal/
-.github/
 test.txt
 AGENTS.md
 graphify-out/
@@ -103,3 +102,4 @@ chatgpt-packages/
 chatgpt_request.txt
 pack.sh
 pack_for_chatgpt.py
+docs-internal/CURRENT_STATE.md
