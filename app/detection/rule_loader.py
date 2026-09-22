@@ -28,6 +28,7 @@ from app.detection.detectors.horizontal_scan import HorizontalScanDetector
 from app.detection.detectors.long_connection import LongConnectionDetector
 from app.detection.detectors.port_scan import PortScanDetector
 from app.detection.detectors.syn_scan import SynScanDetector
+from app.detection.detectors.tls_c2_detector import TLSC2Detector
 from app.detection.detectors.vertical_scan import VerticalScanDetector
 from app.exceptions.exceptions import DetectionError
 from app.interfaces.detector import Detector
@@ -64,6 +65,7 @@ class RuleLoader:
         "OrderedSequenceDetector": OrderedSequenceDetector,
         "PortScanDetector": PortScanDetector,
         "SynScanDetector": SynScanDetector,
+        "TLSC2Detector": TLSC2Detector,
         "VerticalScanDetector": VerticalScanDetector,
     }
 

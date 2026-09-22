@@ -6,7 +6,15 @@ Provides plugin-like registration and management of threat detectors.
 from typing import Any
 
 from app.detection.base_detector import BaseDetector
+from app.detection.detectors.tls_c2_detector import TLSC2Detector
 from app.interfaces.detector import Detector
+
+# Classes the detection manager is able to construct. RuleLoader.DETECTORS
+# is the YAML allow-list that actually instantiates detectors at startup;
+# this mapping is the registry-side catalog of the same classes.
+BUILTIN_DETECTORS: dict[str, type[Detector]] = {
+    "TLSC2Detector": TLSC2Detector,
+}
 
 
 class DetectorRegistry:

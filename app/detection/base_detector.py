@@ -127,3 +127,20 @@ class BaseDetector(Detector):
         """String representation."""
         status = "enabled" if self._enabled else "disabled"
         return f"{self.__class__.__name__}(name={self._name!r}, status={status})"
+
+# Example query pattern executed by BeaconingDetector against ClickHouse
+BEACONING_FEATURE_QUERY = """
+SELECT 
+    source_ip,
+    destination_ip,
+    count() as connection_count,
+    avg(flow_duration) as avg_duration,
+    stddevPop(toUnixTimestamp64Milli(timestamp)) as timing_stddev,
+    sum(orig_bytes) as total_orig_bytes,
+    sum(resp_bytes) as total_resp_bytes
+FROM normalized_events
+WHERE service = 'TLS'
+  AND timestamp >= now() - INTERVAL 1 HOUR
+GROUP BY source_ip, destination_ip
+HAVING connection_count >= 10
+"""

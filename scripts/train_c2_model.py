@@ -38,7 +38,7 @@ MODEL_PATH = REPO_ROOT / "models" / "c2_tls_detector.joblib"
 
 # Reproducible synthetic data and a deterministic forest.
 RANDOM_SEED = 42
-SAMPLES_PER_CLASS = 1000
+SAMPLES_PER_CLASS = 3000
 
 # Labels written into the training frame and expected by the detector.
 BENIGN = 0
@@ -78,17 +78,24 @@ def generate_synthetic_c2_dataset(
 
 
 def _beacon_rows(rng: np.random.Generator, count: int) -> pd.DataFrame:
-    """Synthetic C2 beacons: periodic, low-volume, TLS 1.3, SNI hidden (ECH)."""
-    avg_orig = rng.normal(400.0, 40.0, count).clip(min=1.0)
-    avg_resp = rng.normal(350.0, 40.0, count).clip(min=1.0)
-    delta_mean = rng.normal(60.0, 5.0, count).clip(min=1.0)
-    delta_std = rng.uniform(0.2, 2.0, count)
+    """Synthetic C2 beacons: periodic with real-world jitter, near-zero bytes, no SNI.
+
+    Real beacons exhibit high inter-arrival CV (network jitter, OS scheduling)
+    and negligible payload (heartbeat-style probes), unlike the idealised
+    low-CV synthetic data that caused the model to miss actual traffic.
+    """
+    # Real beacons: low outbound bytes, tiny/no response, irregular timing
+    avg_orig = rng.normal(128.0, 32.0, count).clip(min=1.0)
+    avg_resp = rng.normal(64.0, 16.0, count).clip(min=0.0)
+    # delta_t_mean ~5-120s depending on C2 profile; high CV from real jitter
+    delta_mean = rng.uniform(5.0, 120.0, count)
+    delta_std = delta_mean * rng.uniform(0.3, 8.0, count)  # CV range 0.3–8.0
 
     return pd.DataFrame(
         {
-            "connection_count": rng.integers(20, 120, count),
-            "avg_duration": rng.normal(0.4, 0.05, count).clip(min=0.0),
-            "stddev_duration": rng.uniform(0.0, 0.1, count),
+            "connection_count": rng.integers(10, 200, count),
+            "avg_duration": rng.normal(0.3, 0.05, count).clip(min=0.0),
+            "stddev_duration": rng.uniform(0.0, 0.15, count),
             "avg_orig_bytes": avg_orig,
             "avg_resp_bytes": avg_resp,
             "byte_ratio": avg_orig / (avg_resp + 1.0),
@@ -103,25 +110,65 @@ def _beacon_rows(rng: np.random.Generator, count: int) -> pd.DataFrame:
 
 
 def _benign_rows(rng: np.random.Generator, count: int) -> pd.DataFrame:
-    """Synthetic benign TLS: bursty timing, response-heavy, visible SNI."""
-    avg_orig = rng.normal(2_000.0, 600.0, count).clip(min=1.0)
-    avg_resp = rng.normal(80_000.0, 30_000.0, count).clip(min=1.0)
-    delta_mean = rng.uniform(2.0, 600.0, count)
-    delta_std = delta_mean * rng.uniform(0.6, 2.5, count)
+    """Synthetic benign TLS: realistic variance matching real network environment.
+
+    Real benign traffic includes:
+    - Many single-connection TLS 1.3 sessions (CDN, APIs, cloud services)
+    - Some with no SNI (internal services, some cloud endpoints)
+    - Varied duration stddev (some fast, some slow)
+    - connection_count concentrated at 1-5 with a long tail
+    """
+    # Connection count: mostly 1-5 (60%), some 6-20 (30%), rare 21-50 (10%)
+    cc_rand = rng.random(count)
+    connection_count = np.where(
+        cc_rand < 0.60, rng.integers(1, 6, count),
+        np.where(cc_rand < 0.90, rng.integers(6, 21, count), rng.integers(21, 51, count))
+    )
+
+    # Duration: mix of fast and slow sessions, with realistic stddev
+    avg_duration = rng.normal(5.0, 5.0, count).clip(min=0.1)
+    stddev_duration = np.where(
+        connection_count > 1,
+        rng.uniform(0.5, 15.0, count),  # multi-conn: some duration variation
+        rng.uniform(0.0, 0.3, count),    # single-conn: near-zero stddev
+    )
+
+    # Bytes: most benign traffic is response-heavy, but some are symmetric
+    is_high_resp = rng.random(count) < 0.7
+    avg_orig = np.where(
+        is_high_resp,
+        rng.normal(2_000.0, 800.0, count).clip(min=10.0),
+        rng.normal(500.0, 200.0, count).clip(min=10.0),
+    )
+    avg_resp = np.where(
+        is_high_resp,
+        rng.normal(80_000.0, 30_000.0, count).clip(min=100.0),
+        rng.normal(5_000.0, 2_000.0, count).clip(min=10.0),
+    )
+
+    # Timing: irregular, wide range
+    delta_mean = rng.uniform(1.0, 600.0, count)
+    delta_std = delta_mean * rng.uniform(0.5, 2.5, count)
+
+    # SNI: ~70% have SNI, ~30% don't (matches real environment)
+    has_sni = (rng.random(count) < 0.70).astype(int)
+
+    # TLS version: mostly TLS 1.3 (modern), some 1.2
+    is_tls13 = (rng.random(count) < 0.85).astype(int)
 
     return pd.DataFrame(
         {
-            "connection_count": rng.integers(1, 40, count),
-            "avg_duration": rng.normal(8.0, 4.0, count).clip(min=0.0),
-            "stddev_duration": rng.uniform(1.0, 20.0, count),
+            "connection_count": connection_count,
+            "avg_duration": avg_duration,
+            "stddev_duration": stddev_duration,
             "avg_orig_bytes": avg_orig,
             "avg_resp_bytes": avg_resp,
             "byte_ratio": avg_orig / (avg_resp + 1.0),
             "delta_t_mean": delta_mean,
             "delta_t_std": delta_std,
             "delta_t_cv": delta_std / delta_mean,
-            "has_sni": np.ones(count, dtype=int),
-            "is_tls13": rng.integers(0, 2, count),
+            "has_sni": has_sni,
+            "is_tls13": is_tls13,
             "label": BENIGN,
         }
     )

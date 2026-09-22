@@ -89,6 +89,18 @@ data/*
 Thumbs.db
 Desktop.ini
 
+# ML artifacts
+models/*.joblib
+models/*.pkl
+
+# ClickHouse local data
+/clickhouse
+/clickhouse/
+metadata/
+preprocessed_configs/
+store/
+uuid
+
 # Project helpers
 project.txt
 

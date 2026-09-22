@@ -15,6 +15,7 @@ from app.detection.detectors.long_connection import LongConnectionDetector
 from app.detection.detectors.ordered_sequence_correlation import OrderedSequenceDetector
 from app.detection.detectors.port_scan import PortScanDetector
 from app.detection.detectors.syn_scan import SynScanDetector
+from app.detection.detectors.tls_c2_detector import TLSC2Detector
 from app.detection.detectors.vertical_scan import VerticalScanDetector
 
 __all__ = [
@@ -29,5 +30,6 @@ __all__ = [
     "OrderedSequenceDetector",
     "PortScanDetector",
     "SynScanDetector",
+    "TLSC2Detector",
     "VerticalScanDetector",
 ]
