@@ -1,0 +1,76 @@
+services:
+  clickhouse:
+    container_name: argusprowl-clickhouse
+    image: clickhouse/clickhouse-server:23.8
+    ports:
+      - "8123:8123"  # HTTP interface
+      - "9000:9000"  # Native interface
+    volumes:
+      # Init script auto-creates the argusprowl database and tables on first boot
+      - ./scripts/init_clickhouse_zeek.sql:/docker-entrypoint-initdb.d/init_clickhouse_zeek.sql:ro
+      # Persistent storage for ClickHouse data
+      - clickhouse_data:/var/lib/clickhouse
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8123/ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  zeek:
+    container_name: argusprowl-zeek
+    image: zeek/zeek:latest
+    network_mode: host  # Required for packet capture on the host interface
+    working_dir: /var/log/zeek
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    command: zeek -C -i ${ZEEK_INTERFACE:-wlan0} local LogAscii::use_json=T
+    volumes:
+      # Shared log directory read by the vector service
+      - zeek_logs:/var/log/zeek
+
+  vector:
+    container_name: argusprowl-vector
+    image: timberio/vector:0.34.0-alpine
+    command: ["--config", "/etc/vector/vector.toml"]
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+    environment:
+      - SENSOR_NAME=${SENSOR_NAME:-zeek-node-01}
+    volumes:
+      # Vector configuration (read-only)
+      - ./vector/vector.toml:/etc/vector/vector.toml:ro
+      # Zeek logs produced by the zeek service (read-only)
+      - zeek_logs:/var/log/zeek:ro
+      # Disk-backed buffer and checkpoints for fault tolerance
+      - vector_buffer:/var/lib/vector
+
+  sliver:
+    container_name: argusprowl-sliver
+    build: https://github.com/BishopFox/sliver.git
+    ports:
+      - "8443:8443"  # HTTPS/mTLS beacon traffic
+      - "31337:31337" # Sliver operator client
+    volumes:
+      - ./sliver_data:/root
+
+  argusprowl:
+    container_name: argusprowl-backend
+    build:
+      context: .
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    volumes:
+      # Bind mount for live code reloading during development
+      - ./app:/app
+
+volumes:
+  clickhouse_data:
+  zeek_logs:
+  vector_buffer:

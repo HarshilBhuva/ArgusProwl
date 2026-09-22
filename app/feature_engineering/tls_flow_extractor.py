@@ -1,0 +1,152 @@
+"""TLS flow feature extraction for TLS 1.3 / ECH C2 beaconing detection.
+
+Aggregates raw Zeek SSL records from ClickHouse into one feature row per
+(id_orig_h, id_resp_h) pair over a bounded time window. Features target the
+two observable traits of TLS-1.3-with-ECH beacons: mechanically periodic
+connection timing (low coefficient of variation of inter-arrival deltas) and
+a missing or encrypted SNI.
+
+The ``client`` argument is duck-typed: anything exposing
+``query(sql: str) -> Iterable[Mapping[str, Any]]`` works (clickhouse-connect,
+clickhouse-driver, or a test double).
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Iterable, Mapping
+from typing import Any, Protocol
+
+import pandas as pd
+
+FEATURE_COLUMNS: tuple[str, ...] = (
+    "connection_count",
+    "avg_duration",
+    "stddev_duration",
+    "avg_orig_bytes",
+    "avg_resp_bytes",
+    "byte_ratio",
+    "delta_t_mean",
+    "delta_t_std",
+    "delta_t_cv",
+    "has_sni",
+    "is_tls13",
+)
+
+# Zeek writes ssl.log version as "1.3"/"1.2"; some pipelines normalize it.
+_TLS13_VERSIONS: frozenset[str] = frozenset({"1.3", "TLSv13", "tls1.3", "TLS13"})
+
+_RAW_QUERY = """
+SELECT
+    id_orig_h,
+    id_resp_h,
+    toUnixTimestamp64Milli(ts) / 1000.0 AS ts,
+    ifNull(duration, 0)                 AS duration,
+    orig_bytes,
+    resp_bytes,
+    server_name,
+    version
+FROM argusprowl.raw_zeek_ssl
+WHERE ts >= now64(6) - INTERVAL {minutes} MINUTE
+ORDER BY id_orig_h, id_resp_h, ts
+"""
+
+
+class _QueryClient(Protocol):
+    """Minimal ClickHouse client surface used by the extractor."""
+
+    def query(self, sql: str) -> Iterable[Mapping[str, Any]]:
+        """Execute SQL and yield one mapping per result row."""
+        ...
+
+
+class TLSFlowFeatureExtractor:
+    """Builds per-flow-pair TLS features from ClickHouse raw Zeek SSL rows."""
+
+    def extract_features_from_clickhouse(
+        self,
+        client: _QueryClient,
+        time_window_minutes: int = 60,
+    ) -> pd.DataFrame:
+        """Query ``raw_zeek_ssl`` and return one feature row per IP pair.
+
+        Args:
+            client: ClickHouse client exposing ``query(sql) -> rows``.
+            time_window_minutes: Lookback window applied to the ``ts`` column.
+
+        Returns:
+            DataFrame with ``id_orig_h``, ``id_resp_h`` and ``FEATURE_COLUMNS``.
+            Empty (with those columns) when the window holds no rows.
+
+        Raises:
+            ValueError: If ``time_window_minutes`` is not positive.
+        """
+        if time_window_minutes <= 0:
+            raise ValueError(
+                f"time_window_minutes must be positive, got {time_window_minutes}"
+            )
+
+        sql = _RAW_QUERY.format(minutes=int(time_window_minutes))
+        frame = pd.DataFrame(list(client.query(sql)))
+        if frame.empty:
+            return pd.DataFrame(columns=["id_orig_h", "id_resp_h", *FEATURE_COLUMNS])
+
+        rows = [
+            self._pair_features(orig, resp, group)
+            for (orig, resp), group in frame.groupby(
+                ["id_orig_h", "id_resp_h"], sort=False
+            )
+        ]
+        return pd.DataFrame(rows, columns=["id_orig_h", "id_resp_h", *FEATURE_COLUMNS])
+
+    @staticmethod
+    def _pair_features(orig: str, resp: str, group: pd.DataFrame) -> dict[str, Any]:
+        """Compute the feature dict for a single (id_orig_h, id_resp_h) group."""
+        durations = pd.to_numeric(group["duration"], errors="coerce").fillna(0.0)
+        orig_bytes = pd.to_numeric(group["orig_bytes"], errors="coerce").fillna(0.0)
+        resp_bytes = pd.to_numeric(group["resp_bytes"], errors="coerce").fillna(0.0)
+
+        avg_orig = float(orig_bytes.mean())
+        avg_resp = float(resp_bytes.mean())
+        # +1 keeps the ratio defined when the responder sent nothing.
+        byte_ratio = avg_orig / (avg_resp + 1.0)
+
+        timestamps = pd.to_numeric(group["ts"], errors="coerce").dropna().sort_values()
+        delta_mean, delta_std, delta_cv = _interarrival_stats(timestamps.to_list())
+
+        names = group["server_name"].fillna("").astype(str)
+        versions = group["version"].fillna("").astype(str)
+
+        return {
+            "id_orig_h": orig,
+            "id_resp_h": resp,
+            "connection_count": int(len(group)),
+            "avg_duration": float(durations.mean()),
+            "stddev_duration": float(durations.std(ddof=0)),
+            "avg_orig_bytes": avg_orig,
+            "avg_resp_bytes": avg_resp,
+            "byte_ratio": byte_ratio,
+            "delta_t_mean": delta_mean,
+            "delta_t_std": delta_std,
+            "delta_t_cv": delta_cv,
+            "has_sni": int(names.str.strip().ne("").any()),
+            "is_tls13": int(versions.isin(_TLS13_VERSIONS).any()),
+        }
+
+
+def _interarrival_stats(timestamps: list[float]) -> tuple[float, float, float]:
+    """Mean, population std-dev and coefficient of variation of inter-arrival deltas.
+
+    A single connection yields no interval, so all three statistics are 0.
+    The coefficient of variation is 0 whenever the mean is 0, rather than
+    raising a division error.
+    """
+    if len(timestamps) < 2:
+        return 0.0, 0.0, 0.0
+
+    deltas = [b - a for a, b in zip(timestamps, timestamps[1:])]
+    mean = sum(deltas) / len(deltas)
+    variance = sum((d - mean) ** 2 for d in deltas) / len(deltas)
+    std = math.sqrt(variance)
+    cv = std / mean if mean else 0.0
+    return mean, std, cv
