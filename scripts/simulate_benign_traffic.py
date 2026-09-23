@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Asynchronous benign traffic simulator for false-positive baseline capture.
 
-Generates realistic legitimate TLS traffic across four profile types so that
-Zeek emits real ``raw_zeek_ssl`` records (TLS handshakes, durations, bytes)
-while the detector is running. Results are printed to stdout on shutdown.
+Generates realistic legitimate TLS traffic across profile types (including zero-jitter
+automated machine telemetry) so that Zeek emits real ``raw_zeek_ssl`` records
+(TLS handshakes, durations, bytes) while the detector is running. Results are printed to stdout on shutdown.
 
 Usage:
     .venv/bin/python scripts/simulate_benign_traffic.py --profile all --duration 300
-    .venv/bin/python scripts/simulate_benign_traffic.py --profile slack_heartbeat,websocket --duration 120
+    .venv/bin/python scripts/simulate_benign_traffic.py --profile slack_heartbeat,websocket,ntp_sync --duration 120
 """
 
 from __future__ import annotations
@@ -33,6 +33,9 @@ _TARGETS = {
     "slack_heartbeat": "https://slack.com",
     "https_longpoll": "https://api.github.com",
     "media_stream": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
+    "ntp_sync": "https://time.cloudflare.com",
+    "metrics_scrape": "https://cloudflare.com/cdn-cgi/trace",
+    "dns_keepalive": "https://1.1.1.1/dns-query",
 }
 
 # Each profile maps to (min_interval, max_interval) in seconds.
@@ -41,6 +44,9 @@ _INTERVAL_RANGES: dict[str, tuple[float, float]] = {
     "slack_heartbeat": (5.0, 10.0),
     "https_longpoll": (30.0, 60.0),
     "media_stream": (2.0, 5.0),
+    "ntp_sync": (64.0, 64.0),
+    "metrics_scrape": (15.0, 15.0),
+    "dns_keepalive": (5.0, 5.0),
 }
 
 _DEFAULT_TARGET = "https://1.1.1.1"
@@ -182,11 +188,103 @@ async def _worker_media_stream(
             logger.debug("media_stream worker request failed: %s", exc)
 
 
+async def _worker_ntp_sync(
+    session: aiohttp.ClientSession,
+    stats: dict[str, int],
+    interval_lo: float,
+    interval_hi: float,
+    stop_event: asyncio.Event,
+) -> None:
+    """Simulate rigid time synchronization polling (zero jitter, 64s)."""
+    while not stop_event.is_set():
+        try:
+            await asyncio.sleep(random.uniform(interval_lo, interval_hi))
+        except asyncio.CancelledError:
+            break
+
+        if stop_event.is_set():
+            break
+
+        try:
+            async with session.get(
+                _TARGETS["ntp_sync"],
+                timeout=aiohttp.ClientTimeout(total=5),
+            ) as resp:
+                _ = await resp.read()
+                stats["requests"] += 1
+                stats["last_ts"] = datetime.now(timezone.utc).isoformat()
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("ntp_sync worker request failed: %s", exc)
+
+
+async def _worker_metrics_scrape(
+    session: aiohttp.ClientSession,
+    stats: dict[str, int],
+    interval_lo: float,
+    interval_hi: float,
+    stop_event: asyncio.Event,
+) -> None:
+    """Simulate Prometheus/Zabbix agent scraping (zero jitter, 15s)."""
+    while not stop_event.is_set():
+        try:
+            await asyncio.sleep(random.uniform(interval_lo, interval_hi))
+        except asyncio.CancelledError:
+            break
+
+        if stop_event.is_set():
+            break
+
+        try:
+            async with session.get(
+                _TARGETS["metrics_scrape"],
+                timeout=aiohttp.ClientTimeout(total=5),
+            ) as resp:
+                _ = await resp.read()
+                stats["requests"] += 1
+                stats["last_ts"] = datetime.now(timezone.utc).isoformat()
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("metrics_scrape worker request failed: %s", exc)
+
+
+async def _worker_dns_keepalive(
+    session: aiohttp.ClientSession,
+    stats: dict[str, int],
+    interval_lo: float,
+    interval_hi: float,
+    stop_event: asyncio.Event,
+) -> None:
+    """Simulate rigid DoH (DNS over HTTPS) keepalives (zero jitter, 5s)."""
+    headers = {"Accept": "application/dns-json"}
+    while not stop_event.is_set():
+        try:
+            await asyncio.sleep(random.uniform(interval_lo, interval_hi))
+        except asyncio.CancelledError:
+            break
+
+        if stop_event.is_set():
+            break
+
+        try:
+            async with session.get(
+                _TARGETS["dns_keepalive"],
+                headers=headers,
+                timeout=aiohttp.ClientTimeout(total=5),
+            ) as resp:
+                _ = await resp.read()
+                stats["requests"] += 1
+                stats["last_ts"] = datetime.now(timezone.utc).isoformat()
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("dns_keepalive worker request failed: %s", exc)
+
+
 _WORKER_MAP: dict[str, Any] = {
     "websocket": _worker_websocket,
     "slack_heartbeat": _worker_slack_heartbeat,
     "https_longpoll": _worker_https_longpoll,
     "media_stream": _worker_media_stream,
+    "ntp_sync": _worker_ntp_sync,
+    "metrics_scrape": _worker_metrics_scrape,
+    "dns_keepalive": _worker_dns_keepalive,
 }
 
 
@@ -204,7 +302,7 @@ def _parse_args() -> argparse.Namespace:
         type=str,
         default="all",
         help="Comma-separated profiles to run: websocket,slack_heartbeat,"
-             "https_longpoll,media_stream (default: all)",
+             "https_longpoll,media_stream,ntp_sync,metrics_scrape,dns_keepalive (default: all)",
     )
     parser.add_argument(
         "--duration",

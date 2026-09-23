@@ -105,12 +105,10 @@ uuid
 project.txt
 
 # Internal documentation
-docs-internal/
 test.txt
-AGENTS.md
-graphify-out/
 .claude/settings.json
 chatgpt-packages/
 chatgpt_request.txt
 pack.sh
 pack_for_chatgpt.py
+graphify-out/

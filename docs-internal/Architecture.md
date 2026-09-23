@@ -1,0 +1,389 @@
+# Architecture Documentation – Threat Hunter
+
+## Architectural Philosophy
+
+Threat Hunter is designed following **Clean Architecture** principles. The core domain and infrastructure are strictly decoupled from operational modules and external integrations.
+
+```
+       +-------------------------------------------------------+
+       |                     CLI (main.py)                     |
+       +-------------------------------------------------------+
+                                   |
+                                   v
+       +-------------------------------------------------------+
+       |               Application Lifecycle Core              |
+       |                   (app/core/app.py)                   |
+       +-------------------------------------------------------+
+             |                     |                     |
+             v                     v                     v
+   +-------------------+ +-------------------+ +-------------------+
+   | Config Subsystem  | | Logging Subsystem | |   Event System    |
+   | (ConfigManager)   | | (LoggerFactory)   | |   (EventBus)      |
+   +-------------------+ +-------------------+ +-------------------+
+             \                     |                     /
+              +--------------------+--------------------+
+                                   |
+                                   v
+       +-------------------------------------------------------+
+       |               Dependency Injection Container          |
+       |                (ServiceContainer / IoC)               |
+       +-------------------------------------------------------+
+                                   |
+                                   v
+       +-------------------------------------------------------+
+       |                  Interfaces / Contracts               |
+       | (LogSource, Parser, Detector, RuleEngine, Alert, etc) |
+       +-------------------------------------------------------+
+```
+
+## Layer Responsibilities
+
+1. **Constants & Exceptions (`app/constants/`, `app/exceptions/`)**:
+   - Zero-dependency base layer containing application path resolvers, log names, exit codes, severity enums, and exception hierarchy.
+
+2. **Models (`app/models/`)**:
+   - Pure, validated data containers (dataclasses) representing domain entities: `Alert`, `Event`, `NormalizedEvent`, `DetectionResult`, `Incident`, `SystemStatus`, and `AppConfiguration`.
+
+3. **Interfaces (`app/interfaces/`)**:
+   - Strict Abstract Base Classes (`ABC`) defining contract rules for all future pipeline components (Parsers, Detectors, Rule Engines, Alert Providers, Reporters, Storage, and Plugins).
+
+4. **Utilities (`app/utils/`)**:
+   - Stateless helper modules for file operations, JSON serialization, path safety, data validation, and UTC datetime management.
+
+5. **Configuration System (`app/config/`)**:
+   - Settings loader merging default configs, YAML overrides, and environment variables (`TH_` prefixed). Validates inputs and supplies typed `AppConfiguration` instances.
+
+6. **Logging System (`app/logging/`)**:
+   - Centralized `LoggerFactory` offering ANSI colored console output, rotating file logs, and structured JSON logs.
+
+7. **Event System (`app/events/`)**:
+   - Decoupled `EventBus` and `EventDispatcher` supporting publish/subscribe for internal platform events with subscriber exception isolation.
+
+8. **Dependency Injection (`app/dependency_injection/`)**:
+   - Thread-safe `ServiceContainer` supporting singleton and transient service resolution.
+
+9. **Services & Core (`app/services/`, `app/core/`)**:
+   - System diagnostics (`HealthService`) and application lifecycle orchestration (`Application`).
+
+10. **Feature Engineering (`app/feature_engineering/`)**:
+    - Sliding window aggregation, statistical calculations, and feature vector generation.
+    - Transforms raw ConnectionEvents into FeatureVectors suitable for detection.
+
+11. **Detection (`app/detection/`)**:
+    - Detector registry, detection manager, and concrete detector implementations.
+    - Plugin-based architecture for easy extension with new detection rules.
+
+12. **Decision Engine (`app/decision_engine/`)**:
+    - Alert creation, deduplication, correlation, severity normalization, and suppression.
+    - Only component authorized to create final Alert objects.
+
+13. **Alerting (`app/alerting/`)**:
+    - Alert manager and pluggable alert providers (console, JSON, email, Slack, etc.).
+    - Supports multiple output destinations without modifying core logic.
+
+14. **Metrics (`app/metrics/`)**:
+    - Lightweight, thread-safe metrics collection (Counters, Gauges, Histograms).
+    - Provides observability into system performance and operational health.
+
+15. **Replay (`app/replay/`)**:
+    - Log replay engine for testing and debugging detection pipelines.
+    - Reuses production ingestion and detection components.
+
+16. **Storage adapters (`app/storage/`)**:
+    - Repositories depend only on the `Storage` contract. `SQLiteAdapter` is the local Phase 1 implementation; PostgreSQL, ClickHouse, and Redis adapters are intentionally documented skeletons.
+    - This boundary prevents business logic from acquiring database-specific imports and lets deployment topology change without rewriting use cases.
+
+17. **Plugins (`app/plugins/`)**:
+    - The instance-scoped registry and safe loader define a future plugin boundary. Phase 1 discovers no code and performs no dynamic imports.
+
+## Data Flow
+
+The complete detection pipeline flows as follows:
+
+```
+Zeek Log Source (app/services/zeek_log_source.py)
+    ↓
+Parser (app/services/zeek_conn_log_parser.py)
+    ↓
+ConnectionEvent (app/models/connection_event.py)
+    ↓
+EventBus (app/events/event_bus.py)
+    ↓
+FeatureExtractor (app/feature_engineering/feature_extractor.py)
+    ↓ [SlidingWindow aggregation]
+FeatureVector (app/feature_engineering/feature_vector.py)
+    ↓
+DetectorRegistry (app/detection/detector_registry.py)
+    ↓
+Detectors (app/detection/detectors/*.py)
+    ↓
+DetectionResult (app/models/detection_result.py)
+    ↓
+DecisionEngine (app/decision_engine/decision_engine.py)
+    ↓ [Deduplication, Correlation, Severity Normalization]
+Alert (app/models/alert.py)
+    ↓
+AlertManager (app/alerting/alert_manager.py)
+    ↓
+AlertProviders (app/alerting/*_provider.py)
+    ↓
+Console / JSON / Future Providers
+```
+
+### Canonical future ingestion flow
+
+```
+Collector → Parser → NormalizedEvent → Feature Engineering → Detection
+```
+
+`NormalizedEvent` is the stable boundary after parsing. It carries schema version, UUID identity, UTC timestamp, common host/network/process fields, raw source data, tags, metadata, and extensible attributes. Zeek-specific models remain compatible with the current pipeline; future collectors target this canonical model rather than making detectors vendor-aware.
+
+### Normalization Contract (Phase 3.1)
+
+The normalization contract establishes the vocabulary and rules for mapping source telemetry into `NormalizedEvent`.
+
+- **`source_type`**: Answers "Which telemetry source produced the original observation?" (e.g., `zeek`, `suricata`, `sysmon`). It does not imply attack category, detection category, or severity. Canonical values are registered in `SourceType`.
+- **`event_type`**: Answers "What kind of security-relevant observation is this?" (e.g., `network_connection`, `process_create`). It is independent of `source_type`. Canonical values are registered in `EventType`.
+- **Severity Semantics**: `NormalizedEvent.severity` represents the normalized severity assigned to the *source telemetry observation*, not the final severity of a Threat Hunter detection or alert.
+- **Metadata Semantics**: Platform processing context added by Threat Hunter while processing the event (e.g., collector identity, collection timestamp, source channel, bookmark context). It is not a second arbitrary event schema.
+- **Attributes Semantics**: Source-specific information about the original telemetry observation. Canonical fields (like `src_ip`) must not be duplicated in attributes. Source-specific attributes that could collide with generic concepts must be namespaced (e.g., `zeek_uid`, `suricata_signature_id`).
+- **Tags Semantics**: Additional multi-valued classification labels useful for search, filtering, detection, or analyst workflows (e.g., `network`, `authentication`). They do not replace `event_type` or `source_type`.
+- **Canonical Field Promotion Rule**: A field becomes canonical when it represents a meaningful security concept, appears across multiple sources (or is fundamental to cross-source correlation), has stable semantics independent of a vendor, and is likely to be queried frequently.
+- **Event Identity Terminology**:
+  - `event_id`: Threat Hunter's identity for the normalized event.
+  - `source_record_id`: Native identifier supplied by the telemetry source, when available (e.g., Zeek `uid`, Sysmon `EventRecordID`).
+- **Unknown Event Policy**: The contract explicitly supports unknown/unrecognized source events. Unknown telemetry is not discarded merely because it does not fit the current taxonomy (e.g., `suricata_unknown`).
+
+### Streaming reliability (Phase 2.3)
+
+```
+Collector -> Raw record -> Parser -> NormalizedEvent -> Bounded ingestion buffer
+                                                        -> Detection -> Alert
+                                                                        -> Alert deduplication -> Provider
+```
+
+The ingestion buffer is FIFO, thread-safe, and has O(1) enqueue/dequeue with O(capacity) memory. Its default `drop_newest` policy makes overload explicit: it preserves already accepted ordering, increments drop/rejection metrics, and emits a saturation diagnostic. Sources able to pause safely can select `block`; `drop_oldest` is also explicit. A bounded dead-letter queue receives malformed records with source, collector, safe raw payload, parse error, location, attempts, and metadata. Its overflow is measured and never silent.
+
+Transient ingestion actions use a finite, cancellation-aware exponential retry policy. Permanent failures are not retried. Reliability components close by rejecting new work and waking waiting producers/consumers; they do not wait indefinitely.
+
+**Events are not deduplicated. Alerts are deduplicated.** The alert boundary uses a versioned SHA-256 fingerprint of selected normalized identity fields, not the entire alert payload. The process-local engine atomically updates bounded, TTL-expiring state (`first_seen`, `last_seen`, occurrence count, cooldown and alert ID); matching alerts inside cooldown are suppressed while their occurrence count is retained. The cache is behind `DeduplicationCache`, so an atomic Redis/PostgreSQL implementation can replace the bounded in-memory cache for distributed deployments.
+
+### Sysmon collector (Phase 2.4)
+
+`app.collectors.sysmon` follows the same collector lifecycle as Zeek while translating Windows Sysmon XML into `NormalizedEvent`. It supports Event IDs 1 (Process Create), 3 (Network Connection), 7 (Image Loaded), 8 (CreateRemoteThread), 10 (Process Access), 11 (File Create), 12 (Registry Create/Delete), 13 (Registry Set), 14 (Registry Rename), and 22 (DNS Query). Unknown IDs are preserved as `sysmon_unknown` with their original ID rather than being discarded.
+
+Production acquisition is deliberately Windows-only and uses the Windows-supplied `wevtutil` command through a shell-free, isolated adapter. No Windows API is faked on Linux. Linux development and CI use `ReplaySysmonEventSource` with exported XML records. The collector persists only an atomic EventRecordID bookmark, resumes after restarts, and clears stale checkpoints before reconnecting to retained log data. Parser failures use the shared bounded dead-letter queue; sensitive XML fields are not emitted in normal logs.
+
+### Windows Event Log collector (Phase 2.5)
+
+`app.collectors.windows_event_log` collects standard Windows Event Logs through the same lifecycle, metrics, health, and reliability boundaries as other collectors. One collector supports a validated list of channels (default: `Security`; `System` and `Application` are optional) and persists an atomic per-channel `EventRecordID` checkpoint. Incremental queries request records after that checkpoint; a stale checkpoint is cleared before retrying, so log retention or truncation does not cause full-log reprocessing.
+
+The parser safely converts exported Windows Event XML to `NormalizedEvent` without changing detector contracts. Initial semantic mappings cover Security IDs 4624, 4625, 4648, 4672, 4688, 4697, 4720, 4728, 4732, 4756, and 1102. It maps hostname, subject username, source IP/port, process name, and command line into canonical fields. Channel, provider, and collector context stay in metadata; the original ID (`windows_event_id`) and all other useful event fields remain in attributes. Unknown IDs become `windows_unknown` and are measured rather than discarded.
+
+Production acquisition is Windows-only through the native `wevtutil` utility, invoked with a validated channel and argument list (never a shell). Linux development, CI, and replay use `ReplayWindowsEventSource` with exported XML fixtures; no Windows API is emulated. Parser failures use the existing bounded dead-letter queue, while health exposes state, channel checkpoints, timestamps, and aggregate metrics only—not event payloads. Raw XML is not logged at normal log levels because Security events may contain sensitive authentication and account information.
+
+### Linux Audit collector (Phase 2.6)
+
+`app.collectors.linux_audit` follows the shared collector lifecycle and normalizes auditd records from a configured audit log (default `/var/log/audit/audit.log`). The production file adapter tails incrementally using an atomic inode-and-byte-offset checkpoint, restarts from the saved position, and resets safely after truncation or inode rotation. It does not invoke a shell or execute telemetry. `ReplayLinuxAuditSource` feeds the same raw-record and parser path for Linux development and CI, so tests do not require a running auditd daemon.
+
+Audit records are safely tokenized as quoted key/value data and mapped to `NormalizedEvent`. Supported semantic types are `SYSCALL`, `EXECVE`, `USER_LOGIN`, `USER_START`, `USER_ACCT`, `USER_CMD`, `USER_ROLE_CHANGE`, `USER_CHAUTHTOK`, `CRED_ACQ`, `CRED_REFR`, `CRED_DISP`, and `USER_END`; unknown records are retained as `linux_audit_unknown`. The original record type, audit serial, syscall fields, success/exit data, executable, identity fields, audit key, and original EXECVE arguments stay in attributes/metadata. `EXECVE` arguments are ordered and joined into a display-only command line; they are never interpreted or executed.
+
+The bounded `AuditRecordAssembler` is record assembly rather than attack correlation: it groups `SYSCALL`, `EXECVE`, `PATH`, `CWD`, and `PROCTITLE` records sharing an audit serial, with O(1) average lookup, a configured timeout, and a strict maximum number of pending groups. Incomplete or capacity-evicted groups are emitted safely. Malformed records use the shared bounded dead-letter queue, while health reports checkpoints, timestamps, pending-group count, rotation/retry counters, and lag without exposing raw audit payloads.
+
+### Suricata collector (Phase 2.7)
+
+`app.collectors.suricata` ingests Suricata EVE JSON records continuously using file tailing (`EveFileSource`) or deterministic replay (`ReplaySuricataEventSource`). It uses atomic inode-and-offset bookmarking (`SuricataBookmarkStore`) for rotation and restart recovery.
+
+EVE event types are dispatched to semantic `NormalizedEvent` mappings (`alert` → `ids_alert`, `flow` → `network_flow`, `dns` → `dns_query`, `http` → `http_transaction`, `tls` → `tls_connection`, `ssh` → `ssh_activity`, `fileinfo` → `file_observation`, unknown → `suricata_unknown`). Canonical network fields, `flow_id`, `community_id`, and event-specific details are preserved in attributes. Suricata IDS alerts are source telemetry and do **not** automatically become platform `Alert` objects or bypass downstream detection. Malformed JSON records are safely routed to the shared dead-letter queue.
+
+
+### Storage adapter purpose
+
+SQLite is appropriate for a single-node foundation with transactional local persistence. PostgreSQL is reserved for shared transactional deployments, ClickHouse for high-volume analytical event storage, and Redis for ephemeral low-latency/cache workloads. Each conforms to `Storage`; repositories never name an adapter, preserving dependency inversion.
+
+### Plugin lifecycle
+
+A trusted future host will discover manifests, validate them, construct plugin objects, call `initialize()`, then `register()`. Shutdown calls `shutdown()`; `health()` reports readiness. The Phase 1 loader accepts only explicitly supplied `BasePlugin` objects and otherwise returns an empty set, avoiding untrusted code execution.
+
+### Incident before correlation
+
+`Incident` exists now as the UUID-backed, schema-versioned investigation aggregate for alert references and analyst metadata. It contains no grouping or correlation logic: defining the durable domain contract early means the future correlation engine can be added without a persistence or API migration.
+
+## Component Interactions
+
+### 1. Ingestion → Feature Engineering
+- `ZeekIngestionService` parses raw log lines into `ConnectionEvent` objects
+- Events are published to `EventBus`
+- `FeatureExtractor` subscribes to events and maintains per-source-IP `SlidingWindow` instances
+- Windows aggregate events and produce `FeatureVector` objects
+
+### 2. Feature Engineering → Detection
+- `DetectionManager` receives `FeatureVector` objects
+- Dispatches to all enabled detectors via `DetectorRegistry`
+- Each detector evaluates the feature vector independently
+- Returns `DetectionResult` objects
+
+### 3. Detection → Decision Engine
+- `DecisionEngine` processes `DetectionResult` objects
+- Applies deduplication (cooldown-based)
+- Normalizes severity based on confidence
+- Enriches evidence with metadata
+- Creates final `Alert` objects
+
+### 4. Decision Engine → Alerting
+- `AlertManager` receives `Alert` objects
+- Dispatches to all registered `AlertProvider` instances
+- Each provider delivers alerts through its channel (console, JSON, etc.)
+
+## Extension Points
+
+### Adding New Detectors
+1. Create detector class inheriting from `BaseDetector`
+2. Implement `detect()` method
+3. Register with `DetectorRegistry`
+4. Create YAML rule file in `rules/`
+
+### Adding New Alert Providers
+1. Implement `AlertProvider` interface
+2. Register with `AlertManager`
+3. Provider is automatically used for all alerts
+
+### Adding New Metrics
+1. Register metric with `MetricsCollector`
+2. Instrument code using counters, gauges, or histograms
+3. Metrics are automatically collected and reportable
+
+### Adding a New Collector (Phase 2.1 framework)
+
+1. Sub-class `BaseCollector` from `app/collectors/base_collector.py`
+2. Declare a `name` property returning the unique collector identifier
+3. Implement only the `_do_*` template hooks you need:
+   - `_do_initialize(config)` — open config, validate settings
+   - `_do_start()` — open file handles, bind sockets, start threads
+   - `_do_stop()` — release resources, join threads
+   - `_do_pause()` — suspend reads without closing connections (optional)
+   - `_do_resume()` — re-enable reads (optional)
+   - `_do_collect()` — `yield` raw `Event` objects
+4. Register the type with `CollectorFactory.register_type("my_source", MyCollector)`
+5. Use `CollectorManager.add_collector(factory.create("my_source", config))`
+   or register directly via `CollectorRegistry`
+
+The framework handles all state transitions, locking, metrics, EventBus publishing,
+and error recording automatically.
+
+---
+
+## Collector Framework (Phase 2.1)
+
+### Overview
+
+`app/collectors/` is the generic infrastructure layer that all concrete
+collectors (Zeek, Sysmon, Windows Event Logs, Suricata, Linux Audit, CloudTrail,
+Kafka, S3, …) inherit from. **No source-specific logic lives here.**
+
+### Architecture Position
+
+```
+ CollectorManager  ──manages──►  CollectorRegistry
+        │                               │
+        │                      BaseCollector (1..N)
+        │                               │
+        ▼                               ▼
+    EventBus               Template hooks (_do_*)
+    MetricsCollector       └── implemented by concrete collectors
+    HealthService
+```
+
+### CollectorState Lifecycle
+
+All state transitions are validated against a data-driven allowlist. Any
+transition not in the table raises `CollectorStateError` before touching I/O.
+
+```
+  UNINITIALIZED
+       │ initialize()
+       ▼
+  INITIALIZING ──► STOPPED ──start()──► STARTING ──► RUNNING
+       │                                                 │  │
+       ▼ (on error)                            pause()   │  │ stop()
+    FAILED ◄──────────────────────── any state           │  ▼
+       │                                           PAUSING  STOPPING
+       │ stop()                                      │         │
+       ▼                                        PAUSED         ▼
+    STOPPED                                      │  │       STOPPED
+                                         resume()│  │stop()
+                                                 ▼  ▼
+                                             RESUMING  STOPPING
+                                                 │       │
+                                                 ▼       ▼
+                                              RUNNING  STOPPED
+```
+
+### Component Responsibilities
+
+| Class | Responsibility |
+|---|---|
+| `CollectorState` | `StrEnum` with `valid_transitions` map; JSON-serializable |
+| `CollectorMetrics` | Per-collector thread-safe Counter/Gauge/Histogram wrapper |
+| `CollectorMetricsSnapshot` | Immutable frozen dataclass for health reporting |
+| `BaseCollector` | Abstract lifecycle base; all plumbing (locking, events, metrics) |
+| `CollectorRegistry` | Thread-safe `name → BaseCollector` store; no lifecycle logic |
+| `CollectorFactory` | Type-based and instance-based constructor/initializer |
+| `CollectorManager` | Bulk `start_all / stop_all / pause_all / resume_all`; failure isolation |
+| `CollectorHealth` | Frozen health snapshot consumed by `HealthService` |
+
+### Failure Isolation Guarantee
+
+`CollectorManager` wraps every per-collector call in its own `try/except`.
+A collector that raises during `start_all()` or `stop_all()`:
+- transitions itself to `FAILED` (recorded in metrics and error_message)
+- publishes a `COLLECTOR_FAILED` event to the EventBus
+- is captured in the returned `{name: Exception | None}` result dict
+- **never prevents other collectors from completing their operation**
+
+### Integration Points
+
+- **EventBus**: Lifecycle events (`COLLECTOR_STARTED`, `COLLECTOR_STOPPED`,
+  `COLLECTOR_PAUSED`, `COLLECTOR_RESUMED`, `COLLECTOR_FAILED`,
+  `COLLECTOR_REGISTERED`, `COLLECTOR_HEALTH_CHANGED`) are published on every
+  state transition. EventBus errors are silently swallowed.
+- **MetricsCollector**: Manager-level gauges track running/failed/total counts.
+  Each collector owns its own `CollectorMetrics` instance.
+- **HealthService**: When a `CollectorManager` is injected, `_check_collectors()`
+  produces one `ComponentHealth` per collector. FAILED → UNHEALTHY, PAUSED →
+  DEGRADED, RUNNING → HEALTHY. Absent manager = silent skip (backward-compatible).
+- **ServiceContainer**: `CollectorManager` is registered as a singleton in
+  `Application._register_services()`. Shutdown calls `stop_all()` before
+  tearing down the EventBus.
+
+---
+
+## Dependency Graph
+
+```
+app/core/application.py
+    ├── app/config/
+    ├── app/logging/
+    ├── app/events/
+    ├── app/dependency_injection/
+    └── [Phase 2 Components]
+        ├── app/collectors/               ← Phase 2.1
+        │   ├── app/interfaces/collector.py
+        │   ├── app/metrics/
+        │   ├── app/events/
+        │   └── app/models/collector_health.py
+        ├── app/feature_engineering/
+        │   └── app/models/connection_event.py
+        ├── app/detection/
+        │   ├── app/feature_engineering/
+        │   └── app/models/
+        ├── app/decision_engine/
+        │   └── app/models/alert.py
+        ├── app/alerting/
+        │   └── app/models/alert.py
+        ├── app/metrics/
+        └── app/replay/
+            ├── app/feature_engineering/
+            ├── app/detection/
+            └── app/services/
+```
