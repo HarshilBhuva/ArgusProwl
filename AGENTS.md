@@ -26,7 +26,14 @@ Persistent repository context lives in `docs-internal/`. Historical phase report
 ## Core Execution & Environment Rules
 
 * **Python Environment**: Always use `.venv/bin/python` and `.venv/bin/pytest`. Never use global system Python.
-* **Optimized Testing Protocol**: Running the full 2,500+ test suite is a bottleneck. During iterative development, execute **scoped tests only** (e.g., `.venv/bin/pytest tests/test_tls_c2_detector.py`). Save the full regression suite (`.venv/bin/pytest -q`) strictly for milestone verification and final task wrap-up.
+* **Optimized Testing Protocol**: Running the full 2,500+ test suite on every change is a bottleneck. Default to **change-scoped testing**:
+  1. Determine changed files: `git diff --name-only HEAD` (or `--staged` if committed incrementally).
+  2. For each changed `app/**/foo.py`, run its direct counterpart `tests/test_foo.py` if it exists.
+  3. If a changed file has no direct test counterpart, or is a shared/core module (config, base classes, feature extractors used by multiple detectors), run `.venv/bin/pytest -q -k <module_keyword>` or grep `tests/` for imports of the changed module to find indirect dependents, and include those too.
+  4. If a changed file is itself under `tests/`, run only that file.
+  - Example: `.venv/bin/pytest tests/test_tls_c2_detector.py tests/test_tls_flow_extractor.py -q`
+  - **Never guess the scope silently** — state which files changed and which tests were selected because of them in the task report.
+  - Reserve the full regression suite (`.venv/bin/pytest -q`) for: milestone verification, final task wrap-up, changes to shared/core modules with broad blast radius, and pre-merge sign-off. Do not run it on every iteration.
 * **Design Philosophy**: Prefer `simple -> explicit -> testable -> bounded` over generic or abstract frameworks.
 * **Report Outputs**: Provide chat reports as inline text; do not write `.md` files unless requested.
 
@@ -49,7 +56,7 @@ Each report must accurately document:
 * **Task/Scope**: Clear description of what the task covers
 * **Work Performed**: Specific actions taken during the session
 * **Files Changed**: List of all modified files with paths
-* **Tests/Checks Run**: Commands executed and their outcomes
+* **Tests/Checks Run**: Commands executed and their outcomes, plus which changed files each selected test scope covers (per the change-scoped testing rule above)
 * **Failures/Warnings**: Any errors encountered or warnings issued
 * **Remaining Risks/Issues**: Outstanding concerns or follow-up items
 * **Final Verdict**: ACCEPTED / CLOSED or HARDENING REQUIRED
@@ -66,14 +73,13 @@ Before declaring any milestone task complete, execute:
 ```bash
 .venv/bin/python -m compileall -q app tests main.py
 
-# Use targeted testing for iterations:
-# .venv/bin/pytest -q tests/test_specific_module.py
+# Default: change-scoped tests derived from `git diff --name-only` (see Optimized Testing Protocol above)
+# .venv/bin/pytest -q tests/test_<changed_module>.py [tests/test_<dependent_module>.py ...]
 
-# Use full test suite for milestone verification:
-.venv/bin/pytest -q
+# Full suite: milestone verification, shared/core-module changes, and final pre-merge sign-off ONLY
+# .venv/bin/pytest -q
 
 .venv/bin/python main.py validate-config
 .venv/bin/python main.py health
 git diff --check
 ```
-
