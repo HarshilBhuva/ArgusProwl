@@ -115,6 +115,8 @@ def score_flow_pair(
     client: ClickHouseJSONClient,
     detector: TLSC2Detector,
     destination_ip: str,
+    start_time: Any | None = None,
+    end_time: Any | None = None,
 ) -> dict[str, Any] | None:
     """Extract features and score the flow pair for *destination_ip*.
 
@@ -128,7 +130,10 @@ def score_flow_pair(
 
     try:
         features = detector._extractor.extract_features_from_clickhouse(  # noqa: SLF001
-            client, time_window_minutes=detector._lookback_minutes  # noqa: SLF001
+            client,
+            time_window_minutes=detector._lookback_minutes,  # noqa: SLF001
+            start_time=start_time,
+            end_time=end_time,
         )
     except Exception as exc:
         logger.error("Feature extraction failed: %s", exc)
@@ -288,7 +293,10 @@ def main() -> None:
 
             # Run the beacon.
             try:
+                from datetime import timedelta
+                run_start_ts = datetime.now(timezone.utc)
                 proc = run_beacon(args.target, interval, jitter, args.count)
+                run_end_ts = datetime.now(timezone.utc) + timedelta(seconds=5)
                 if proc.returncode != 0:
                     record["status"] = "beacon_failed"
                     record["error"] = proc.stderr.strip() or proc.stdout.strip()
@@ -306,23 +314,30 @@ def main() -> None:
                 time.sleep(args.ingest_wait)
 
                 # Score the flow pair.
-                scored = score_flow_pair(client, detector, args.target)
+                scored = score_flow_pair(client, detector, args.target, start_time=run_start_ts, end_time=run_end_ts)
                 if scored is not None:
                     record["connection_count"] = int(scored.get("connection_count", 0))
-                    record["delta_t_mean"] = round(float(scored.get("delta_t_mean", 0.0)), 4)
-                    record["delta_t_std"] = round(float(scored.get("delta_t_std", 0.0)), 4)
-                    record["delta_t_cv"] = round(float(scored.get("delta_t_cv", 0.0)), 6)
-                    prob = float(scored.get("c2_probability", 0.0))
-                    record["c2_probability"] = round(prob, 4)
-                    record["detected_075"] = prob >= 0.75
-                    record["detected_085"] = prob >= 0.85
 
-                    if prob >= 0.85:
-                        record["status"] = "detected_high"
-                    elif prob >= 0.75:
-                        record["status"] = "detected_low"
+                    if record["connection_count"] < int(args.count * 0.8):
+                        record["status"] = "insufficient_samples"
+                        record["error"] = f"Expected {args.count} connections, got {record['connection_count']}."
+                        logger.error("Insufficient samples: %s", record["error"])
+                        record["c2_probability"] = None
                     else:
-                        record["status"] = "below_threshold"
+                        record["delta_t_mean"] = round(float(scored.get("delta_t_mean", 0.0)), 4)
+                        record["delta_t_std"] = round(float(scored.get("delta_t_std", 0.0)), 4)
+                        record["delta_t_cv"] = round(float(scored.get("delta_t_cv", 0.0)), 6)
+                        prob = float(scored.get("c2_probability", 0.0))
+                        record["c2_probability"] = round(prob, 4)
+                        record["detected_075"] = prob >= 0.75
+                        record["detected_085"] = prob >= 0.85
+
+                        if prob >= 0.85:
+                            record["status"] = "detected_high"
+                        elif prob >= 0.75:
+                            record["status"] = "detected_low"
+                        else:
+                            record["status"] = "below_threshold"
                 else:
                     record["status"] = "no_flow_found"
                     logger.warning("No flow pair found for target %s after beacon", args.target)

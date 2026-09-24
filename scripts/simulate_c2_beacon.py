@@ -31,26 +31,24 @@ def simulate_c2_beacon(
         f"jitter={jitter * 100}%, count={count}"
     )
 
-    # Force the highest available TLS version (preferring TLS 1.3)
-    # The default context usually enables TLS 1.2 and TLS 1.3
-    context = ssl.create_default_context()
-
-    # Try to enforce minimum TLS 1.3 if OS/OpenSSL supports it,
-    # otherwise defaults to normal high security behavior.
-    if hasattr(ssl, "TLSVersion"):
-        try:
-            # We enforce TLSv1.3 as the minimum if supported for the simulation,
-            # but gracefully fallback if not.
-            context.minimum_version = ssl.TLSVersion.TLSv1_3
-        except ValueError:
-            pass
-
     for i in range(1, count + 1):
+        # Force complete socket termination and SSL context tear-down on EVERY iteration
+        # This ensures each beacon triggers a distinct TCP handshake
+        context = ssl.create_default_context()
+        if hasattr(ssl, "TLSVersion"):
+            try:
+                context.minimum_version = ssl.TLSVersion.TLSv1_3
+            except ValueError:
+                pass
+
         status_code = None
         try:
             req = urllib.request.Request(
                 target,
-                headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) C2Sim/1.0"}
+                headers={
+                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) C2Sim/1.0",
+                    "Connection": "close"
+                }
             )
             with urllib.request.urlopen(req, context=context, timeout=10.0) as response:
                 status_code = response.getcode()

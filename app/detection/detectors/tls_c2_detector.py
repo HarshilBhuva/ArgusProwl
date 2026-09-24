@@ -122,11 +122,18 @@ class TLSC2Detector(BaseDetector):
             description="TLSC2Detector scores ClickHouse windows via analyze()",
         )
 
-    def analyze(self, client: Any) -> list[DetectionResult]:
+    def analyze(
+        self,
+        client: Any,
+        start_time: Any | None = None,
+        end_time: Any | None = None,
+    ) -> list[DetectionResult]:
         """Score TLS flow pairs and return one result per malicious pair.
 
         Args:
             client: ClickHouse client exposing ``query(sql) -> rows``.
+            start_time: Optional start timestamp mapped to query bounds.
+            end_time: Optional end timestamp mapped to query bounds.
 
         Returns:
             Detection results for pairs at or above ``probability_threshold``.
@@ -140,6 +147,8 @@ class TLSC2Detector(BaseDetector):
             features = self._extractor.extract_features_from_clickhouse(
                 client,
                 time_window_minutes=self._lookback_minutes,
+                start_time=start_time,
+                end_time=end_time,
             )
         except Exception:
             logger.exception("TLS C2 feature extraction failed")

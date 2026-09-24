@@ -47,7 +47,7 @@ SELECT
     server_name,
     version
 FROM argusprowl.raw_zeek_ssl
-WHERE ts >= now64(6) - INTERVAL {minutes} MINUTE
+{where_clause}
 ORDER BY id_orig_h, id_resp_h, ts
 """
 
@@ -67,12 +67,16 @@ class TLSFlowFeatureExtractor:
         self,
         client: _QueryClient,
         time_window_minutes: int = 60,
+        start_time: Any | None = None,
+        end_time: Any | None = None,
     ) -> pd.DataFrame:
         """Query ``raw_zeek_ssl`` and return one feature row per IP pair.
 
         Args:
             client: ClickHouse client exposing ``query(sql) -> rows``.
             time_window_minutes: Lookback window applied to the ``ts`` column.
+            start_time: Optional start timestamp for bounded lookback.
+            end_time: Optional end timestamp for bounded lookback.
 
         Returns:
             DataFrame with ``id_orig_h``, ``id_resp_h`` and ``FEATURE_COLUMNS``.
@@ -86,7 +90,14 @@ class TLSFlowFeatureExtractor:
                 f"time_window_minutes must be positive, got {time_window_minutes}"
             )
 
-        sql = _RAW_QUERY.format(minutes=int(time_window_minutes))
+        if start_time is not None and end_time is not None:
+            fmt_start = start_time.strftime("%Y-%m-%d %H:%M:%S.%f") if hasattr(start_time, "strftime") else str(start_time)
+            fmt_end = end_time.strftime("%Y-%m-%d %H:%M:%S.%f") if hasattr(end_time, "strftime") else str(end_time)
+            where_clause = f"WHERE ts >= toDateTime64('{fmt_start}', 6) AND ts <= toDateTime64('{fmt_end}', 6)"
+        else:
+            where_clause = f"WHERE ts >= now64(6) - INTERVAL {int(time_window_minutes)} MINUTE"
+
+        sql = _RAW_QUERY.format(where_clause=where_clause)
         frame = pd.DataFrame(list(client.query(sql)))
         if frame.empty:
             return pd.DataFrame(columns=["id_orig_h", "id_resp_h", *FEATURE_COLUMNS])
