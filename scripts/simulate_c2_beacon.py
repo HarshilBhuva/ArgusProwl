@@ -4,7 +4,9 @@ Used to generate realistic testing data for the ML flow feature extractor.
 """
 
 import argparse
+import csv
 import logging
+import os
 import random
 import ssl
 import time
@@ -31,6 +33,13 @@ def simulate_c2_beacon(
         f"jitter={jitter * 100}%, count={count}"
     )
 
+    csv_path = "beacon_ground_truth.csv"
+    file_exists = os.path.exists(csv_path)
+    with open(csv_path, mode="a", newline="") as f:
+        writer = csv.writer(f)
+        if not file_exists:
+            writer.writerow(["sequence_id", "target_ip", "client_start_ts", "client_end_ts", "elapsed_time"])
+
     for i in range(1, count + 1):
         # Force complete socket termination and SSL context tear-down on EVERY iteration
         # This ensures each beacon triggers a distinct TCP handshake
@@ -42,6 +51,7 @@ def simulate_c2_beacon(
                 pass
 
         status_code = None
+        client_start_ts = time.time()
         try:
             req = urllib.request.Request(
                 target,
@@ -58,14 +68,24 @@ def simulate_c2_beacon(
             status_code = f"Error: {e.reason}"
         except Exception as e:
             status_code = f"Exception: {e}"
+        client_end_ts = time.time()
 
-        logger.info(f"Beacon {i:03d}/{count:03d} -> {target} | Status: {status_code}")
+        elapsed_time = client_end_ts - client_start_ts
+
+        with open(csv_path, mode="a", newline="") as f:
+            writer = csv.writer(f)
+            writer.writerow([i, target, client_start_ts, client_end_ts, elapsed_time])
+
+        logger.info(f"Beacon {i:03d}/{count:03d} -> {target} | Status: {status_code} | Elapsed: {elapsed_time:.3f}s")
 
         if i < count:
-            # Calculate sleep duration with jitter
+            # Compensated sleep logic
+            base_sleep = max(0, interval - elapsed_time)
+
+            # Calculate sleep duration with jitter based on base_sleep
             # Jitter is a percentage (e.g., 0.1 for 10%)
-            jitter_amount = random.uniform(-jitter * interval, jitter * interval)
-            sleep_time = max(0.1, interval + jitter_amount)  # Ensure positive sleep
+            jitter_amount = random.uniform(-jitter * base_sleep, jitter * base_sleep)
+            sleep_time = max(0.1, base_sleep + jitter_amount)  # Ensure positive sleep
 
             logger.debug(f"Sleeping for {sleep_time:.2f} seconds before next beacon...")
             time.sleep(sleep_time)

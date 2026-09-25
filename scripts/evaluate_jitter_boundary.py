@@ -311,7 +311,8 @@ def main() -> None:
             # Wait for ingestion.
             if record["status"] == "beacon_ok":
                 logger.debug("Waiting %ds for Zeek/Vector ingestion...", args.ingest_wait)
-                time.sleep(args.ingest_wait)
+                logger.info("Waiting 15 seconds for Vector to flush final logs to ClickHouse...")
+                time.sleep(15)
 
                 # Score the flow pair.
                 scored = score_flow_pair(client, detector, args.target, start_time=run_start_ts, end_time=run_end_ts)

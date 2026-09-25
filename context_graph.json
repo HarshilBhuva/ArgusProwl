@@ -1,0 +1,873 @@
+{
+  "directed": true,
+  "multigraph": false,
+  "graph": {},
+  "nodes": [
+    {
+      "title": "CURRENT_STATE",
+      "type": "document",
+      "status": "unknown",
+      "id": "CURRENT_STATE"
+    },
+    {
+      "title": "SINGLE_PROCESS_ARCH",
+      "type": "document",
+      "status": "unknown",
+      "id": "SINGLE_PROCESS_ARCH"
+    },
+    {
+      "title": "tls-flow-extractor-c2-training",
+      "type": "document",
+      "status": "unknown",
+      "id": "tls-flow-extractor-c2-training"
+    },
+    {
+      "id": "200, 0], [0, 200"
+    },
+    {
+      "title": "REPLAY_GUIDELINES",
+      "type": "document",
+      "status": "unknown",
+      "id": "REPLAY_GUIDELINES"
+    },
+    {
+      "title": "start-script-cleanup-fix",
+      "type": "document",
+      "status": "unknown",
+      "id": "start-script-cleanup-fix"
+    },
+    {
+      "title": "ARCHITECTURE_GUARDRAILS",
+      "type": "document",
+      "status": "unknown",
+      "id": "ARCHITECTURE_GUARDRAILS"
+    },
+    {
+      "title": "DETECTION_DESIGN",
+      "type": "document",
+      "status": "unknown",
+      "id": "DETECTION_DESIGN"
+    },
+    {
+      "title": "Architecture",
+      "type": "document",
+      "status": "unknown",
+      "id": "Architecture"
+    },
+    {
+      "title": "TESTING_GUIDELINES",
+      "type": "document",
+      "status": "unknown",
+      "id": "TESTING_GUIDELINES"
+    },
+    {
+      "title": "PHASE_6_CHECKPOINT_5_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE_6_CHECKPOINT_5_REPORT"
+    },
+    {
+      "title": "2026-09-24-build-context-graph-script",
+      "type": "document",
+      "status": "unknown",
+      "id": "2026-09-24-build-context-graph-script"
+    },
+    {
+      "id": "wikilinks"
+    },
+    {
+      "title": "2026-09-22-benign-traffic-simulator",
+      "type": "document",
+      "status": "unknown",
+      "id": "2026-09-22-benign-traffic-simulator"
+    },
+    {
+      "title": "2026-09-13-phase75-entities-api-fix",
+      "type": "document",
+      "status": "unknown",
+      "id": "2026-09-13-phase75-entities-api-fix"
+    },
+    {
+      "title": "PHASE3.11_REPLAY_VALIDATION",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE3.11_REPLAY_VALIDATION"
+    },
+    {
+      "title": "PHASE4.8.4_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE4.8.4_REPORT"
+    },
+    {
+      "title": "2026-09-11-phase-7-4-investigation-timeline",
+      "type": "document",
+      "status": "unknown",
+      "id": "2026-09-11-phase-7-4-investigation-timeline"
+    },
+    {
+      "title": "2026-09-23-evaluate-jitter-boundary-patch",
+      "type": "document",
+      "status": "unknown",
+      "id": "2026-09-23-evaluate-jitter-boundary-patch"
+    },
+    {
+      "title": "PHASE_7_7_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE_7_7_REPORT"
+    },
+    {
+      "title": "PHASE4.6D_HARDENING_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE4.6D_HARDENING_REPORT"
+    },
+    {
+      "title": "PHASE_7.2_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE_7.2_REPORT"
+    },
+    {
+      "title": "2026-09-12-api-local-first-default-hardening",
+      "type": "document",
+      "status": "unknown",
+      "id": "2026-09-12-api-local-first-default-hardening"
+    },
+    {
+      "title": "PHASE3.2_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE3.2_REPORT"
+    },
+    {
+      "title": "PHASE3.10_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE3.10_REPORT"
+    },
+    {
+      "title": "PHASE_5.0.2_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE_5.0.2_REPORT"
+    },
+    {
+      "title": "2026-09-13-one-command-local-startup",
+      "type": "document",
+      "status": "unknown",
+      "id": "2026-09-13-one-command-local-startup"
+    },
+    {
+      "title": "PHASE_5.0.6_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE_5.0.6_REPORT"
+    },
+    {
+      "title": "PHASE4.7.2_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE4.7.2_REPORT"
+    },
+    {
+      "title": "PHASE_4_9_6_CHECKPOINT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE_4_9_6_CHECKPOINT"
+    },
+    {
+      "title": "PHASE2_IMPLEMENTATION",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE2_IMPLEMENTATION"
+    },
+    {
+      "title": "2026-09-13-phase75-rules-api-contract",
+      "type": "document",
+      "status": "unknown",
+      "id": "2026-09-13-phase75-rules-api-contract"
+    },
+    {
+      "title": "PHASE1_FOUNDATION",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE1_FOUNDATION"
+    },
+    {
+      "title": "PHASE3.13_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE3.13_REPORT"
+    },
+    {
+      "title": "PHASE4.7.7_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE4.7.7_REPORT"
+    },
+    {
+      "title": "PHASE_6_CHECKPOINT_4_ATTCK_ARCHITECTURE",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE_6_CHECKPOINT_4_ATTCK_ARCHITECTURE"
+    },
+    {
+      "title": "PHASE4.7.6_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE4.7.6_REPORT"
+    },
+    {
+      "title": "PHASE3.13_ACCEPTANCE_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE3.13_ACCEPTANCE_REPORT"
+    },
+    {
+      "title": "PHASE4.6A_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE4.6A_REPORT"
+    },
+    {
+      "title": "PHASE4.7.5A_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE4.7.5A_REPORT"
+    },
+    {
+      "title": "PHASE4.2R_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE4.2R_REPORT"
+    },
+    {
+      "title": "PHASE_6.6_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE_6.6_REPORT"
+    },
+    {
+      "title": "PHASE_5.4_ARCHITECTURE_GATE",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE_5.4_ARCHITECTURE_GATE"
+    },
+    {
+      "title": "PHASE_5.1.9_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE_5.1.9_REPORT"
+    },
+    {
+      "title": "PHASE4.7.7_RESEARCH",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE4.7.7_RESEARCH"
+    },
+    {
+      "title": "PHASE4.5B_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE4.5B_REPORT"
+    },
+    {
+      "title": "2026-09-10-phase-7-3-entity-investigation-architecture",
+      "type": "document",
+      "status": "unknown",
+      "id": "2026-09-10-phase-7-3-entity-investigation-architecture"
+    },
+    {
+      "title": "PHASE4.9.1_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE4.9.1_REPORT"
+    },
+    {
+      "title": "PHASE_4_9_4_CHECKPOINT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE_4_9_4_CHECKPOINT"
+    },
+    {
+      "title": "PHASE4.6C_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE4.6C_REPORT"
+    },
+    {
+      "title": "PHASE_5.1.6_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE_5.1.6_REPORT"
+    },
+    {
+      "title": "PHASE4.8.3_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE4.8.3_REPORT"
+    },
+    {
+      "title": "PHASE4.2S_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE4.2S_REPORT"
+    },
+    {
+      "title": "PHASE3_SCHEMA_AUDIT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE3_SCHEMA_AUDIT"
+    },
+    {
+      "title": "PHASE_5.1.4_CHECKPOINT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE_5.1.4_CHECKPOINT"
+    },
+    {
+      "title": "PHASE4.2S_FINAL_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE4.2S_FINAL_REPORT"
+    },
+    {
+      "title": "PHASE_4_9_2_CHECKPOINT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE_4_9_2_CHECKPOINT"
+    },
+    {
+      "title": "2026-09-12-post-7.4-capability-gap-research",
+      "type": "document",
+      "status": "unknown",
+      "id": "2026-09-12-post-7.4-capability-gap-research"
+    },
+    {
+      "title": "2026-09-23-milestone-3-window-ablation-evaluation",
+      "type": "document",
+      "status": "unknown",
+      "id": "2026-09-23-milestone-3-window-ablation-evaluation"
+    },
+    {
+      "title": "PHASE_5.0.1_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE_5.0.1_REPORT"
+    },
+    {
+      "title": "PHASE_5.0.5_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE_5.0.5_REPORT"
+    },
+    {
+      "title": "PHASE_4_9_5_CHECKPOINT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE_4_9_5_CHECKPOINT"
+    },
+    {
+      "title": "PHASE_5.4_RESEARCH_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE_5.4_RESEARCH_REPORT"
+    },
+    {
+      "title": "PHASE_5.0.4_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE_5.0.4_REPORT"
+    },
+    {
+      "title": "PHASE3.1_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE3.1_REPORT"
+    },
+    {
+      "title": "PHASE_5.1.8_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE_5.1.8_REPORT"
+    },
+    {
+      "title": "2026-09-20-phase-7-8-telemetry-evidence-investigation",
+      "type": "document",
+      "status": "unknown",
+      "id": "2026-09-20-phase-7-8-telemetry-evidence-investigation"
+    },
+    {
+      "title": "PHASE4.7.4_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE4.7.4_REPORT"
+    },
+    {
+      "title": "2026-09-12-api-runtime-connection-diagnosis",
+      "type": "document",
+      "status": "unknown",
+      "id": "2026-09-12-api-runtime-connection-diagnosis"
+    },
+    {
+      "title": "PHASE_5.4_FINAL_ARCHITECTURE_GATE",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE_5.4_FINAL_ARCHITECTURE_GATE"
+    },
+    {
+      "title": "PHASE_5.2_HARDENING_REVIEW",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE_5.2_HARDENING_REVIEW"
+    },
+    {
+      "title": "PHASE3.9_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE3.9_REPORT"
+    },
+    {
+      "title": "PHASE_5.1.5_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE_5.1.5_REPORT"
+    },
+    {
+      "title": "PHASE4.7.5_RESEARCH",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE4.7.5_RESEARCH"
+    },
+    {
+      "title": "PHASE_5.1.3_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE_5.1.3_REPORT"
+    },
+    {
+      "id": "\"python\", 5], [\"java\", 5"
+    },
+    {
+      "title": "PHASE_5.1_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE_5.1_REPORT"
+    },
+    {
+      "title": "Deferred Heavy Compute Tasks",
+      "type": "phase_report",
+      "status": "active",
+      "id": "2026-09-24-deferred-heavy-compute-tasks"
+    },
+    {
+      "type": "component",
+      "title": "clickhouse",
+      "id": "clickhouse"
+    },
+    {
+      "type": "component",
+      "title": "zeek",
+      "id": "zeek"
+    },
+    {
+      "type": "component",
+      "title": "scripts/simulate_c2_beacon.py",
+      "id": "scripts/simulate_c2_beacon.py"
+    },
+    {
+      "type": "component",
+      "title": "scripts/evaluate_jitter_boundary.py",
+      "id": "scripts/evaluate_jitter_boundary.py"
+    },
+    {
+      "title": "CURRENT_DEBUG_STATE",
+      "type": "document",
+      "status": "unknown",
+      "id": "CURRENT_DEBUG_STATE"
+    },
+    {
+      "title": "2026-09-10-lifecycle-failure-consistency-hardening",
+      "type": "document",
+      "status": "unknown",
+      "id": "2026-09-10-lifecycle-failure-consistency-hardening"
+    },
+    {
+      "title": "2026-09-10-agents-reporting-convention",
+      "type": "document",
+      "status": "unknown",
+      "id": "2026-09-10-agents-reporting-convention"
+    },
+    {
+      "title": "PHASE4.7.6_RESEARCH",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE4.7.6_RESEARCH"
+    },
+    {
+      "title": "PHASE3.3_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE3.3_REPORT"
+    },
+    {
+      "title": "PHASE_6_CHECKPOINT_5_CORRECTED_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE_6_CHECKPOINT_5_CORRECTED_REPORT"
+    },
+    {
+      "title": "2026-09-10-phase72-lifecycle-durability",
+      "type": "document",
+      "status": "unknown",
+      "id": "2026-09-10-phase72-lifecycle-durability"
+    },
+    {
+      "title": "PHASE4.1_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE4.1_REPORT"
+    },
+    {
+      "title": "PHASE4.3_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE4.3_REPORT"
+    },
+    {
+      "title": "PHASE_5.3_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE_5.3_REPORT"
+    },
+    {
+      "title": "PHASE_5.5_ARCHITECTURE_GATE",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE_5.5_ARCHITECTURE_GATE"
+    },
+    {
+      "title": "PHASE4.8.2_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE4.8.2_REPORT"
+    },
+    {
+      "title": "PHASE3.11_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE3.11_REPORT"
+    },
+    {
+      "title": "2026-09-11-phase-7-2-fix-and-phase-7-3-audit",
+      "type": "document",
+      "status": "unknown",
+      "id": "2026-09-11-phase-7-2-fix-and-phase-7-3-audit"
+    },
+    {
+      "title": "PHASE_6_CHECKPOINT_3.1_MAPPING_AUDIT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE_6_CHECKPOINT_3.1_MAPPING_AUDIT"
+    },
+    {
+      "title": "2026-09-20-repository-cleanup",
+      "type": "document",
+      "status": "unknown",
+      "id": "2026-09-20-repository-cleanup"
+    },
+    {
+      "title": "PHASE_5.1.7_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE_5.1.7_REPORT"
+    },
+    {
+      "id": "\"python.exe\", 10"
+    },
+    {
+      "title": "2026-09-22-vector-clickhouse-zeek-ssl",
+      "type": "document",
+      "status": "unknown",
+      "id": "2026-09-22-vector-clickhouse-zeek-ssl"
+    },
+    {
+      "title": "2026-09-14-phase-7-6-asset-serving-fix",
+      "type": "document",
+      "status": "unknown",
+      "id": "2026-09-14-phase-7-6-asset-serving-fix"
+    },
+    {
+      "title": "PHASE4.6_RESEARCH",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE4.6_RESEARCH"
+    },
+    {
+      "title": "PHASE_5.2_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE_5.2_REPORT"
+    },
+    {
+      "title": "2026-09-14-phase-7-6-ioc-investigation",
+      "type": "document",
+      "status": "unknown",
+      "id": "2026-09-14-phase-7-6-ioc-investigation"
+    },
+    {
+      "title": "PHASE_5.3_FINAL_HARDENING_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE_5.3_FINAL_HARDENING_REPORT"
+    },
+    {
+      "title": "PHASE4.6D_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE4.6D_REPORT"
+    },
+    {
+      "title": "2026-09-12-post-7.5-repository-cleanup",
+      "type": "document",
+      "status": "unknown",
+      "id": "2026-09-12-post-7.5-repository-cleanup"
+    },
+    {
+      "title": "2026-09-24-c2-simulator-compensated-sleep",
+      "type": "document",
+      "status": "unknown",
+      "id": "2026-09-24-c2-simulator-compensated-sleep"
+    },
+    {
+      "title": "2026-09-20-graphify-phase-7-7-refresh",
+      "type": "document",
+      "status": "unknown",
+      "id": "2026-09-20-graphify-phase-7-7-refresh"
+    },
+    {
+      "title": "PHASE4.8.4_RESEARCH",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE4.8.4_RESEARCH"
+    },
+    {
+      "title": "2026-09-13-development-environment-and-api-startup-hardening",
+      "type": "document",
+      "status": "unknown",
+      "id": "2026-09-13-development-environment-and-api-startup-hardening"
+    },
+    {
+      "title": "2026-09-22-zeek-ssl-telemetry-adapter",
+      "type": "document",
+      "status": "unknown",
+      "id": "2026-09-22-zeek-ssl-telemetry-adapter"
+    },
+    {
+      "title": "2026-09-14-phase-7.1-targeted-fix",
+      "type": "document",
+      "status": "unknown",
+      "id": "2026-09-14-phase-7.1-targeted-fix"
+    },
+    {
+      "title": "PHASE_5.3_FINAL_CONTRACT_AUDIT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE_5.3_FINAL_CONTRACT_AUDIT"
+    },
+    {
+      "title": "2026-09-22-gitignore-cleanup-and-docs-reorg",
+      "type": "document",
+      "status": "unknown",
+      "id": "2026-09-22-gitignore-cleanup-and-docs-reorg"
+    },
+    {
+      "title": "PHASE4.5A_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE4.5A_REPORT"
+    },
+    {
+      "title": "PHASE4.8.1_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE4.8.1_REPORT"
+    },
+    {
+      "title": "PHASE3.4_ZEEK_NORMALIZATION_MIGRATION",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE3.4_ZEEK_NORMALIZATION_MIGRATION"
+    },
+    {
+      "title": "PHASE4.7.3_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE4.7.3_REPORT"
+    },
+    {
+      "title": "PHASE4.7_RESEARCH",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE4.7_RESEARCH"
+    },
+    {
+      "title": "PHASE4.4_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE4.4_REPORT"
+    },
+    {
+      "title": "2026-09-13-api-dependency-startup-hardening",
+      "type": "document",
+      "status": "unknown",
+      "id": "2026-09-13-api-dependency-startup-hardening"
+    },
+    {
+      "title": "PHASE_5.0.3_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE_5.0.3_REPORT"
+    },
+    {
+      "title": "PHASE4.8_RESEARCH",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE4.8_RESEARCH"
+    },
+    {
+      "title": "PHASE4.7.1_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE4.7.1_REPORT"
+    },
+    {
+      "title": "PHASE4.7.5C_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE4.7.5C_REPORT"
+    },
+    {
+      "title": "2026-09-12-phase-7.5-detection-rule-analyst-experience",
+      "type": "document",
+      "status": "unknown",
+      "id": "2026-09-12-phase-7.5-detection-rule-analyst-experience"
+    },
+    {
+      "title": "2026-09-13-e2e-verification",
+      "type": "document",
+      "status": "unknown",
+      "id": "2026-09-13-e2e-verification"
+    },
+    {
+      "title": "2026-09-22-c2-model-retrain-evaluation",
+      "type": "document",
+      "status": "unknown",
+      "id": "2026-09-22-c2-model-retrain-evaluation"
+    },
+    {
+      "title": "PHASE_5.3_RESEARCH",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE_5.3_RESEARCH"
+    },
+    {
+      "title": "2026-09-16-incident-management-api",
+      "type": "document",
+      "status": "unknown",
+      "id": "2026-09-16-incident-management-api"
+    },
+    {
+      "title": "PHASE_5.2_FINAL_VERIFICATION",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE_5.2_FINAL_VERIFICATION"
+    },
+    {
+      "title": "PHASE3.12_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE3.12_REPORT"
+    },
+    {
+      "title": "CP6.2_DESIGN",
+      "type": "document",
+      "status": "unknown",
+      "id": "CP6.2_DESIGN"
+    },
+    {
+      "title": "PHASE4.6B_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE4.6B_REPORT"
+    },
+    {
+      "title": "PHASE4.8.5_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE4.8.5_REPORT"
+    },
+    {
+      "title": "PHASE4.7.5B_REPORT",
+      "type": "document",
+      "status": "unknown",
+      "id": "PHASE4.7.5B_REPORT"
+    },
+    {
+      "title": "2026-09-23-simulate-benign-traffic-zero-jitter-profiles",
+      "type": "document",
+      "status": "unknown",
+      "id": "2026-09-23-simulate-benign-traffic-zero-jitter-profiles"
+    },
+    {
+      "title": "parser.py",
+      "type": "document",
+      "status": "unknown",
+      "id": "parser.py"
+    }
+  ],
+  "edges": [
+    {
+      "relation": "REFERENCES",
+      "source": "tls-flow-extractor-c2-training",
+      "target": "200, 0], [0, 200"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "2026-09-24-build-context-graph-script",
+      "target": "wikilinks"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "PHASE_5.1.3_REPORT",
+      "target": "\"python\", 5], [\"java\", 5"
+    },
+    {
+      "relation": "USES_COMPONENT",
+      "source": "2026-09-24-deferred-heavy-compute-tasks",
+      "target": "clickhouse"
+    },
+    {
+      "relation": "USES_COMPONENT",
+      "source": "2026-09-24-deferred-heavy-compute-tasks",
+      "target": "zeek"
+    },
+    {
+      "relation": "USES_COMPONENT",
+      "source": "2026-09-24-deferred-heavy-compute-tasks",
+      "target": "scripts/simulate_c2_beacon.py"
+    },
+    {
+      "relation": "USES_COMPONENT",
+      "source": "2026-09-24-deferred-heavy-compute-tasks",
+      "target": "scripts/evaluate_jitter_boundary.py"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "PHASE_5.1.7_REPORT",
+      "target": "\"python.exe\", 10"
+    }
+  ]
+}

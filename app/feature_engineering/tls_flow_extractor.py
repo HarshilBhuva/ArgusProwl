@@ -7,7 +7,7 @@ connection timing (low coefficient of variation of inter-arrival deltas) and
 a missing or encrypted SNI.
 
 The ``client`` argument is duck-typed: anything exposing
-``query(sql: str) -> Iterable[Mapping[str, Any]]`` works (clickhouse-connect,
+``query(sql: str) -> Iterable[Mapping[str, Any]] works (clickhouse-connect,
 clickhouse-driver, or a test double).
 """
 
@@ -31,6 +31,8 @@ FEATURE_COLUMNS: tuple[str, ...] = (
     "delta_t_cv",
     "has_sni",
     "is_tls13",
+    "sni_entropy",
+    "ja3_homogeneity",
 )
 
 # Zeek writes ssl.log version as "1.3"/"1.2"; some pipelines normalize it.
@@ -45,7 +47,8 @@ SELECT
     orig_bytes,
     resp_bytes,
     server_name,
-    version
+    version,
+    ja3
 FROM argusprowl.raw_zeek_ssl
 {where_clause}
 ORDER BY id_orig_h, id_resp_h, ts
@@ -119,14 +122,26 @@ class TLSFlowFeatureExtractor:
 
         avg_orig = float(orig_bytes.mean())
         avg_resp = float(resp_bytes.mean())
-        # +1 keeps the ratio defined when the responder sent nothing.
-        byte_ratio = avg_orig / (avg_resp + 1.0)
+        
+        total_orig = float(orig_bytes.sum())
+        total_resp = float(resp_bytes.sum())
+        byte_ratio = total_orig / max(total_resp, 1.0)
 
         timestamps = pd.to_numeric(group["ts"], errors="coerce").dropna().sort_values()
         delta_mean, delta_std, delta_cv = _interarrival_stats(timestamps.to_list())
 
         names = group["server_name"].fillna("").astype(str)
         versions = group["version"].fillna("").astype(str)
+        
+        valid_names = names[names.str.strip().ne("")]
+        sni_entropy = 0.0
+        if not valid_names.empty:
+            sni_entropy = float(valid_names.apply(_shannon_entropy).mean())
+            
+        ja3 = group.get("ja3", pd.Series(dtype=str)).fillna("").astype(str)
+        ja3_homogeneity = 0.0
+        if len(group) > 0:
+            ja3_homogeneity = float(ja3.value_counts(dropna=False).max()) / len(group)
 
         return {
             "id_orig_h": orig,
@@ -140,8 +155,10 @@ class TLSFlowFeatureExtractor:
             "delta_t_mean": delta_mean,
             "delta_t_std": delta_std,
             "delta_t_cv": delta_cv,
-            "has_sni": int(names.str.strip().ne("").any()),
+            "has_sni": int(valid_names.any() if not valid_names.empty else False),
             "is_tls13": int(versions.isin(_TLS13_VERSIONS).any()),
+            "sni_entropy": sni_entropy,
+            "ja3_homogeneity": ja3_homogeneity,
         }
 
 
@@ -161,3 +178,12 @@ def _interarrival_stats(timestamps: list[float]) -> tuple[float, float, float]:
     std = math.sqrt(variance)
     cv = std / mean if mean else 0.0
     return mean, std, cv
+
+def _shannon_entropy(s: str) -> float:
+    if not s:
+        return 0.0
+    s_len = len(s)
+    counts = {}
+    for char in s:
+        counts[char] = counts.get(char, 0) + 1
+    return -sum((count / s_len) * math.log2(count / s_len) for count in counts.values())

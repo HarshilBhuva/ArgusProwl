@@ -83,3 +83,12 @@ Before declaring any milestone task complete, execute:
 .venv/bin/python main.py health
 git diff --check
 ```
+## Repository Architecture & Knowledge Graph
+- This project maintains a lightweight Knowledge Graph mapping all documentation, phase reports, and code components.
+- **Mandatory First Step:** Before answering architectural, debugging, or feature-planning questions, you MUST read `context_graph.json` located at the project root.
+- **Graph Traversal:** Use the graph to identify which phase reports (`type: phase_report`) and code modules (`USES_COMPONENT` edges) are related to the current task.
+- **Targeted Reading:** Only read the specific source files identified by the graph. Do not guess file paths or unnecessarily scan the entire workspace.
+- **AUTO Update INDEX:**
+```bash
+.venv/bin/python scripts/build_context_graph.py
+```
