@@ -66,3 +66,7 @@ If `frontend/dist/` is absent:
 - `main.py` prints the error and exits with a non-zero code.
 
 The launcher never starts an empty server or falls back to a placeholder.
+
+## Related Documents
+
+- [[Architecture]]

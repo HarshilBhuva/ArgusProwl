@@ -67,3 +67,8 @@ Phase 4.7.7 hardens the operational in-memory `AlertQueue` integration within `A
 
 ## 15. Next Recommended Phase
 - Phase 4.8 or subsequent detection/operational enhancements as dictated by project roadmap.
+
+## Related Documents
+
+- [[PHASE4.7.7_RESEARCH]]
+- [[CURRENT_STATE]]

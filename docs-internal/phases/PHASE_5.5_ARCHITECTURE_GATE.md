@@ -557,3 +557,8 @@ git diff --check
 
 **Report generated**: 2026-09-05  
 **Status**: ARCHITECTURE GATE — Awaiting Implementation Approval
+
+## Related Documents
+
+- [[CURRENT_STATE]]
+- [[Architecture]]

@@ -241,3 +241,8 @@ These remain out of scope for this phase.
 ---
 
 PHASE 5.1.7 BASELINE EVIDENCE INTEGRATION COMPLETE — READY FOR REVIEW
+
+## Related Documents
+
+- [[Architecture]]
+- [[CURRENT_STATE]]

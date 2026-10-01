@@ -64,3 +64,7 @@ The duplicate detection logic (`_is_duplicate_unlocked`) is executed while holdi
 - Out-of-order events currently produce negative intervals if a newer event is inserted before an older event. This is acceptable for now but may require sorting if out-of-order delivery becomes common.
 
 PHASE 4.5A READY FOR ACCEPTANCE
+
+## Related Documents
+
+- [[PHASE4.5B_REPORT]]

@@ -451,3 +451,8 @@ The critical runtime defects (broken collector-to-pipeline EventBus wiring, miss
 - Processing, collector, and alert-provider failures are isolated.
 - Shutdown is clean and bounded.
 - All 407 tests pass.
+
+## Related Documents
+
+- [[Architecture]]
+- [[PHASE3.13_REPORT]]

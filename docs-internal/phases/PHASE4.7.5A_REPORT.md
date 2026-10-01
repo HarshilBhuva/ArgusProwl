@@ -145,3 +145,9 @@ Will implement:
 - `filter_alerts()` pure function
 - `sort_alerts()` pure function with deterministic key order
 - Provider-agnostic operational layer
+
+## Related Documents
+
+- [[PHASE4.7.5_RESEARCH]]
+- [[PHASE4.7.5C_REPORT]]
+- [[PHASE4.7.5B_REPORT]]

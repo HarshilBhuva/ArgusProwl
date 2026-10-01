@@ -24,7 +24,7 @@ services:
     cap_add:
       - NET_ADMIN
       - NET_RAW
-    command: zeek -C -i ${ZEEK_INTERFACE:-wlan0} local LogAscii::use_json=T
+    command: zeek -C -i ${ZEEK_INTERFACE:-lo} local LogAscii::use_json=T
     volumes:
       # Shared log directory read by the vector service
       - zeek_logs:/var/log/zeek

@@ -74,3 +74,11 @@ We explicitly confirm that **NO**:
 - Modifications to live event processing pipeline loops
 
 were introduced in Phase 4.6D.
+
+## Related Documents
+
+- [[PHASE4.6D_HARDENING_REPORT]]
+- [[PHASE4.6A_REPORT]]
+- [[PHASE4.6C_REPORT]]
+- [[PHASE4.6_RESEARCH]]
+- [[PHASE4.6B_REPORT]]

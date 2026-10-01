@@ -64,3 +64,7 @@ AlertManager
 
 ## Maintenance Protocol
 At the end of each accepted phase, update only the metrics, active phase, and material changes in this document. Detailed phase logs belong in `PHASE*_REPORT.md` files.
+
+## Related Documents
+
+- [[Architecture]]

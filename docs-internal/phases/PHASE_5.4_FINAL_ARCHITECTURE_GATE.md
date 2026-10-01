@@ -920,3 +920,9 @@ Once approved, the next step will be:
 **PHASE 5.4.1 — IMPLEMENTATION**
 
 Nothing beyond that.
+
+## Related Documents
+
+- [[Architecture]]
+- [[PHASE_5.4_ARCHITECTURE_GATE]]
+- [[PHASE_5.4_RESEARCH_REPORT]]

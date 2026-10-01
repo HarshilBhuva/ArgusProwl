@@ -411,3 +411,12 @@ DO NOT BUILD (Out of Scope):
 • Proprietary Threat Intel feed scraper
 • Opaque / Non-deterministic Machine Learning scoring engines
 ```
+
+## Related Documents
+
+- [[Architecture]]
+- [[PHASE4.6D_HARDENING_REPORT]]
+- [[PHASE4.6A_REPORT]]
+- [[PHASE4.6C_REPORT]]
+- [[PHASE4.6D_REPORT]]
+- [[PHASE4.6B_REPORT]]

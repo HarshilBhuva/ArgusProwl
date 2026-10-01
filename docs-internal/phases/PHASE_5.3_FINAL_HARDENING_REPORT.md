@@ -204,3 +204,9 @@ All critical TODOs resolved:
 5. ✅ Partial context behavior tested — one source failure doesn't affect others
 6. ✅ All tests pass (1907 total, 58 focused on Phase 5.3)
 7. ✅ All validations pass (compile, config, health, git)
+
+## Related Documents
+
+- [[PHASE_5.3_REPORT]]
+- [[PHASE_5.3_FINAL_CONTRACT_AUDIT]]
+- [[PHASE_5.3_RESEARCH]]

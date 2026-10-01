@@ -373,3 +373,8 @@ Scope:
 **All Validations Passed**  
 **Next Phase: 4.8.4 — AlertManager Entity-Centric Views**  
 **STOP**
+
+## Related Documents
+
+- [[Architecture]]
+- [[CURRENT_STATE]]

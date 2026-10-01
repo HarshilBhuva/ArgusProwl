@@ -174,3 +174,8 @@ These remain out of scope for this phase.
 ---
 
 PHASE 5.1.6 ANALYST CONTEXT HARDENING COMPLETE — READY FOR REVIEW
+
+## Related Documents
+
+- [[Architecture]]
+- [[CURRENT_STATE]]

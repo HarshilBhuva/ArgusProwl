@@ -54,3 +54,7 @@ Before proposing or adding new infrastructural abstractions:
 - Alert deduplication identity must remain independent of contextual scores.
 - Live and replay processing paths must use identical assessment → decision logic.
 - **Alert Priority** is an operational ordering signal derived solely from the final `Alert.severity`. It is NOT a confidence or risk score. Priority must not participate in alert fingerprint identity.
+
+## Related Documents
+
+- [[Architecture]]

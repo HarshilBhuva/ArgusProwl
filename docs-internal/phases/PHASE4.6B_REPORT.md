@@ -144,3 +144,11 @@ were introduced in Phase 4.6B.
 - `InMemoryThreatIntelProvider.lookup_ip()` / `lookup_domain()` produce `ThreatIntelReputation` instances containing `verdict`, `confidence`, and `categories`.
 
 In **Phase 4.6C**, the `EvidenceFusionEngine` will ingest these signals along with `DetectionResult`, `NormalizedEvent`, and `EntityContext` to calculate final adjusted confidence scores and synthesize explainable `ContextualAssessment` instances.
+
+## Related Documents
+
+- [[PHASE4.6D_HARDENING_REPORT]]
+- [[PHASE4.6A_REPORT]]
+- [[PHASE4.6C_REPORT]]
+- [[PHASE4.6_RESEARCH]]
+- [[PHASE4.6D_REPORT]]

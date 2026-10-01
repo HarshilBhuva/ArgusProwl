@@ -627,3 +627,9 @@ def test_existing_replay_behavior_compatible(tmp_path):
 ---
 
 **RESEARCH COMPLETE — STOP FOR REVIEW**
+
+## Related Documents
+
+- [[Architecture]]
+- [[PHASE4.8.4_REPORT]]
+- [[CURRENT_STATE]]

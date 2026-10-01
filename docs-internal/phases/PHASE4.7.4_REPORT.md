@@ -220,3 +220,7 @@ Up from 728 (43 new tests). Zero failures.
 ## Recommended Next Phase
 
 Phase 4.7.5 — Consider adding priority-based alert sorting in the console provider, or implementing alert filtering by priority threshold. No new detectors, TI integrations, or architectural expansions are in scope for the immediate next phase.
+
+## Related Documents
+
+- [[Architecture]]

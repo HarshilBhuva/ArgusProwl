@@ -75,3 +75,7 @@ Confirmation
 This migration normalizes the Zeek conn.log semantics (event type and canonical fields) without attempting to flatten all Zeek-specific telemetry into the universal `NormalizedEvent` schema. Canonical fields live in `NormalizedEvent` while Zeek-specific telemetry remains in `attributes`; `raw_event` is preserved for replay/debugging.
 
 Reference: modified parser implementation — [app/collectors/zeek/parser.py](app/collectors/zeek/parser.py#L1-L200)
+
+## Related Documents
+
+- [[parser.py]]

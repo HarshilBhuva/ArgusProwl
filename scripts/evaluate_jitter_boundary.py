@@ -29,6 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from app.detection.detectors.tls_c2_detector import TLSC2Detector  # noqa: E402
 from app.feature_engineering.tls_flow_extractor import FEATURE_COLUMNS  # noqa: E402
+from scripts.simulate_preflight import preflight_check  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
@@ -37,7 +38,9 @@ _DEFAULT_INTERVALS = [5, 15, 30]
 _DEFAULT_JITTERS = [0.0, 0.10, 0.25, 0.50, 0.75, 1.00]
 _DEFAULT_COUNT = 20
 _DEFAULT_OUTPUT = "runs/jitter_boundary_results.jsonl"
-_DEFAULT_TARGET = "https://1.1.1.1"
+
+_DEFAULT_TARGET = "https://127.0.0.1:4443"
+
 _DEFAULT_CH_URL = "http://localhost:8123"
 _DEFAULT_INGEST_WAIT = 8  # seconds for Zeek/Vector flush after beacon run
 
@@ -259,6 +262,17 @@ def main() -> None:
     client = ClickHouseJSONClient(url=args.ch_url)
     detector = TLSC2Detector(probability_threshold=0.85, lookback_minutes=args.lookback)
 
+    import re as _re
+    _m = _re.search(r"//([^/:]+)", args.target)
+    _target_ip = _m.group(1) if _m else args.target
+    if not preflight_check(client, _target_ip, timeout=60):
+        logger.error(
+            "Pre-flight check failed: no ClickHouse data for %s. "
+            "Run simulate_c2_beacon.py first, then re-run.",
+            _target_ip,
+        )
+        sys.exit(1)
+
     results: list[dict[str, Any]] = []
     table_rows: list[tuple[int, float, float, float, float, float, str]] = []
 
@@ -293,10 +307,8 @@ def main() -> None:
 
             # Run the beacon.
             try:
-                from datetime import timedelta
                 run_start_ts = datetime.now(timezone.utc)
                 proc = run_beacon(args.target, interval, jitter, args.count)
-                run_end_ts = datetime.now(timezone.utc) + timedelta(seconds=5)
                 if proc.returncode != 0:
                     record["status"] = "beacon_failed"
                     record["error"] = proc.stderr.strip() or proc.stdout.strip()
@@ -313,6 +325,7 @@ def main() -> None:
                 logger.debug("Waiting %ds for Zeek/Vector ingestion...", args.ingest_wait)
                 logger.info("Waiting 15 seconds for Vector to flush final logs to ClickHouse...")
                 time.sleep(15)
+                run_end_ts = datetime.now(timezone.utc)
 
                 # Score the flow pair.
                 scored = score_flow_pair(client, detector, args.target, start_time=run_start_ts, end_time=run_end_ts)

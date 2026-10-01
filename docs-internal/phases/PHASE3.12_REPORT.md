@@ -122,3 +122,7 @@ None required. The current runtime architecture is clean, correct, and aligns wi
 
 ## 17. Final Verdict
 PHASE 3.12 READY FOR ACCEPTANCE
+
+## Related Documents
+
+- [[Architecture]]

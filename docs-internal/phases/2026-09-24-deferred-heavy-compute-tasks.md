@@ -38,3 +38,14 @@ Due to resource limits on the current local development machine, the following t
 - **What it is:** Running the `interval=5, jitter=0.0` test condition at N=40, repeated 5 separate times.
 - **Why it's necessary:** To prove the natural network/OS variance is a stable noise floor (e.g., consistently CV = 0.12–0.15) and not a low-sample statistical fluke.
 - **Current Status:** Pending. Must be executed and verified before the full 18-cell matrix is run.
+
+## Related Documents
+
+- [[2026-09-24-build-context-graph-script]]
+- [[2026-09-22-benign-traffic-simulator]]
+- [[2026-09-13-phase75-entities-api-fix]]
+- [[2026-09-11-phase-7-4-investigation-timeline]]
+- [[2026-09-23-evaluate-jitter-boundary-patch]]
+- [[2026-09-12-api-local-first-default-hardening]]
+- [[2026-09-13-one-command-local-startup]]
+- [[2026-09-13-phase75-rules-api-contract]]

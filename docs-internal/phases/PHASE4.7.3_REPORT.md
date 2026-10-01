@@ -206,3 +206,7 @@ Up from 705 (23 new tests). Zero failures.
 ## Recommended Next Phase
 
 Phase 4.7.4 — Consider extending the console provider with optional structured JSON mode for machine consumption, or adding alert prioritization/scoring dashboards. No new detectors, TI integrations, or architectural expansions are in scope for the immediate next phase.
+
+## Related Documents
+
+- [[Architecture]]

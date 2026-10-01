@@ -35,7 +35,7 @@ _TARGETS = {
     "media_stream": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
     "ntp_sync": "https://time.cloudflare.com",
     "metrics_scrape": "https://cloudflare.com/cdn-cgi/trace",
-    "dns_keepalive": "https://1.1.1.1/dns-query",
+    "dns_keepalive": "https://dns.google/dns-query",
 }
 
 # Each profile maps to (min_interval, max_interval) in seconds.
@@ -49,7 +49,7 @@ _INTERVAL_RANGES: dict[str, tuple[float, float]] = {
     "dns_keepalive": (5.0, 5.0),
 }
 
-_DEFAULT_TARGET = "https://1.1.1.1"
+_DEFAULT_TARGET = "https://dns.google"
 
 
 # ---------------------------------------------------------------------------

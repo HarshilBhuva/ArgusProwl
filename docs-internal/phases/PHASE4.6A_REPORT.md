@@ -105,3 +105,13 @@ We explicitly confirm that **NO**:
 - Machine learning or non-deterministic models
 
 were introduced in Phase 4.6A.
+
+## Related Documents
+
+- [[Architecture]]
+- [[PHASE4.6D_HARDENING_REPORT]]
+- [[PHASE4.6C_REPORT]]
+- [[PHASE4.6_RESEARCH]]
+- [[PHASE4.6D_REPORT]]
+- [[PHASE4.6B_REPORT]]
+- [[ARCHITECTURE_GUARDRAILS]]

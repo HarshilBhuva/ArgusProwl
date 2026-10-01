@@ -43,3 +43,7 @@ ACCEPTED / CLOSED
 
 ## Code Modification Status
 Application code was modified.
+
+## Related Documents
+
+- [[CURRENT_STATE]]

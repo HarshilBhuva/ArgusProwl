@@ -88,6 +88,12 @@ class TLSC2Detector(BaseDetector):
         self._model_path = Path(model_path) if model_path is not None else _DEFAULT_MODEL_PATH
         self._extractor = extractor or TLSFlowFeatureExtractor()
         self.model: Any = self._load_model(self._model_path)
+        if self.model is not None and hasattr(self.model, "feature_names_in_"):
+            expected = tuple(self.model.feature_names_in_)
+            if expected != FEATURE_COLUMNS:
+                raise ValueError(
+                    f"Model feature order {expected} does not match FEATURE_COLUMNS {FEATURE_COLUMNS}"
+                )
 
     @staticmethod
     def _load_model(path: Path) -> Any:
@@ -196,6 +202,8 @@ class TLSC2Detector(BaseDetector):
             "delta_t_cv": float(row["delta_t_cv"]),
             "has_sni": int(row["has_sni"]),
             "is_tls13": int(row["is_tls13"]),
+            "sni_entropy": float(row["sni_entropy"]),
+            "ja3_homogeneity": float(row["ja3_homogeneity"]),
         }
         evidence: list[dict[str, object]] = [
             {"field": "source_ip", "observed": source_ip, "condition": "equals"},

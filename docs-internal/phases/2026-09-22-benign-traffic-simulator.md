@@ -73,3 +73,14 @@ Application code (`app/`) was **not modified** by this task. Only:
 - `scripts/simulate_benign_traffic.py` — new file (asyncio traffic generator)
 
 The pre-existing `test_only_malicious_flow_pair_is_detected` failure is in the untracked test mock (`_ConstantProbabilityModel.predict_proba` accesses `matrix.loc[i, "id_orig_h"]` which isn't in `FEATURE_COLUMNS`), not in application code.
+
+## Related Documents
+
+- [[2026-09-24-build-context-graph-script]]
+- [[2026-09-13-phase75-entities-api-fix]]
+- [[2026-09-11-phase-7-4-investigation-timeline]]
+- [[2026-09-23-evaluate-jitter-boundary-patch]]
+- [[2026-09-12-api-local-first-default-hardening]]
+- [[2026-09-13-one-command-local-startup]]
+- [[2026-09-13-phase75-rules-api-contract]]
+- [[2026-09-10-phase-7-3-entity-investigation-architecture]]

@@ -59,3 +59,7 @@
 ## 10. Technical Debt Discovered
 - The `NormalizedEvent` dataclass is `frozen=True`, but `metadata` and `attributes` are mutable dictionaries. `to_dict()` returns direct references, meaning downstream consumers could accidentally mutate the original event.
 - `FeatureExtractor.extract()` is typed to accept `ConnectionEvent` but receives `NormalizedEvent` during replay, relying on duck typing. This should be formalized with a Protocol or by deprecating `ConnectionEvent`.
+
+## Related Documents
+
+- [[Architecture]]

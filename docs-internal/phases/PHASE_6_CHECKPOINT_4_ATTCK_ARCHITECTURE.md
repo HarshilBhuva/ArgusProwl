@@ -1012,3 +1012,11 @@ Option C (temporal/entity correlation) is valuable but should be deferred to a l
 - [x] Architecture and boundaries clearly defined
 
 **Checkpoint complete. Awaiting review.**
+
+## Related Documents
+
+- [[Architecture]]
+- [[PHASE_6_CHECKPOINT_5_REPORT]]
+- [[PHASE_6_CHECKPOINT_5_CORRECTED_REPORT]]
+- [[PHASE_6_CHECKPOINT_3.1_MAPPING_AUDIT]]
+- [[CURRENT_STATE]]

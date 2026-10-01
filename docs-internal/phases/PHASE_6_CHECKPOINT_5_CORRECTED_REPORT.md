@@ -1394,3 +1394,10 @@ FIRST AUTHORIZED CHECKPOINT:
 
 REMAINING BLOCKERS:
 None. All 8 architectural issues resolved. CP3.1 semantics preserved. No production code modified. No YAML modified. No dependencies added. No tests added. No implementation files created.
+
+## Related Documents
+
+- [[Architecture]]
+- [[PHASE_6_CHECKPOINT_5_REPORT]]
+- [[PHASE_6_CHECKPOINT_4_ATTCK_ARCHITECTURE]]
+- [[PHASE_6_CHECKPOINT_3.1_MAPPING_AUDIT]]

@@ -422,3 +422,9 @@ total_count = sum(1 for a in self._all_annotations if not a.tombstoned)
 ---
 
 *Phase 5.2 Hardening Complete — 2026-09-05*
+
+## Related Documents
+
+- [[Architecture]]
+- [[PHASE_5.2_REPORT]]
+- [[PHASE_5.2_FINAL_VERIFICATION]]

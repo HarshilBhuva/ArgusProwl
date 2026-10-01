@@ -209,3 +209,8 @@ AlertManager
       └── Providers (Console, JSON)
             └── send() — unchanged
 ```
+
+## Related Documents
+
+- [[Architecture]]
+- [[PHASE4.7.6_RESEARCH]]

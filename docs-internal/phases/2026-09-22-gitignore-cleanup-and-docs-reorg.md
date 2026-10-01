@@ -51,3 +51,14 @@ ACCEPTED / CLOSED
 
 ## Code Modification Status
 No application code was modified. Only `.gitignore` was updated and the index was refreshed. The source tree (`app/`, `scripts/`, `tests/`, `vector/`, `docker-compose.yml`, `Dockerfile`, `.env.example`) is clean and staged. ChatGPT pack files on disk are preserved: `chatgpt_request.txt`, `pack.sh`, `pack_for_chatgpt.py`, `project.txt`.
+
+## Related Documents
+
+- [[2026-09-24-build-context-graph-script]]
+- [[2026-09-22-benign-traffic-simulator]]
+- [[2026-09-13-phase75-entities-api-fix]]
+- [[2026-09-11-phase-7-4-investigation-timeline]]
+- [[2026-09-23-evaluate-jitter-boundary-patch]]
+- [[2026-09-12-api-local-first-default-hardening]]
+- [[2026-09-13-one-command-local-startup]]
+- [[2026-09-13-phase75-rules-api-contract]]

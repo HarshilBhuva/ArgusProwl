@@ -326,3 +326,9 @@ The implementation satisfies all requirements:
 12. **Clean validation**: compileall, validate-config, health, git checks all pass
 
 The implementation is intentionally small, bounded, and read-only. It provides the analyst with a single view of available evidence without duplicating business logic or creating new semantics.
+
+## Related Documents
+
+- [[PHASE_5.3_FINAL_HARDENING_REPORT]]
+- [[PHASE_5.3_FINAL_CONTRACT_AUDIT]]
+- [[PHASE_5.3_RESEARCH]]

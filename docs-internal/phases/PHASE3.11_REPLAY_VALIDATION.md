@@ -21,3 +21,7 @@ Serialization round-trip verified for all collectors via existing test suites.
 - `git diff --check`: Passed.
 
 PHASE 3.11 REPLAY VALIDATION COMPLETE
+
+## Related Documents
+
+- [[PHASE3.11_REPORT]]

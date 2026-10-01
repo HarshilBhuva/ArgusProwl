@@ -343,3 +343,7 @@ The following are explicitly **out of scope** for Phase 5.1.5 and remain deferre
 ---
 
 PHASE 5.1.4 BASELINE ARCHITECTURE FINALIZED — READY FOR IMPLEMENTATION
+
+## Related Documents
+
+- [[Architecture]]

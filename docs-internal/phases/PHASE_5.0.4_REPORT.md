@@ -742,3 +742,9 @@ None. All changes are additive to existing files.
 ---
 
 PHASE 5.0.4 ARCHITECTURE COMPLETE — READY FOR REVIEW
+
+## Related Documents
+
+- [[Architecture]]
+- [[CURRENT_STATE]]
+- [[ARCHITECTURE_GUARDRAILS]]

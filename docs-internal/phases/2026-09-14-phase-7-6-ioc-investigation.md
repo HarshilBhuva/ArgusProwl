@@ -253,3 +253,14 @@ Phase 7.6 IOC Investigation is complete and meets all acceptance criteria:
 **Report Date**: 2026-09-14
 **Phase**: 7.6 (Hardening Complete)
 **Status**: ACCEPTED
+
+## Related Documents
+
+- [[Architecture]]
+- [[2026-09-24-build-context-graph-script]]
+- [[2026-09-22-benign-traffic-simulator]]
+- [[2026-09-13-phase75-entities-api-fix]]
+- [[2026-09-11-phase-7-4-investigation-timeline]]
+- [[2026-09-23-evaluate-jitter-boundary-patch]]
+- [[2026-09-12-api-local-first-default-hardening]]
+- [[2026-09-13-one-command-local-startup]]

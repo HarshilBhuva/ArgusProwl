@@ -550,3 +550,10 @@ The minimal architecture that best fits the repository is:
 This design is consistent with the codebase, respects the existing severity and priority model, preserves replay/live parity, and remains bounded enough to be implemented in a small, testable sub-phase without overengineering the product.
 
 This is the correct scope for the next implementation step: a small operational alert workflow layer, not a full SOC platform.
+
+## Related Documents
+
+- [[Architecture]]
+- [[PHASE4.7.5A_REPORT]]
+- [[PHASE4.7.5C_REPORT]]
+- [[PHASE4.7.5B_REPORT]]

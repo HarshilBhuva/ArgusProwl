@@ -987,3 +987,9 @@ Phase 4.7 establishes the architecture for converting behavioral detections into
 **Risk Level**: Medium. Refactoring is localized to DecisionEngine and Alert model; core detection and temporal logic unchanged. Backward compatibility maintained.
 
 **Next Phase**: Phase 4.7 implementation follows this architecture recommendation. Post-implementation, Phase 4.8 can address Security Onion integration, asset importance modeling, and external TI system hookup.
+
+## Related Documents
+
+- [[Architecture]]
+- [[ARCHITECTURE_GUARDRAILS]]
+- [[DETECTION_DESIGN]]

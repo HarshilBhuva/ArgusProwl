@@ -389,3 +389,8 @@ Phase 4.8.4 successfully implements replay integration with evaluation isolation
 - ✅ Requires minimal code changes (1 file, +40 lines)
 
 **PHASE 4.8.4 IMPLEMENTATION COMPLETE — STOP FOR REVIEW**
+
+## Related Documents
+
+- [[Architecture]]
+- [[PHASE4.8.4_RESEARCH]]

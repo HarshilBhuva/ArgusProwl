@@ -296,3 +296,9 @@ All 5 collectors now use the direct normalized-event queue pattern:
 *Final Cleanup: Phase 4.2S*
 *Validation: All checks passing*
 *Net Reduction: -207 lines*
+
+## Related Documents
+
+- [[PHASE4.2S_REPORT]]
+- [[Architecture]]
+- [[PHASE4.2R_REPORT]]

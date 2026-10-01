@@ -70,3 +70,7 @@ Application code was modified: new module
 `app/feature_engineering/tls_flow_extractor.py`, new script
 `scripts/train_c2_model.py`, and dependency additions in `pyproject.toml`.
 No existing detection, ingestion, or pipeline code was changed.
+
+## Related Documents
+
+- [[PHASE2_IMPLEMENTATION]]

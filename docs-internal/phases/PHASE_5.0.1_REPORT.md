@@ -904,3 +904,8 @@ Phase 5.0.1 architecture assessment is complete. The Threat Hunter codebase prov
 **Chosen approach:** Minimal first primitive (first-seen detection) with bounded entity profiles, following existing architectural patterns and constraints.
 
 **PHASE 5.0.1 ARCHITECTURE COMPLETE — READY FOR REVIEW**
+
+## Related Documents
+
+- [[Architecture]]
+- [[PHASE_5.0.2_REPORT]]

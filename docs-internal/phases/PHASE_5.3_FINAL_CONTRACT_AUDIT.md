@@ -191,3 +191,9 @@ git diff --check: No whitespace errors
 - [x] Programming errors still propagate
 - [x] Partial-context behavior is tested
 - [x] Full validation passes
+
+## Related Documents
+
+- [[PHASE_5.3_REPORT]]
+- [[PHASE_5.3_FINAL_HARDENING_REPORT]]
+- [[PHASE_5.3_RESEARCH]]

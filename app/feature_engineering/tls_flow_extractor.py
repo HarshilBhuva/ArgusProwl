@@ -96,7 +96,7 @@ class TLSFlowFeatureExtractor:
         if start_time is not None and end_time is not None:
             fmt_start = start_time.strftime("%Y-%m-%d %H:%M:%S.%f") if hasattr(start_time, "strftime") else str(start_time)
             fmt_end = end_time.strftime("%Y-%m-%d %H:%M:%S.%f") if hasattr(end_time, "strftime") else str(end_time)
-            where_clause = f"WHERE ts >= toDateTime64('{fmt_start}', 6) AND ts <= toDateTime64('{fmt_end}', 6)"
+            where_clause = f"WHERE ts >= toDateTime64('{fmt_start}', 6, 'UTC') AND ts <= toDateTime64('{fmt_end}', 6, 'UTC')"
         else:
             where_clause = f"WHERE ts >= now64(6) - INTERVAL {int(time_window_minutes)} MINUTE"
 

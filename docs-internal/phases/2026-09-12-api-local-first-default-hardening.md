@@ -107,3 +107,14 @@ The API is now local-first by default:
 - Vite proxy (`/api` → `http://127.0.0.1:8080`) is already in place
 - All 2408 tests pass
 - End-to-end frontend → proxy → API connectivity verified
+
+## Related Documents
+
+- [[2026-09-24-build-context-graph-script]]
+- [[2026-09-22-benign-traffic-simulator]]
+- [[2026-09-13-phase75-entities-api-fix]]
+- [[2026-09-11-phase-7-4-investigation-timeline]]
+- [[2026-09-23-evaluate-jitter-boundary-patch]]
+- [[2026-09-13-one-command-local-startup]]
+- [[2026-09-13-phase75-rules-api-contract]]
+- [[2026-09-10-phase-7-3-entity-investigation-architecture]]

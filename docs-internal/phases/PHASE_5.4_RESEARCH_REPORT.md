@@ -612,3 +612,10 @@ Final Security / Production Hardening
 **RESEARCH ONLY.**
 
 Do not implement Phase 5.4 until the research report has been reviewed and explicitly approved.
+
+## Related Documents
+
+- [[Architecture]]
+- [[PHASE_5.4_ARCHITECTURE_GATE]]
+- [[PHASE_5.4_FINAL_ARCHITECTURE_GATE]]
+- [[CURRENT_STATE]]

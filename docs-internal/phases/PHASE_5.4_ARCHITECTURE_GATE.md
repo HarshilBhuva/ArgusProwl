@@ -704,3 +704,9 @@ Phase 5.4 (Persistent Alert Storage Foundation) is:
 **ARCHITECTURE GATE COMPLETE.**
 
 Do not begin implementation until this report is reviewed and approved.
+
+## Related Documents
+
+- [[Architecture]]
+- [[PHASE_5.4_RESEARCH_REPORT]]
+- [[PHASE_5.4_FINAL_ARCHITECTURE_GATE]]

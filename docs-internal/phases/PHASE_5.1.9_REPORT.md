@@ -240,3 +240,7 @@ The candidate selection of **Analyst Annotations / Contextual Metadata** is acce
 Do NOT implement the previously proposed contract yet.
 
 First harden the security and audit semantics of analyst-provided information, then implement the smallest safe version.
+
+## Related Documents
+
+- [[CURRENT_STATE]]

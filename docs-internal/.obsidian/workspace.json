@@ -4,17 +4,21 @@
     "type": "split",
     "children": [
       {
-        "id": "808d89631e3f6510",
+        "id": "45fe99726549cae2",
         "type": "tabs",
         "children": [
           {
-            "id": "b2e1e75699e0c084",
+            "id": "37dd9ae8cdad54c7",
             "type": "leaf",
             "state": {
-              "type": "graph",
-              "state": {},
-              "icon": "lucide-git-fork",
-              "title": "Graph view"
+              "type": "markdown",
+              "state": {
+                "file": "DRaft.md",
+                "mode": "source",
+                "source": false
+              },
+              "icon": "lucide-file",
+              "title": "DRaft"
             }
           }
         ]
@@ -51,7 +55,7 @@
             "state": {
               "type": "search",
               "state": {
-                "query": "",
+                "query": "path:/home/arch/Desktop/SEM5/AWT/CSE/Unit5/notes.md",
                 "matchingCase": false,
                 "explainSearch": false,
                 "collapseAll": false,
@@ -181,8 +185,20 @@
       "bases:Create new base": false
     }
   },
-  "active": "b2e1e75699e0c084",
+  "active": "37dd9ae8cdad54c7",
   "lastOpenFiles": [
+    "DRaft.md",
+    "phases/2026-09-12-api-local-first-default-hardening.md",
+    "phases/2026-09-12-api-runtime-connection-diagnosis.md",
+    "phases/2026-09-11-phase-7-2-fix-and-phase-7-3-audit.md",
+    "phases/2026-09-10-lifecycle-failure-consistency-hardening.md",
+    "Architecture.md",
+    "ARCHITECTURE_GUARDRAILS.md",
+    "phases/2026-09-16-incident-management-api.md",
+    "phases/2026-09-13-phase75-rules-api-contract.md",
+    "phases/2026-09-10-phase72-lifecycle-durability.md",
+    "REPLAY_GUIDELINES.md",
+    "tls-flow-extractor-c2-training.md",
     "phases/2026-09-24-build-context-graph-script.md",
     "app/collectors/zeek/parser.py.md",
     "app/collectors/zeek",

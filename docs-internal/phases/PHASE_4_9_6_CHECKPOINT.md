@@ -223,3 +223,10 @@ Phase 4.9.6 is complete. The minimal cross-detector correlation primitive is imp
 ---
 
 **PHASE 4.9.6 FINAL SEMANTIC AUDIT COMPLETE — READY FOR REVIEW**
+
+## Related Documents
+
+- [[Architecture]]
+- [[PHASE_4_9_4_CHECKPOINT]]
+- [[PHASE_4_9_2_CHECKPOINT]]
+- [[PHASE_4_9_5_CHECKPOINT]]

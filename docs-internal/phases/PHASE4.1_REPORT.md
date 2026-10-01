@@ -215,3 +215,7 @@ No unresolved Phase 4.1 blockers remain.
 All Phase 4.1 acceptance criteria are met.
 
 **PHASE 4.1 STATUS: READY FOR ACCEPTANCE**
+
+## Related Documents
+
+- [[Architecture]]

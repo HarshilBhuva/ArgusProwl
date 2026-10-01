@@ -57,3 +57,11 @@ The existing acceptance test suite `tests/test_phase46d_c2_intelligence_acceptan
 
 ## 13. Architectural Limitation
 The `ContextualAssessment` is currently generated but not yet fully utilized by the `DecisionEngine` for alert synthesis. This is a deliberate choice to maintain stability and backward compatibility until a future phase.
+
+## Related Documents
+
+- [[PHASE4.6A_REPORT]]
+- [[PHASE4.6C_REPORT]]
+- [[PHASE4.6_RESEARCH]]
+- [[PHASE4.6D_REPORT]]
+- [[PHASE4.6B_REPORT]]

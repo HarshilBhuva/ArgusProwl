@@ -258,3 +258,7 @@ This builds directly on the persistence layer without changing any decision logi
 ---
 
 PHASE 5.1.8 BOUNDED PERSISTENCE COMPLETE — READY FOR REVIEW
+
+## Related Documents
+
+- [[CURRENT_STATE]]

@@ -25,6 +25,7 @@ dependencies = [
     "numpy>=2.0",
     "scikit-learn>=1.5",
     "joblib>=1.4",
+    "networkx>=3.7",
 ]
 
 [project.optional-dependencies]

@@ -342,3 +342,7 @@ git diff --check
 The capability is ready for implementation in Phase 5.1.1 with clear boundaries, bounded state, and comprehensive test coverage.
 
 PHASE 5.1 RESEARCH AND ARCHITECTURE COMPLETE — READY FOR REVIEW
+
+## Related Documents
+
+- [[Architecture]]

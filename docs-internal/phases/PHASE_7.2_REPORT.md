@@ -81,3 +81,7 @@ Do not rerun the entire historical suite merely to establish a baseline.
 * Do not modify the frontend unless a backend contract change requires a minimal type/client adjustment.
 * Do not add annotations, InvestigationContext APIs, authentication/RBAC, suppression, ATT&CK mapping logic, or Phase 7.3 functionality.
 * Do not perform unrelated cleanup.
+
+## Related Documents
+
+- [[Architecture]]

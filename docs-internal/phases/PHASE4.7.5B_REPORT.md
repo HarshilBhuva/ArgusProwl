@@ -254,3 +254,9 @@ Phase 4.7.5B delivers only:
 - Deduplication invariance
 
 No providers were modified. No database was added. No new lifecycle states were created.
+
+## Related Documents
+
+- [[PHASE4.7.5A_REPORT]]
+- [[PHASE4.7.5_RESEARCH]]
+- [[PHASE4.7.5C_REPORT]]

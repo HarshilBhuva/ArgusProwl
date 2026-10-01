@@ -200,3 +200,7 @@ confidence = clamp(confidence, 0.0, 1.0)
 
 All 35 acceptance criteria have been verified with complete test coverage. The scoring model accurately distinguishes benign periodic traffic from suspicious C2 beaconing while preserving host boundaries and system performance.
 
+## Related Documents
+
+- [[Architecture]]
+- [[PHASE4.5A_REPORT]]

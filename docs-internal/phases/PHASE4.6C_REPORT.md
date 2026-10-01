@@ -138,3 +138,12 @@ were introduced in Phase 4.6C.
 
 ## 9. Phase 4.6D Integration Plan
 In **Phase 4.6D**, the `EvidenceFusionEngine` will be validated end-to-end via an offline acceptance test suite demonstrating the full telemetry ingestion $\to$ normalization $\to$ beaconing detection $\to$ prevalence tracking $\to$ threat intel lookup $\to$ evidence fusion $\to$ explainable assessment workflow.
+
+## Related Documents
+
+- [[Architecture]]
+- [[PHASE4.6D_HARDENING_REPORT]]
+- [[PHASE4.6A_REPORT]]
+- [[PHASE4.6_RESEARCH]]
+- [[PHASE4.6D_REPORT]]
+- [[PHASE4.6B_REPORT]]

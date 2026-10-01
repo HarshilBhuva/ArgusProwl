@@ -170,3 +170,9 @@ Phase 4.7.7 research complete.
 No production implementation performed.
 Recommended next implementation phase: Phase 4.7.7 Implementation (Queue Saturation Observability & Replay Isolation).
 STOP.
+
+## Related Documents
+
+- [[Architecture]]
+- [[PHASE4.7.7_REPORT]]
+- [[CURRENT_STATE]]

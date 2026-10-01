@@ -101,3 +101,7 @@ min_observations: int = 1,
 - **Tests Added:** 0
 - **Total Tests:** 538
 - **Validation:** All checks passing
+
+## Related Documents
+
+- [[Architecture]]

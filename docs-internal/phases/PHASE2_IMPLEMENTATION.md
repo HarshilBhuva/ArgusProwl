@@ -343,3 +343,8 @@ The platform is now ready for:
 - Rule development and tuning
 - Integration with external systems
 - Continuous enhancement and scaling
+
+## Related Documents
+
+- [[Architecture]]
+- [[tls-flow-extractor-c2-training]]

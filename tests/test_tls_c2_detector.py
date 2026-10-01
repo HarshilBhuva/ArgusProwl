@@ -56,6 +56,8 @@ class _RecordingExtractor:
         self,
         client: object,
         time_window_minutes: int = 60,
+        start_time: object = None,
+        end_time: object = None,
     ) -> pd.DataFrame:
         self.calls.append((client, time_window_minutes))
         benign = _feature_row(_BENIGN_IP, connection_count=4, delta_t_cv=1.8, has_sni=1)
@@ -84,6 +86,8 @@ def _feature_row(
         "delta_t_cv": delta_t_cv,
         "has_sni": has_sni,
         "is_tls13": 1,
+        "sni_entropy": 0.0,
+        "ja3_homogeneity": 1.0,
     }
 
 

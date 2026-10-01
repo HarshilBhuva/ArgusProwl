@@ -375,3 +375,8 @@ All required contracts are implemented correctly:
 ---
 
 *Phase 5.2 Final Verification Complete — 2026-09-05*
+
+## Related Documents
+
+- [[PHASE_5.2_HARDENING_REVIEW]]
+- [[PHASE_5.2_REPORT]]

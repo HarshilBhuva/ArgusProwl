@@ -89,3 +89,7 @@ No unsafe parsing mechanisms (e.g., `eval()`, `exec()`) were introduced. Raw tel
 No shared normalization helper was introduced because the audited semantics are not sufficiently identical.
 
 PHASE 3.9 STATUS: READY FOR ACCEPTANCE
+
+## Related Documents
+
+- [[Architecture]]

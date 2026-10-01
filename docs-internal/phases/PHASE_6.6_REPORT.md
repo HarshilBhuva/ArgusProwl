@@ -398,3 +398,8 @@ Phase 6.6 implements deterministic ATT&CK replay semantics with:
 7. **Deterministic behavior**: No network, wall-clock, or random dependencies
 
 **All 2263 tests pass. Phase 6 is complete.**
+
+## Related Documents
+
+- [[Architecture]]
+- [[CURRENT_STATE]]

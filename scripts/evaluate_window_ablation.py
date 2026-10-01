@@ -27,6 +27,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from app.detection.detectors.tls_c2_detector import TLSC2Detector  # noqa: E402
+from scripts.simulate_preflight import preflight_check  # noqa: E402
 
 logging.basicConfig(
     level=logging.INFO,
@@ -76,6 +77,8 @@ def _parse_target_ip(target: str) -> str:
     return target_clean
 
 
+
+
 def _parse_args() -> argparse.Namespace:
     """Parse command-line arguments."""
     parser = argparse.ArgumentParser(
@@ -84,8 +87,8 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--target",
         type=str,
-        default="1.1.1.1",
-        help="Target destination IP to analyze (default: 1.1.1.1)",
+        default="127.0.0.1",
+        help="Target destination IP to analyze (default: 127.0.0.1)",
     )
     parser.add_argument(
         "--windows",
@@ -114,6 +117,14 @@ def main() -> None:
         sys.exit(1)
 
     client = ClickHouseJSONClient(url=args.ch_url)
+
+    if not preflight_check(client, target_ip, timeout=60):
+        logger.error(
+            "Pre-flight check failed: no ClickHouse data for %s. "
+            "Run simulate_c2_beacon.py first, then re-run.",
+            target_ip,
+        )
+        sys.exit(1)
 
     table_rows: list[dict[str, Any]] = []
 

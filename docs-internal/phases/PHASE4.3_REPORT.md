@@ -501,3 +501,7 @@ def get_stats(self) -> dict[str, Any]:
 *Phase: 4.3 — Temporal Detection Engine*
 *Validation: All checks passing*
 *Tests: 517 passed*
+
+## Related Documents
+
+- [[Architecture]]

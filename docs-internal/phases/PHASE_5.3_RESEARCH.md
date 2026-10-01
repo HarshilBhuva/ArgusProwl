@@ -684,3 +684,10 @@ incident = investigation_service.get_incident_for_entity("host:server01:*")
 ---
 
 *Phase 5.3 Research Complete — 2026-09-05*
+
+## Related Documents
+
+- [[PHASE_5.3_REPORT]]
+- [[Architecture]]
+- [[PHASE_5.3_FINAL_HARDENING_REPORT]]
+- [[PHASE_5.3_FINAL_CONTRACT_AUDIT]]

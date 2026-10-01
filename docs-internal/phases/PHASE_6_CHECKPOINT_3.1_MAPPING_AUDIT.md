@@ -1401,3 +1401,10 @@ Alert (created, immutable core fields)
 - [x] Final mapping table produced
 
 **Checkpoint complete. Awaiting review.**
+
+## Related Documents
+
+- [[PHASE_6_CHECKPOINT_4_ATTCK_ARCHITECTURE]]
+- [[Architecture]]
+- [[PHASE_6_CHECKPOINT_5_REPORT]]
+- [[PHASE_6_CHECKPOINT_5_CORRECTED_REPORT]]

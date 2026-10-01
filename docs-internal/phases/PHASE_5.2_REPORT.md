@@ -250,3 +250,9 @@ Once the core annotation infrastructure is validated, consider extending support
 - Optional label/category system (with strict decision isolation)
 
 PHASE 5.2 ANALYST CONTEXT IMPLEMENTATION COMPLETE — READY FOR REVIEW
+
+## Related Documents
+
+- [[Architecture]]
+- [[PHASE_5.2_HARDENING_REVIEW]]
+- [[PHASE_5.2_FINAL_VERIFICATION]]

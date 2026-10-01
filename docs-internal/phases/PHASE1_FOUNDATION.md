@@ -44,3 +44,7 @@ Collector -> Parser -> Event -> Normalizer -> NormalizedEvent
 ## Operational notes
 
 Use `python main.py validate-config`, `python main.py health`, and `python main.py start`. `run` remains an alias for compatibility. The Phase 1 `start` command initializes the foundation and exits because no long-running collector is registered yet; a future collector host will own the blocking service loop and signal handling rather than putting that logic in `main.py`.
+
+## Related Documents
+
+- [[Architecture]]
