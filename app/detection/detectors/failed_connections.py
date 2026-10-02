@@ -4,6 +4,8 @@ Detects high rates of failed connection attempts indicating potential
 brute force or reconnaissance activity.
 """
 
+from typing import Any
+
 from app.constants.severity import Severity
 from app.detection.base_detector import BaseDetector
 from app.feature_engineering.feature_vector import FeatureVector
