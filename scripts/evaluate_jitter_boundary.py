@@ -62,19 +62,45 @@ class ClickHouseJSONClient:
         self.base_url = url
 
     def query(self, sql: str) -> list[dict[str, Any]]:
-        """POST a query to ClickHouse HTTP port and return parsed JSON rows."""
+        """POST a query to ClickHouse HTTP port and return parsed JSON rows.
+
+        Includes retry logic and GET fallback to handle transient CI issues
+        where POST requests occasionally return 404.
+        """
         params = {
             'database': self.database,
             'default_format': 'JSONEachRow'
         }
         url = f"{self.base_url}/?{urllib.parse.urlencode(params)}"
-        req = urllib.request.Request(url, data=sql.encode('utf-8'), method='POST')
-        try:
-            with urllib.request.urlopen(req, timeout=30) as response:
-                body = response.read().decode('utf-8')
-                return [json.loads(line) for line in body.splitlines() if line.strip()]
-        except Exception as e:
-            raise RuntimeError(f"ClickHouse query failed: {e}")
+        sql_bytes = sql.encode('utf-8')
+        max_retries = 3
+
+        for attempt in range(1, max_retries + 1):
+            try:
+                # Try POST first
+                req = urllib.request.Request(url, data=sql_bytes, method='POST')
+                with urllib.request.urlopen(req, timeout=30) as response:
+                    body = response.read().decode('utf-8')
+                    return [json.loads(line) for line in body.splitlines() if line.strip()]
+            except urllib.error.HTTPError as e:
+                if e.code == 404 and attempt < max_retries:
+                    # 404 is transient in CI, retry with GET fallback
+                    try:
+                        get_url = f"{self.base_url}/?{urllib.parse.urlencode(params)}&query={urllib.parse.quote(sql)}"
+                        with urllib.request.urlopen(get_url, timeout=30) as response:
+                            body = response.read().decode('utf-8')
+                            return [json.loads(line) for line in body.splitlines() if line.strip()]
+                    except Exception:
+                        pass  # Fall through to next retry attempt
+                elif e.code == 404:
+                    raise RuntimeError(f"ClickHouse query failed: HTTP 404 after {max_retries} attempts")
+                else:
+                    raise RuntimeError(f"ClickHouse query failed: HTTP {e.code}: {e.read().decode()[:200]}")
+            except Exception as e:
+                if attempt == max_retries:
+                    raise RuntimeError(f"ClickHouse query failed: {e}")
+                # Retry on transient errors (network timeouts, etc.)
+                time.sleep(0.5)
 
 
 # ---------------------------------------------------------------------------
