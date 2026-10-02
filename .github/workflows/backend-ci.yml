@@ -1,0 +1,93 @@
+name: Backend CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "tests/**"
+      - "main.py"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/backend-ci.yml"
+  pull_request:
+    paths:
+      - "app/**"
+      - "tests/**"
+      - "main.py"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/backend-ci.yml"
+  workflow_dispatch: {}
+
+concurrency:
+  group: backend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+        with:
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+
+      # Adjust if the project targets a different interpreter — check pyproject.toml's
+      # [project] requires-python. __pycache__ filenames in the tree show cpython-314.
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Install dependencies
+        run: uv sync --frozen --all-extras
+
+      - name: Compile check
+        run: uv run python -m compileall -q app tests main.py
+
+      # Optional: uncomment once a lint tool is confirmed in pyproject.toml ([tool.ruff] etc).
+      # - name: Lint (ruff)
+      #   run: uv run ruff check app tests main.py
+
+      - name: Run full test suite
+        run: uv run pytest -q --maxfail=1
+
+      - name: Validate config (no external services)
+        run: uv run python main.py validate-config
+        continue-on-error: true # remove once confirmed this doesn't require live DB/ClickHouse
+
+  # Opt-in: exercises the real docker-compose stack (Zeek/Vector/ClickHouse/Postgres/Redis).
+  # Slower and more prone to environmental flakiness than unit tests, so it's kept out of the
+  # default PR gate and only runs on manual dispatch or a nightly schedule (add a `schedule:`
+  # trigger above if you want this automatic).
+  integration:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --frozen --all-extras
+
+      - name: Start stack
+        run: docker compose up -d --wait
+
+      - name: Health check
+        run: uv run python main.py health
+
+      - name: Tear down
+        if: always()
+        run: docker compose down -v
