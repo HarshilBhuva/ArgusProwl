@@ -63,13 +63,12 @@ class ClickHouseJSONClient:
 
     def query(self, sql: str) -> list[dict[str, Any]]:
         """POST a query to ClickHouse HTTP port and return parsed JSON rows."""
-        url = f"{self.base_url}/"
-        data = urllib.parse.urlencode({
-            'query': sql,
+        params = {
             'database': self.database,
             'default_format': 'JSONEachRow'
-        }).encode('utf-8')
-        req = urllib.request.Request(url, data=data, method='POST')
+        }
+        url = f"{self.base_url}/?{urllib.parse.urlencode(params)}"
+        req = urllib.request.Request(url, data=sql.encode('utf-8'), method='POST')
         try:
             with urllib.request.urlopen(req, timeout=30) as response:
                 body = response.read().decode('utf-8')
