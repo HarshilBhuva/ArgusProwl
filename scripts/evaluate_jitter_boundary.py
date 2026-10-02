@@ -22,6 +22,7 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
@@ -58,18 +59,18 @@ class ClickHouseJSONClient:
 
     def __init__(self, url: str = _DEFAULT_CH_URL, database: str = "argusprowl") -> None:
         self.database = database
-        self.url = f"{url}/?default_format=JSONEachRow&database={database}"
+        self.base_url = url
 
     def query(self, sql: str) -> list[dict[str, Any]]:
-        """POST a query to ClickHouse HTTP port and return parsed JSON rows."""
-        req = urllib.request.Request(
-            self.url,
-            data=sql.encode("utf-8"),
-            headers={"Content-Type": "application/x-www-form-urlencoded"},
-            method="POST",
-        )
+        """GET a query from ClickHouse HTTP port and return parsed JSON rows."""
+        params = urllib.parse.urlencode({
+            "query": sql,
+            "default_format": "JSONEachRow",
+            "database": self.database,
+        })
+        url = f"{self.base_url}/?{params}"
         try:
-            with urllib.request.urlopen(req, timeout=15.0) as response:
+            with urllib.request.urlopen(url, timeout=15.0) as response:
                 content = response.read().decode("utf-8")
                 results: list[dict[str, Any]] = []
                 for line in content.strip().split("\n"):
@@ -77,7 +78,7 @@ class ClickHouseJSONClient:
                         results.append(json.loads(line))
                 return results
         except urllib.error.URLError as exc:
-            logger.error("Failed to connect to ClickHouse at %s: %s", self.url, exc)
+            logger.error("Failed to connect to ClickHouse at %s: %s", url, exc)
             return []
         except Exception as exc:
             logger.error("Query error: %s", exc)
