@@ -114,3 +114,5 @@ pack_for_chatgpt.py
 graphify-out/
 # Sliver binaries
 sliver_payloads/
+#TQH-C2
+TQH-C2/

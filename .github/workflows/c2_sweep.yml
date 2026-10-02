@@ -1,0 +1,58 @@
+name: C2 Jitter Sweep
+
+on:
+  workflow_dispatch: {}
+
+concurrency:
+  group: c2-sweep
+  cancel-in-progress: false
+
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        interval: [5, 15, 30]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Create virtual environment and install dependencies
+        run: |
+          python -m venv .venv
+          . .venv/bin/activate
+          pip install -r requirements.txt
+
+      - name: Start data pipeline services
+        run: |
+          docker compose up -d clickhouse zeek vector
+
+      - name: Wait for ClickHouse to initialize
+        run: sleep 15
+
+      - name: Run jitter boundary sweep
+        run: |
+          . .venv/bin/activate
+          python scripts/evaluate_jitter_boundary.py --intervals ${{ matrix.interval }} --count 40
+
+      - name: Upload sweep results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sweep-results-${{ matrix.interval }}s
+          path: runs/*.jsonl
+          retention-days: 5
+
+      - name: Tear down services
+        if: always()
+        run: docker compose down -v

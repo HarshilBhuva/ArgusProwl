@@ -5,7 +5,7 @@ from sklearn.ensemble import RandomForestClassifier
 from app.feature_engineering.tls_flow_extractor import FEATURE_COLUMNS
 
 np.random.seed(42)
-n_synthetic = 1000
+n_synthetic = 5000
 
 # 1. Malicious C2 (Perfect fingerprint, low CV)
 malicious = pd.DataFrame({
@@ -16,14 +16,16 @@ malicious = pd.DataFrame({
     "avg_resp_bytes": np.random.normal(450, 50, n_synthetic),
     "byte_ratio": np.random.normal(0.33, 0.05, n_synthetic),
     "delta_t_mean": np.random.uniform(5.0, 60.0, n_synthetic),
-    "delta_t_std": np.zeros(n_synthetic),
-    "delta_t_cv": np.random.uniform(0.0, 0.6, n_synthetic),
     "has_sni": np.zeros(n_synthetic),
     "is_tls13": np.ones(n_synthetic),
     "sni_entropy": np.zeros(n_synthetic),
     "ja3_homogeneity": np.ones(n_synthetic),
     "label": np.ones(n_synthetic) # 1 = Malicious
 })
+
+# Expand malicious CV to cover realistic physical network/OS noise floor (CV <= 0.25)
+malicious["delta_t_cv"] = np.random.uniform(0.0, 0.25, n_synthetic)
+malicious["delta_t_std"] = malicious["delta_t_cv"] * malicious["delta_t_mean"]
 
 # 2. General Benign Traffic (Normal fingerprint, high CV)
 benign_general = malicious.copy()
