@@ -21,6 +21,8 @@ import re
 import subprocess
 import sys
 import time
+import urllib.error
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -52,32 +54,30 @@ _THRESHOLDS = (0.75, 0.85)
 # ---------------------------------------------------------------------------
 
 class ClickHouseJSONClient:
-    """Lightweight ClickHouse client that returns JSONEachRow using the local binary."""
+    """Lightweight ClickHouse HTTP client that returns JSONEachRow via urllib."""
 
     def __init__(self, url: str = _DEFAULT_CH_URL, database: str = "argusprowl") -> None:
-        # Keep signature for compatibility, but use local binary
         self.database = database
-        self.binary = "/usr/local/bin/clickhouse"
+        self.url = f"{url}/?default_format=JSONEachRow&database={database}"
 
     def query(self, sql: str) -> list[dict[str, Any]]:
-        import subprocess
-
-        cmd = [
-            self.binary,
-            "client",
-            "--database", self.database,
-            "--format", "JSONEachRow",
-            "--query", sql
-        ]
+        """POST a query to ClickHouse HTTP port and return parsed JSON rows."""
+        req = urllib.request.Request(
+            self.url,
+            data=sql.encode("utf-8"),
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+            method="POST",
+        )
         try:
-            result = subprocess.run(cmd, capture_output=True, text=True, check=True)
-            results = []
-            for line in result.stdout.strip().split("\n"):
-                if line.strip():
-                    results.append(json.loads(line))
-            return results
-        except subprocess.CalledProcessError as e:
-            logger.error("ClickHouse connection failed (via binary): %s", e.stderr)
+            with urllib.request.urlopen(req, timeout=15.0) as response:
+                content = response.read().decode("utf-8")
+                results: list[dict[str, Any]] = []
+                for line in content.strip().split("\n"):
+                    if line.strip():
+                        results.append(json.loads(line))
+                return results
+        except urllib.error.URLError as exc:
+            logger.error("Failed to connect to ClickHouse at %s: %s", self.url, exc)
             return []
         except Exception as exc:
             logger.error("Query error: %s", exc)
@@ -225,6 +225,12 @@ def _parse_args() -> argparse.Namespace:
         help="Detector lookback window in minutes (default: 60)",
     )
     parser.add_argument(
+        "--ch-url",
+        type=str,
+        default=_DEFAULT_CH_URL,
+        help=f"ClickHouse HTTP URL (default: {_DEFAULT_CH_URL})",
+    )
+    parser.add_argument(
         "--log-level",
         type=str,
         default="INFO",
@@ -251,7 +257,7 @@ def main() -> None:
     output_path = Path(args.output)
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
-    client = ClickHouseJSONClient()
+    client = ClickHouseJSONClient(url=args.ch_url)
     detector = TLSC2Detector(probability_threshold=0.85, lookback_minutes=args.lookback)
 
     import re as _re
