@@ -22,6 +22,7 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
@@ -62,22 +63,19 @@ class ClickHouseJSONClient:
 
     def query(self, sql: str) -> list[dict[str, Any]]:
         """POST a query to ClickHouse HTTP port and return parsed JSON rows."""
-        url = f"{self.base_url}/?database={self.database}&default_format=JSONEachRow"
-        req = urllib.request.Request(url, data=sql.encode("utf-8"), method="POST")
+        url = f"{self.base_url}/"
+        data = urllib.parse.urlencode({
+            'query': sql,
+            'database': self.database,
+            'default_format': 'JSONEachRow'
+        }).encode('utf-8')
+        req = urllib.request.Request(url, data=data, method='POST')
         try:
-            with urllib.request.urlopen(req, timeout=15.0) as response:
-                content = response.read().decode("utf-8")
-                results: list[dict[str, Any]] = []
-                for line in content.strip().split("\n"):
-                    if line.strip():
-                        results.append(json.loads(line))
-                return results
-        except urllib.error.URLError as exc:
-            logger.error("Failed to connect to ClickHouse at %s: %s", url, exc)
-            return []
-        except Exception as exc:
-            logger.error("Query error: %s", exc)
-            return []
+            with urllib.request.urlopen(req, timeout=30) as response:
+                body = response.read().decode('utf-8')
+                return [json.loads(line) for line in body.splitlines() if line.strip()]
+        except Exception as e:
+            raise RuntimeError(f"ClickHouse query failed: {e}")
 
 
 # ---------------------------------------------------------------------------
