@@ -22,7 +22,6 @@ import subprocess
 import sys
 import time
 import urllib.error
-import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
@@ -62,15 +61,11 @@ class ClickHouseJSONClient:
         self.base_url = url
 
     def query(self, sql: str) -> list[dict[str, Any]]:
-        """GET a query from ClickHouse HTTP port and return parsed JSON rows."""
-        params = urllib.parse.urlencode({
-            "query": sql,
-            "default_format": "JSONEachRow",
-            "database": self.database,
-        })
-        url = f"{self.base_url}/?{params}"
+        """POST a query to ClickHouse HTTP port and return parsed JSON rows."""
+        url = f"{self.base_url}/?database={self.database}&default_format=JSONEachRow"
+        req = urllib.request.Request(url, data=sql.encode("utf-8"), method="POST")
         try:
-            with urllib.request.urlopen(url, timeout=15.0) as response:
+            with urllib.request.urlopen(req, timeout=15.0) as response:
                 content = response.read().decode("utf-8")
                 results: list[dict[str, Any]] = []
                 for line in content.strip().split("\n"):
