@@ -55,11 +55,11 @@ _THRESHOLDS = (0.75, 0.85)
 class ClickHouseJSONClient:
     """Lightweight ClickHouse client that returns JSONEachRow."""
 
-    def __init__(self, url: str = _DEFAULT_CH_URL) -> None:
+    def __init__(self, url: str = _DEFAULT_CH_URL, database: str = "argusprowl") -> None:
         import urllib.error
         import urllib.request
 
-        self.url = f"{url}/?default_format=JSONEachRow"
+        self.url = f"{url}/{database}/?default_format=JSONEachRow"
         self._urllib = urllib.request
         self._urllib_error = urllib.error
 
