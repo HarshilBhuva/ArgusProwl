@@ -68,3 +68,25 @@ jobs:
       - name: Tear down services
         if: always()
         run: docker compose down -v
+
+  merge-results:
+    needs: sweep
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all matrix artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: all-sweep-results
+          merge-multidegree: false
+
+      - name: Combine JSONL files
+        run: |
+          mkdir -p final-master-run
+          cat all-sweep-results/sweep-results-*/*.jsonl > final-master-run/master_jitter_sweep_results.jsonl
+
+      - name: Upload Master Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: master-jitter-sweep-dataset
+          path: final-master-run/*.jsonl
+          retention-days: 7

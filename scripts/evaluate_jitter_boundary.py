@@ -38,7 +38,7 @@ _DEFAULT_INTERVALS = [5, 15, 30]
 _DEFAULT_JITTERS = [0.0, 0.10, 0.25, 0.50, 0.75, 1.00]
 _DEFAULT_COUNT = 20
 _DEFAULT_OUTPUT = "runs/jitter_boundary_results.jsonl"
-
+_DEFAULT_CH_URL = "http://localhost:8123"
 _DEFAULT_TARGET = "https://127.0.0.1:4443"
 
 _DEFAULT_INGEST_WAIT = 8  # seconds for Zeek/Vector flush after beacon run
