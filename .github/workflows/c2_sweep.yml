@@ -33,6 +33,12 @@ jobs:
           . .venv/bin/activate
           pip install -r requirements.txt
 
+      - name: Create .env
+        run: |
+          touch .env
+          echo "ZEEK_INTERFACE=lo" >> .env
+          echo "SENSOR_NAME=github-actions-01" >> .env
+
       - name: Start data pipeline services
         run: |
           docker compose up -d clickhouse zeek vector
