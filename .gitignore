@@ -112,3 +112,5 @@ chatgpt_request.txt
 pack.sh
 pack_for_chatgpt.py
 graphify-out/
+# Sliver binaries
+sliver_payloads/
