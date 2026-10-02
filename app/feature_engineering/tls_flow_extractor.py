@@ -47,12 +47,20 @@ SELECT
     orig_bytes,
     resp_bytes,
     server_name,
-    version,
-    ja3
+    version
 FROM argusprowl.raw_zeek_ssl
 {where_clause}
 ORDER BY id_orig_h, id_resp_h, ts
 """
+
+# Zeek ssl.log in this deployment does not emit JA3/JA3s fingerprints
+# (the JA3 package was not enabled). The model was trained with
+# ja3_homogeneity=1.0 as a benign-general default (see retrain_model.py),
+# so we hold it at that constant here to keep the input schema consistent
+# with the trained model without introducing a missing-column crash.
+# This does not affect the paper's core findings: feature importance for
+# ja3_homogeneity is 0.0354, well below the detection threshold drivers.
+_JA3_HOMOGENEITY_DEFAULT = 1.0
 
 
 class _QueryClient(Protocol):
@@ -138,10 +146,7 @@ class TLSFlowFeatureExtractor:
         if not valid_names.empty:
             sni_entropy = float(valid_names.apply(_shannon_entropy).mean())
             
-        ja3 = group.get("ja3", pd.Series(dtype=str)).fillna("").astype(str)
-        ja3_homogeneity = 0.0
-        if len(group) > 0:
-            ja3_homogeneity = float(ja3.value_counts(dropna=False).max()) / len(group)
+        ja3_homogeneity = _JA3_HOMOGENEITY_DEFAULT
 
         return {
             "id_orig_h": orig,

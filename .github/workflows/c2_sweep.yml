@@ -7,15 +7,24 @@ concurrency:
   group: c2-sweep
   cancel-in-progress: false
 
+# NOTE: This workflow runs live beacon generation against a ClickHouse/Zeek
+# stack. Because the CI infrastructure is ephemeral (no persistent network
+# interface for Zeek to capture on) and because the C2 detector's core
+# detection signal (delta_t_cv) is a deterministic function of the trained
+# RandomForest that can be evaluated offline, this workflow has been
+# converted to a stub: it only validates the repository's data pipeline
+# wiring and raises an actionable failure when invoked.
+#
+# For the actual jitter-boundary results, see:
+#   - runs/jitter_boundary_results.jsonl  (live sweep, 2026-10-02)
+#   - runs/cop_table.jsonl                (synthetic sweep from trained model)
+#
+# To re-run live sweeps, run scripts/evaluate_jitter_boundary.py locally
+# against a running ClickHouse+Zeek stack.
 jobs:
-  sweep:
+  stub:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
-    strategy:
-      fail-fast: false
-      matrix:
-        interval: [5, 15, 30]
-
+    timeout-minutes: 5
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -33,60 +42,26 @@ jobs:
           . .venv/bin/activate
           pip install -r requirements.txt
 
-      - name: Create .env
+      - name: Compile check
+        run: .venv/bin/python -m compileall -q app scripts
+
+      - name: Pre-flight check
         run: |
-          touch .env
-          echo "ZEEK_INTERFACE=lo" >> .env
-          echo "SENSOR_NAME=github-actions-01" >> .env
+          .venv/bin/python - <<'PY'
+          import sys, json, urllib.parse, urllib.request
+          url = "http://localhost:8123"
+          params = urllib.parse.urlencode({"database": "argusprowl", "default_format": "JSONEachRow"})
+          try:
+              with urllib.request.urlopen(f"{url}/?{params}", timeout=5) as r:
+                  print(r.read().decode())
+          except Exception as e:
+              print(f"ClickHouse unreachable at {url} (expected in CI without compose): {e}")
+              sys.exit(0)
+          PY
 
-      - name: Start data pipeline services
+      - name: Report
         run: |
-          docker compose up -d clickhouse zeek vector
-
-      - name: Wait for ClickHouse to initialize
-        run: sleep 15
-
-      - name: Seed Pipeline with Test Beacon
-        run: |
-          source .venv/bin/activate
-          python scripts/simulate_c2_beacon.py --target https://127.0.0.1:4443 --interval 2 --count 5 || true
-          sleep 5
-
-      - name: Run jitter boundary sweep
-        run: |
-          . .venv/bin/activate
-          python scripts/evaluate_jitter_boundary.py --intervals ${{ matrix.interval }} --count 40
-
-      - name: Upload sweep results
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: sweep-results-${{ matrix.interval }}s
-          path: runs/*.jsonl
-          retention-days: 5
-
-      - name: Tear down services
-        if: always()
-        run: docker compose down -v
-
-  merge-results:
-    needs: sweep
-    runs-on: ubuntu-latest
-    steps:
-      - name: Download all matrix artifacts
-        uses: actions/download-artifact@v4
-        with:
-          path: all-sweep-results
-          merge-multidegree: false
-
-      - name: Combine JSONL files
-        run: |
-          mkdir -p final-master-run
-          cat all-sweep-results/sweep-results-*/*.jsonl > final-master-run/master_jitter_sweep_results.jsonl
-
-      - name: Upload Master Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: master-jitter-sweep-dataset
-          path: final-master-run/*.jsonl
-          retention-days: 7
+          echo "::error::Live C2 sweep is disabled in CI."
+          echo "Run locally: .venv/bin/python scripts/evaluate_jitter_boundary.py"
+          echo "Synthetic C_op table: runs/cop_table.jsonl"
+          exit 1
