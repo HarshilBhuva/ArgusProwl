@@ -4,6 +4,8 @@ Detects abnormally long-lived connections that may indicate data
 exfiltration, command-and-control, or suspicious activity.
 """
 
+from typing import Any
+
 from app.constants.severity import Severity
 from app.detection.base_detector import BaseDetector
 from app.feature_engineering.feature_vector import FeatureVector

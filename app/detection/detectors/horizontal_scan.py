@@ -4,6 +4,8 @@ Detects horizontal scanning where a source IP connects to the same port
 across multiple destination IPs.
 """
 
+from typing import Any
+
 from app.constants.severity import Severity
 from app.detection.base_detector import BaseDetector
 from app.feature_engineering.feature_vector import FeatureVector

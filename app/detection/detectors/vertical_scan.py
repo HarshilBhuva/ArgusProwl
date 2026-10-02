@@ -4,6 +4,8 @@ Detects vertical scanning where a source IP connects to multiple ports
 on a single destination IP.
 """
 
+from typing import Any
+
 from app.constants.severity import Severity
 from app.detection.base_detector import BaseDetector
 from app.feature_engineering.feature_vector import FeatureVector
