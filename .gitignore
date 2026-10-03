@@ -90,3 +90,29 @@ h
 # Misc
 .DS_Store
 context_graph.json
+
+# python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+# frontend
+frontend/node_modules/
+frontend/dist/
+frontend/playwright-report/
+frontend/test-results/
+*.tsbuildinfo
+# runtime / data / models
+/data/
+/store/
+/metadata*/
+/preprocessed_configs/
+/logs/
+/runs/
+/tmp/
+*.db
+*.pkl
+*.joblib
+.env

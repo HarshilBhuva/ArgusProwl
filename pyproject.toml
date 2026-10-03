@@ -1,8 +1,8 @@
 [project]
-name = "threat-hunter"
+name = "argusprowl"
 version = "0.1.0"
 description = "A production-grade, modular, host-based cybersecurity threat detection platform."
-readme = "docs/README.md"
+readme = "README.md"
 requires-python = ">=3.13"
 license = "MIT"
 authors = [
@@ -37,10 +37,11 @@ dev = [
 ]
 
 [project.scripts]
-threat-hunter = "main:main"
+argusprowl = "argusprowl.__main__:main"
 
 [tool.setuptools.packages.find]
-include = ["app*"]
+where = ["src"]
+include = ["argusprowl*"]
 
 [tool.ruff]
 target-version = "py313"
