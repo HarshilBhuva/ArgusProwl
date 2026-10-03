@@ -4,6 +4,14 @@
   "graph": {},
   "nodes": [
     {
+      "title": "DRaft",
+      "type": "document",
+      "status": "unknown",
+      "phase": null,
+      "path": "docs-internal/DRaft.md",
+      "id": "DRaft"
+    },
+    {
       "title": "CURRENT_STATE",
       "type": "document",
       "status": "unknown",
@@ -170,6 +178,14 @@
       "phase": "2026",
       "path": "docs-internal/phases/2026-09-12-api-local-first-default-hardening.md",
       "id": "2026-09-12-api-local-first-default-hardening"
+    },
+    {
+      "title": "2026-10-02-clickhouse-binary-query-fix",
+      "type": "document",
+      "status": "unknown",
+      "phase": "2026",
+      "path": "docs-internal/phases/2026-10-02-clickhouse-binary-query-fix.md",
+      "id": "2026-10-02-clickhouse-binary-query-fix"
     },
     {
       "title": "PHASE3.2_REPORT",
@@ -556,6 +572,14 @@
       "id": "PHASE_5.2_HARDENING_REVIEW"
     },
     {
+      "title": "2026-10-03-cop-table-p99-tail-latency",
+      "type": "document",
+      "status": "unknown",
+      "phase": "2026",
+      "path": "docs-internal/phases/2026-10-03-cop-table-p99-tail-latency.md",
+      "id": "2026-10-03-cop-table-p99-tail-latency"
+    },
+    {
       "title": "PHASE3.9_REPORT",
       "type": "document",
       "status": "unknown",
@@ -708,6 +732,14 @@
       "id": "PHASE3.11_REPORT"
     },
     {
+      "title": "2026-10-02-add-c2-sweep-merge-job",
+      "type": "document",
+      "status": "unknown",
+      "phase": "2026",
+      "path": "docs-internal/phases/2026-10-02-add-c2-sweep-merge-job.md",
+      "id": "2026-10-02-add-c2-sweep-merge-job"
+    },
+    {
       "title": "2026-09-11-phase-7-2-fix-and-phase-7-3-audit",
       "type": "document",
       "status": "unknown",
@@ -820,6 +852,14 @@
       "id": "2026-09-20-graphify-phase-7-7-refresh"
     },
     {
+      "title": "2026-10-03-c2-sweep-fix-and-cop-table",
+      "type": "document",
+      "status": "unknown",
+      "phase": "2026",
+      "path": "docs-internal/phases/2026-10-03-c2-sweep-fix-and-cop-table.md",
+      "id": "2026-10-03-c2-sweep-fix-and-cop-table"
+    },
+    {
       "title": "PHASE4.8.4_RESEARCH",
       "type": "document",
       "status": "unknown",
@@ -858,6 +898,14 @@
       "phase": "2026",
       "path": "docs-internal/phases/2026-09-14-phase-7.1-targeted-fix.md",
       "id": "2026-09-14-phase-7.1-targeted-fix"
+    },
+    {
+      "title": "2026-10-03-cop-table-real-sweep",
+      "type": "document",
+      "status": "unknown",
+      "phase": "2026",
+      "path": "docs-internal/phases/2026-10-03-cop-table-real-sweep.md",
+      "id": "2026-10-03-cop-table-real-sweep"
     },
     {
       "title": "PHASE_5.3_FINAL_CONTRACT_AUDIT",
@@ -1099,6 +1147,11 @@
   "edges": [
     {
       "relation": "REFERENCES",
+      "source": "DRaft",
+      "target": "Architecture"
+    },
+    {
+      "relation": "REFERENCES",
       "source": "CURRENT_STATE",
       "target": "Architecture"
     },
@@ -1120,11 +1173,6 @@
     {
       "relation": "REFERENCES",
       "source": "PHASE_6_CHECKPOINT_5_REPORT",
-      "target": "Architecture"
-    },
-    {
-      "relation": "REFERENCES",
-      "source": "PHASE_6_CHECKPOINT_5_REPORT",
       "target": "PHASE_6_CHECKPOINT_4_ATTCK_ARCHITECTURE"
     },
     {
@@ -1141,6 +1189,11 @@
       "relation": "REFERENCES",
       "source": "PHASE_6_CHECKPOINT_5_REPORT",
       "target": "CURRENT_STATE"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "PHASE_6_CHECKPOINT_5_REPORT",
+      "target": "Architecture"
     },
     {
       "relation": "REFERENCES",
@@ -1270,16 +1323,11 @@
     {
       "relation": "REFERENCES",
       "source": "PHASE4.8.4_REPORT",
-      "target": "Architecture"
-    },
-    {
-      "relation": "REFERENCES",
-      "source": "PHASE4.8.4_REPORT",
       "target": "PHASE4.8.4_RESEARCH"
     },
     {
       "relation": "REFERENCES",
-      "source": "2026-09-11-phase-7-4-investigation-timeline",
+      "source": "PHASE4.8.4_REPORT",
       "target": "Architecture"
     },
     {
@@ -1316,6 +1364,11 @@
       "relation": "REFERENCES",
       "source": "2026-09-11-phase-7-4-investigation-timeline",
       "target": "2026-09-13-phase75-rules-api-contract"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "2026-09-11-phase-7-4-investigation-timeline",
+      "target": "Architecture"
     },
     {
       "relation": "REFERENCES",
@@ -1434,6 +1487,46 @@
     },
     {
       "relation": "REFERENCES",
+      "source": "2026-10-02-clickhouse-binary-query-fix",
+      "target": "2026-09-24-build-context-graph-script"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "2026-10-02-clickhouse-binary-query-fix",
+      "target": "2026-09-22-benign-traffic-simulator"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "2026-10-02-clickhouse-binary-query-fix",
+      "target": "2026-09-13-phase75-entities-api-fix"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "2026-10-02-clickhouse-binary-query-fix",
+      "target": "2026-09-11-phase-7-4-investigation-timeline"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "2026-10-02-clickhouse-binary-query-fix",
+      "target": "2026-09-23-evaluate-jitter-boundary-patch"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "2026-10-02-clickhouse-binary-query-fix",
+      "target": "2026-09-12-api-local-first-default-hardening"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "2026-10-02-clickhouse-binary-query-fix",
+      "target": "2026-09-13-one-command-local-startup"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "2026-10-02-clickhouse-binary-query-fix",
+      "target": "2026-09-13-phase75-rules-api-contract"
+    },
+    {
+      "relation": "REFERENCES",
       "source": "PHASE3.10_REPORT",
       "target": "Architecture"
     },
@@ -1490,11 +1583,6 @@
     {
       "relation": "REFERENCES",
       "source": "PHASE_4_9_6_CHECKPOINT",
-      "target": "Architecture"
-    },
-    {
-      "relation": "REFERENCES",
-      "source": "PHASE_4_9_6_CHECKPOINT",
       "target": "PHASE_4_9_4_CHECKPOINT"
     },
     {
@@ -1509,13 +1597,18 @@
     },
     {
       "relation": "REFERENCES",
-      "source": "PHASE2_IMPLEMENTATION",
+      "source": "PHASE_4_9_6_CHECKPOINT",
       "target": "Architecture"
     },
     {
       "relation": "REFERENCES",
       "source": "PHASE2_IMPLEMENTATION",
       "target": "tls-flow-extractor-c2-training"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "PHASE2_IMPLEMENTATION",
+      "target": "Architecture"
     },
     {
       "relation": "REFERENCES",
@@ -1580,11 +1673,6 @@
     {
       "relation": "REFERENCES",
       "source": "PHASE_6_CHECKPOINT_4_ATTCK_ARCHITECTURE",
-      "target": "Architecture"
-    },
-    {
-      "relation": "REFERENCES",
-      "source": "PHASE_6_CHECKPOINT_4_ATTCK_ARCHITECTURE",
       "target": "PHASE_6_CHECKPOINT_5_REPORT"
     },
     {
@@ -1604,7 +1692,7 @@
     },
     {
       "relation": "REFERENCES",
-      "source": "PHASE4.7.6_REPORT",
+      "source": "PHASE_6_CHECKPOINT_4_ATTCK_ARCHITECTURE",
       "target": "Architecture"
     },
     {
@@ -1614,7 +1702,7 @@
     },
     {
       "relation": "REFERENCES",
-      "source": "PHASE3.13_ACCEPTANCE_REPORT",
+      "source": "PHASE4.7.6_REPORT",
       "target": "Architecture"
     },
     {
@@ -1624,7 +1712,7 @@
     },
     {
       "relation": "REFERENCES",
-      "source": "PHASE4.6A_REPORT",
+      "source": "PHASE3.13_ACCEPTANCE_REPORT",
       "target": "Architecture"
     },
     {
@@ -1655,6 +1743,11 @@
     {
       "relation": "REFERENCES",
       "source": "PHASE4.6A_REPORT",
+      "target": "Architecture"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "PHASE4.6A_REPORT",
       "target": "ARCHITECTURE_GUARDRAILS"
     },
     {
@@ -1675,11 +1768,6 @@
     {
       "relation": "REFERENCES",
       "source": "PHASE4.2R_REPORT",
-      "target": "Architecture"
-    },
-    {
-      "relation": "REFERENCES",
-      "source": "PHASE4.2R_REPORT",
       "target": "PHASE4.2S_REPORT"
     },
     {
@@ -1690,12 +1778,17 @@
     {
       "relation": "REFERENCES",
       "source": "PHASE4.2R_REPORT",
-      "target": "PHASE4.1_REPORT"
+      "target": "CURRENT_STATE"
     },
     {
       "relation": "REFERENCES",
       "source": "PHASE4.2R_REPORT",
-      "target": "CURRENT_STATE"
+      "target": "Architecture"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "PHASE4.2R_REPORT",
+      "target": "PHASE4.1_REPORT"
     },
     {
       "relation": "REFERENCES",
@@ -1706,11 +1799,6 @@
       "relation": "REFERENCES",
       "source": "PHASE_6.6_REPORT",
       "target": "CURRENT_STATE"
-    },
-    {
-      "relation": "REFERENCES",
-      "source": "PHASE_5.4_ARCHITECTURE_GATE",
-      "target": "Architecture"
     },
     {
       "relation": "REFERENCES",
@@ -1724,13 +1812,13 @@
     },
     {
       "relation": "REFERENCES",
-      "source": "PHASE_5.1.9_REPORT",
-      "target": "CURRENT_STATE"
+      "source": "PHASE_5.4_ARCHITECTURE_GATE",
+      "target": "Architecture"
     },
     {
       "relation": "REFERENCES",
-      "source": "PHASE4.7.7_RESEARCH",
-      "target": "Architecture"
+      "source": "PHASE_5.1.9_REPORT",
+      "target": "CURRENT_STATE"
     },
     {
       "relation": "REFERENCES",
@@ -1744,7 +1832,7 @@
     },
     {
       "relation": "REFERENCES",
-      "source": "PHASE4.5B_REPORT",
+      "source": "PHASE4.7.7_RESEARCH",
       "target": "Architecture"
     },
     {
@@ -1754,7 +1842,7 @@
     },
     {
       "relation": "REFERENCES",
-      "source": "2026-09-10-phase-7-3-entity-investigation-architecture",
+      "source": "PHASE4.5B_REPORT",
       "target": "Architecture"
     },
     {
@@ -1794,6 +1882,11 @@
     },
     {
       "relation": "REFERENCES",
+      "source": "2026-09-10-phase-7-3-entity-investigation-architecture",
+      "target": "Architecture"
+    },
+    {
+      "relation": "REFERENCES",
       "source": "PHASE4.9.1_REPORT",
       "target": "Architecture"
     },
@@ -1811,11 +1904,6 @@
       "relation": "REFERENCES",
       "source": "PHASE_4_9_4_CHECKPOINT",
       "target": "PHASE_4_9_5_CHECKPOINT"
-    },
-    {
-      "relation": "REFERENCES",
-      "source": "PHASE4.6C_REPORT",
-      "target": "Architecture"
     },
     {
       "relation": "REFERENCES",
@@ -1844,13 +1932,18 @@
     },
     {
       "relation": "REFERENCES",
-      "source": "PHASE_5.1.6_REPORT",
+      "source": "PHASE4.6C_REPORT",
       "target": "Architecture"
     },
     {
       "relation": "REFERENCES",
       "source": "PHASE_5.1.6_REPORT",
       "target": "CURRENT_STATE"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "PHASE_5.1.6_REPORT",
+      "target": "Architecture"
     },
     {
       "relation": "REFERENCES",
@@ -1870,17 +1963,22 @@
     {
       "relation": "REFERENCES",
       "source": "PHASE4.2S_REPORT",
-      "target": "Architecture"
+      "target": "PHASE4.2S_FINAL_REPORT"
     },
     {
       "relation": "REFERENCES",
       "source": "PHASE4.2S_REPORT",
-      "target": "PHASE4.2S_FINAL_REPORT"
+      "target": "Architecture"
     },
     {
       "relation": "REFERENCES",
       "source": "PHASE_5.1.4_CHECKPOINT",
       "target": "Architecture"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "PHASE4.2S_FINAL_REPORT",
+      "target": "PHASE4.2R_REPORT"
     },
     {
       "relation": "REFERENCES",
@@ -1891,11 +1989,6 @@
       "relation": "REFERENCES",
       "source": "PHASE4.2S_FINAL_REPORT",
       "target": "Architecture"
-    },
-    {
-      "relation": "REFERENCES",
-      "source": "PHASE4.2S_FINAL_REPORT",
-      "target": "PHASE4.2R_REPORT"
     },
     {
       "relation": "REFERENCES",
@@ -1915,16 +2008,6 @@
     {
       "relation": "REFERENCES",
       "source": "2026-09-12-post-7.4-capability-gap-research",
-      "target": "2026-09-11-phase-7-4-investigation-timeline"
-    },
-    {
-      "relation": "REFERENCES",
-      "source": "2026-09-12-post-7.4-capability-gap-research",
-      "target": "Architecture"
-    },
-    {
-      "relation": "REFERENCES",
-      "source": "2026-09-12-post-7.4-capability-gap-research",
       "target": "2026-09-24-build-context-graph-script"
     },
     {
@@ -1940,6 +2023,11 @@
     {
       "relation": "REFERENCES",
       "source": "2026-09-12-post-7.4-capability-gap-research",
+      "target": "2026-09-11-phase-7-4-investigation-timeline"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "2026-09-12-post-7.4-capability-gap-research",
       "target": "2026-09-23-evaluate-jitter-boundary-patch"
     },
     {
@@ -1951,6 +2039,11 @@
       "relation": "REFERENCES",
       "source": "2026-09-12-post-7.4-capability-gap-research",
       "target": "2026-09-13-one-command-local-startup"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "2026-09-12-post-7.4-capability-gap-research",
+      "target": "Architecture"
     },
     {
       "relation": "REFERENCES",
@@ -2020,11 +2113,6 @@
     {
       "relation": "REFERENCES",
       "source": "PHASE_5.4_RESEARCH_REPORT",
-      "target": "Architecture"
-    },
-    {
-      "relation": "REFERENCES",
-      "source": "PHASE_5.4_RESEARCH_REPORT",
       "target": "PHASE_5.4_ARCHITECTURE_GATE"
     },
     {
@@ -2039,6 +2127,16 @@
     },
     {
       "relation": "REFERENCES",
+      "source": "PHASE_5.4_RESEARCH_REPORT",
+      "target": "Architecture"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "PHASE_5.0.4_REPORT",
+      "target": "ARCHITECTURE_GUARDRAILS"
+    },
+    {
+      "relation": "REFERENCES",
       "source": "PHASE_5.0.4_REPORT",
       "target": "Architecture"
     },
@@ -2046,11 +2144,6 @@
       "relation": "REFERENCES",
       "source": "PHASE_5.0.4_REPORT",
       "target": "CURRENT_STATE"
-    },
-    {
-      "relation": "REFERENCES",
-      "source": "PHASE_5.0.4_REPORT",
-      "target": "ARCHITECTURE_GUARDRAILS"
     },
     {
       "relation": "REFERENCES",
@@ -2150,11 +2243,6 @@
     {
       "relation": "REFERENCES",
       "source": "PHASE_5.4_FINAL_ARCHITECTURE_GATE",
-      "target": "Architecture"
-    },
-    {
-      "relation": "REFERENCES",
-      "source": "PHASE_5.4_FINAL_ARCHITECTURE_GATE",
       "target": "PHASE_5.4_ARCHITECTURE_GATE"
     },
     {
@@ -2164,7 +2252,7 @@
     },
     {
       "relation": "REFERENCES",
-      "source": "PHASE_5.2_HARDENING_REVIEW",
+      "source": "PHASE_5.4_FINAL_ARCHITECTURE_GATE",
       "target": "Architecture"
     },
     {
@@ -2179,12 +2267,52 @@
     },
     {
       "relation": "REFERENCES",
-      "source": "PHASE3.9_REPORT",
+      "source": "PHASE_5.2_HARDENING_REVIEW",
       "target": "Architecture"
     },
     {
       "relation": "REFERENCES",
-      "source": "PHASE4.7.5_RESEARCH",
+      "source": "2026-10-03-cop-table-p99-tail-latency",
+      "target": "2026-10-03-cop-table-real-sweep"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "2026-10-03-cop-table-p99-tail-latency",
+      "target": "2026-09-24-build-context-graph-script"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "2026-10-03-cop-table-p99-tail-latency",
+      "target": "2026-09-22-benign-traffic-simulator"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "2026-10-03-cop-table-p99-tail-latency",
+      "target": "2026-09-13-phase75-entities-api-fix"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "2026-10-03-cop-table-p99-tail-latency",
+      "target": "2026-09-11-phase-7-4-investigation-timeline"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "2026-10-03-cop-table-p99-tail-latency",
+      "target": "2026-09-23-evaluate-jitter-boundary-patch"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "2026-10-03-cop-table-p99-tail-latency",
+      "target": "2026-09-12-api-local-first-default-hardening"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "2026-10-03-cop-table-p99-tail-latency",
+      "target": "2026-10-02-clickhouse-binary-query-fix"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "PHASE3.9_REPORT",
       "target": "Architecture"
     },
     {
@@ -2201,6 +2329,11 @@
       "relation": "REFERENCES",
       "source": "PHASE4.7.5_RESEARCH",
       "target": "PHASE4.7.5B_REPORT"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "PHASE4.7.5_RESEARCH",
+      "target": "Architecture"
     },
     {
       "relation": "REFERENCES",
@@ -2310,11 +2443,6 @@
     {
       "relation": "REFERENCES",
       "source": "2026-09-10-agents-reporting-convention",
-      "target": "Architecture"
-    },
-    {
-      "relation": "REFERENCES",
-      "source": "2026-09-10-agents-reporting-convention",
       "target": "2026-09-24-build-context-graph-script"
     },
     {
@@ -2349,7 +2477,7 @@
     },
     {
       "relation": "REFERENCES",
-      "source": "PHASE4.7.6_RESEARCH",
+      "source": "2026-09-10-agents-reporting-convention",
       "target": "Architecture"
     },
     {
@@ -2369,7 +2497,7 @@
     },
     {
       "relation": "REFERENCES",
-      "source": "PHASE_6_CHECKPOINT_5_CORRECTED_REPORT",
+      "source": "PHASE4.7.6_RESEARCH",
       "target": "Architecture"
     },
     {
@@ -2386,6 +2514,11 @@
       "relation": "REFERENCES",
       "source": "PHASE_6_CHECKPOINT_5_CORRECTED_REPORT",
       "target": "PHASE_6_CHECKPOINT_3.1_MAPPING_AUDIT"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "PHASE_6_CHECKPOINT_5_CORRECTED_REPORT",
+      "target": "Architecture"
     },
     {
       "relation": "REFERENCES",
@@ -2470,22 +2603,52 @@
     {
       "relation": "REFERENCES",
       "source": "PHASE3.11_REPORT",
-      "target": "Architecture"
-    },
-    {
-      "relation": "REFERENCES",
-      "source": "PHASE3.11_REPORT",
       "target": "PHASE3.11_REPLAY_VALIDATION"
     },
     {
       "relation": "REFERENCES",
-      "source": "2026-09-11-phase-7-2-fix-and-phase-7-3-audit",
-      "target": "2026-09-10-phase72-lifecycle-durability"
+      "source": "PHASE3.11_REPORT",
+      "target": "Architecture"
     },
     {
       "relation": "REFERENCES",
-      "source": "2026-09-11-phase-7-2-fix-and-phase-7-3-audit",
-      "target": "Architecture"
+      "source": "2026-10-02-add-c2-sweep-merge-job",
+      "target": "2026-09-24-build-context-graph-script"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "2026-10-02-add-c2-sweep-merge-job",
+      "target": "2026-09-22-benign-traffic-simulator"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "2026-10-02-add-c2-sweep-merge-job",
+      "target": "2026-09-13-phase75-entities-api-fix"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "2026-10-02-add-c2-sweep-merge-job",
+      "target": "2026-09-11-phase-7-4-investigation-timeline"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "2026-10-02-add-c2-sweep-merge-job",
+      "target": "2026-09-23-evaluate-jitter-boundary-patch"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "2026-10-02-add-c2-sweep-merge-job",
+      "target": "2026-09-12-api-local-first-default-hardening"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "2026-10-02-add-c2-sweep-merge-job",
+      "target": "2026-10-02-clickhouse-binary-query-fix"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "2026-10-02-add-c2-sweep-merge-job",
+      "target": "2026-09-13-one-command-local-startup"
     },
     {
       "relation": "REFERENCES",
@@ -2519,12 +2682,12 @@
     },
     {
       "relation": "REFERENCES",
-      "source": "PHASE_6_CHECKPOINT_3.1_MAPPING_AUDIT",
-      "target": "PHASE_6_CHECKPOINT_4_ATTCK_ARCHITECTURE"
+      "source": "2026-09-11-phase-7-2-fix-and-phase-7-3-audit",
+      "target": "2026-09-10-phase72-lifecycle-durability"
     },
     {
       "relation": "REFERENCES",
-      "source": "PHASE_6_CHECKPOINT_3.1_MAPPING_AUDIT",
+      "source": "2026-09-11-phase-7-2-fix-and-phase-7-3-audit",
       "target": "Architecture"
     },
     {
@@ -2535,12 +2698,17 @@
     {
       "relation": "REFERENCES",
       "source": "PHASE_6_CHECKPOINT_3.1_MAPPING_AUDIT",
+      "target": "PHASE_6_CHECKPOINT_4_ATTCK_ARCHITECTURE"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "PHASE_6_CHECKPOINT_3.1_MAPPING_AUDIT",
       "target": "PHASE_6_CHECKPOINT_5_CORRECTED_REPORT"
     },
     {
       "relation": "REFERENCES",
-      "source": "2026-09-20-repository-cleanup",
-      "target": "2026-09-20-graphify-phase-7-7-refresh"
+      "source": "PHASE_6_CHECKPOINT_3.1_MAPPING_AUDIT",
+      "target": "Architecture"
     },
     {
       "relation": "REFERENCES",
@@ -2579,13 +2747,18 @@
     },
     {
       "relation": "REFERENCES",
-      "source": "PHASE_5.1.7_REPORT",
-      "target": "Architecture"
+      "source": "2026-09-20-repository-cleanup",
+      "target": "2026-09-20-graphify-phase-7-7-refresh"
     },
     {
       "relation": "REFERENCES",
       "source": "PHASE_5.1.7_REPORT",
       "target": "CURRENT_STATE"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "PHASE_5.1.7_REPORT",
+      "target": "Architecture"
     },
     {
       "relation": "REFERENCES",
@@ -2630,11 +2803,6 @@
     {
       "relation": "REFERENCES",
       "source": "2026-09-14-phase-7-6-asset-serving-fix",
-      "target": "Architecture"
-    },
-    {
-      "relation": "REFERENCES",
-      "source": "2026-09-14-phase-7-6-asset-serving-fix",
       "target": "2026-09-24-build-context-graph-script"
     },
     {
@@ -2669,7 +2837,7 @@
     },
     {
       "relation": "REFERENCES",
-      "source": "PHASE4.6_RESEARCH",
+      "source": "2026-09-14-phase-7-6-asset-serving-fix",
       "target": "Architecture"
     },
     {
@@ -2699,7 +2867,7 @@
     },
     {
       "relation": "REFERENCES",
-      "source": "PHASE_5.2_REPORT",
+      "source": "PHASE4.6_RESEARCH",
       "target": "Architecture"
     },
     {
@@ -2714,7 +2882,7 @@
     },
     {
       "relation": "REFERENCES",
-      "source": "2026-09-14-phase-7-6-ioc-investigation",
+      "source": "PHASE_5.2_REPORT",
       "target": "Architecture"
     },
     {
@@ -2751,6 +2919,11 @@
       "relation": "REFERENCES",
       "source": "2026-09-14-phase-7-6-ioc-investigation",
       "target": "2026-09-13-one-command-local-startup"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "2026-09-14-phase-7-6-ioc-investigation",
+      "target": "Architecture"
     },
     {
       "relation": "REFERENCES",
@@ -2875,11 +3048,6 @@
     {
       "relation": "REFERENCES",
       "source": "2026-09-20-graphify-phase-7-7-refresh",
-      "target": "Architecture"
-    },
-    {
-      "relation": "REFERENCES",
-      "source": "2026-09-20-graphify-phase-7-7-refresh",
       "target": "2026-09-24-build-context-graph-script"
     },
     {
@@ -2914,8 +3082,48 @@
     },
     {
       "relation": "REFERENCES",
-      "source": "PHASE4.8.4_RESEARCH",
+      "source": "2026-09-20-graphify-phase-7-7-refresh",
       "target": "Architecture"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "2026-10-03-c2-sweep-fix-and-cop-table",
+      "target": "2026-09-24-build-context-graph-script"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "2026-10-03-c2-sweep-fix-and-cop-table",
+      "target": "2026-09-22-benign-traffic-simulator"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "2026-10-03-c2-sweep-fix-and-cop-table",
+      "target": "2026-09-13-phase75-entities-api-fix"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "2026-10-03-c2-sweep-fix-and-cop-table",
+      "target": "2026-09-11-phase-7-4-investigation-timeline"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "2026-10-03-c2-sweep-fix-and-cop-table",
+      "target": "2026-09-23-evaluate-jitter-boundary-patch"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "2026-10-03-c2-sweep-fix-and-cop-table",
+      "target": "2026-09-12-api-local-first-default-hardening"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "2026-10-03-c2-sweep-fix-and-cop-table",
+      "target": "2026-10-02-clickhouse-binary-query-fix"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "2026-10-03-c2-sweep-fix-and-cop-table",
+      "target": "2026-09-13-one-command-local-startup"
     },
     {
       "relation": "REFERENCES",
@@ -2929,6 +3137,11 @@
     },
     {
       "relation": "REFERENCES",
+      "source": "PHASE4.8.4_RESEARCH",
+      "target": "Architecture"
+    },
+    {
+      "relation": "REFERENCES",
       "source": "2026-09-13-development-environment-and-api-startup-hardening",
       "target": "2026-09-24-build-context-graph-script"
     },
@@ -3086,6 +3299,46 @@
       "relation": "REFERENCES",
       "source": "2026-09-14-phase-7.1-targeted-fix",
       "target": "2026-09-13-phase75-rules-api-contract"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "2026-10-03-cop-table-real-sweep",
+      "target": "2026-10-03-c2-sweep-fix-and-cop-table"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "2026-10-03-cop-table-real-sweep",
+      "target": "2026-09-24-build-context-graph-script"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "2026-10-03-cop-table-real-sweep",
+      "target": "2026-09-22-benign-traffic-simulator"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "2026-10-03-cop-table-real-sweep",
+      "target": "2026-09-13-phase75-entities-api-fix"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "2026-10-03-cop-table-real-sweep",
+      "target": "2026-09-11-phase-7-4-investigation-timeline"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "2026-10-03-cop-table-real-sweep",
+      "target": "2026-09-23-evaluate-jitter-boundary-patch"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "2026-10-03-cop-table-real-sweep",
+      "target": "2026-09-12-api-local-first-default-hardening"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "2026-10-03-cop-table-real-sweep",
+      "target": "2026-10-02-clickhouse-binary-query-fix"
     },
     {
       "relation": "REFERENCES",
@@ -3240,11 +3493,6 @@
     {
       "relation": "REFERENCES",
       "source": "PHASE4.7.5C_REPORT",
-      "target": "Architecture"
-    },
-    {
-      "relation": "REFERENCES",
-      "source": "PHASE4.7.5C_REPORT",
       "target": "PHASE4.7.5A_REPORT"
     },
     {
@@ -3256,6 +3504,11 @@
       "relation": "REFERENCES",
       "source": "PHASE4.7.5C_REPORT",
       "target": "PHASE4.7.5B_REPORT"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "PHASE4.7.5C_REPORT",
+      "target": "Architecture"
     },
     {
       "relation": "REFERENCES",
@@ -3390,17 +3643,17 @@
     {
       "relation": "REFERENCES",
       "source": "PHASE_5.3_RESEARCH",
-      "target": "Architecture"
-    },
-    {
-      "relation": "REFERENCES",
-      "source": "PHASE_5.3_RESEARCH",
       "target": "PHASE_5.3_FINAL_HARDENING_REPORT"
     },
     {
       "relation": "REFERENCES",
       "source": "PHASE_5.3_RESEARCH",
       "target": "PHASE_5.3_FINAL_CONTRACT_AUDIT"
+    },
+    {
+      "relation": "REFERENCES",
+      "source": "PHASE_5.3_RESEARCH",
+      "target": "Architecture"
     },
     {
       "relation": "REFERENCES",

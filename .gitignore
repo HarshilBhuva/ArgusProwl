@@ -4,6 +4,8 @@ __pycache__/
 *.pyo
 *.pyd
 *$py.class
+*.egg-info/
+.eggs/
 
 # Virtual envs
 .venv/
@@ -15,104 +17,75 @@ env/
 .coverage
 coverage.xml
 htmlcov/
+tests/fixtures/
 
-# Type checking
+# Tooling
 .mypy_cache/
 .ruff_cache/
 .pyre/
 .pytype/
-
-# Jupyter
-.ipynb_checkpoints/
+.obsidian/
+.vscode/
+.idea/
+.claude/
+.remember/
 
 # Build
 build/
 dist/
 node_modules/
-*.tsbuildinfo
-.eggs/
-*.egg-info/
 pip-wheel-metadata/
-
-# IDE
-.vscode/
-.idea/
-*.swp
-*.swo
-*~
-*.bak
-*.orig
+graphify-out/
 
 # Environment
 .env
 .env.*
 !.env.example
-
-# Secrets
-*.pem
-*.key
-*.crt
-*.pfx
-*.p12
 secrets/
 
-# Databases
+# Databases & Infrastructure Data
 *.db
 *.sqlite
 *.sqlite3
+/clickhouse/
+/vector/
+store/
+metadata/
+metadata_dropped/
+preprocessed_configs/
 
-# Logs
+# Logs & Runs
 logs/*
 !logs/.gitkeep
 scripts/logs/*
 !scripts/logs/.gitkeep
 *.log
+runs/*
+!runs/.gitkeep
+tmp/*
+!tmp/.gitkeep
 
-# Reports
-reports/*
-!reports/.gitkeep
-playwright-report/
-test-results/
-
-# Data
+# Data & Models (Keep trained models (.pkl or .joblib) as tracking artifacts if desired, though normally lfs. Usually we want at least models/.gitkeep. We track trained models if small enough based on requirement)
 data/*
 !data/.gitkeep
+!models/c2_tls_detector.joblib
+!models/tls_c2_detector_model.pkl
+# Ignore large PCAPs
+data/raw_pcaps/*
 
-# Runtime
-*.pid
-*.lock
-*.tmp
-*.temp
-
-# OS
-.DS_Store
-Thumbs.db
-Desktop.ini
-
-# ML artifacts
-models/*.joblib
-models/*.pkl
-
-# ClickHouse local data
-/clickhouse
-/clickhouse/
-metadata/
-preprocessed_configs/
-store/
-uuid
-
-# Project helpers
+# Internal Docs & Scripts
+docs-internal/
+frontend/docs-internal/
 project.txt
-
-# Internal documentation
-test.txt
-.claude/settings.json
 chatgpt-packages/
 chatgpt_request.txt
 pack.sh
 pack_for_chatgpt.py
-graphify-out/
-# Sliver binaries
-sliver_payloads/
-#TQH-C2
-TQH-C2/
+test.txt
+test.py
+test_extractor.py
+h path
+h
+
+# Misc
+.DS_Store
