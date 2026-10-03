@@ -1485,7 +1485,7 @@ class TestReplacementFailure:
                 raise OSError("simulated filesystem failure: temp→current rename failed")
             original_replace(src, dst)
 
-        with patch("app.attck.knowledge_service.os.replace", side_effect=patched_replace):
+        with patch("argusprowl.attck.knowledge_service.os.replace", side_effect=patched_replace):
             with pytest.raises(OSError, match="simulated filesystem failure"):
                 svc.import_snapshot(new_bytes)
 

@@ -69,4 +69,4 @@ check_port_available "$BACKEND_HOST" "$BACKEND_PORT" "Backend API" \
 printf "[+] Launching Threat Hunter on http://%s:%s (API + UI)\n" "$BACKEND_HOST" "$BACKEND_PORT"
 printf "[+] Press Ctrl+C to stop.\n\n"
 
-exec "$REPO_ROOT/.venv/bin/python" "$REPO_ROOT/main.py" start "${ARGS[@]}"
+exec "$REPO_ROOT/.venv/bin/python" -m argusprowl start "${ARGS[@]}"

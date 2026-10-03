@@ -50,7 +50,7 @@ def _project_runtime_dependencies() -> set[str]:
     Asserts the project's authoritative dependency contract, not the
     current state of the virtualenv.
     """
-    pyproject = Path(__file__).resolve().parent.parent / "pyproject.toml"
+    pyproject = Path(__file__).resolve().parent.parent.parent / "pyproject.toml"
     with open(pyproject, "rb") as fh:
         data = tomllib.load(fh)
     return {_normalize_dependency_name(dep) for dep in data["project"]["dependencies"]}
@@ -73,7 +73,7 @@ def test_runtime_dependency_contract_includes_api_packages():
 
 def test_api_dependencies_are_not_dev_or_optional():
     """fastapi/uvicorn must not live behind optional/dev dependency groups."""
-    pyproject = Path(__file__).resolve().parent.parent / "pyproject.toml"
+    pyproject = Path(__file__).resolve().parent.parent.parent / "pyproject.toml"
     with open(pyproject, "rb") as fh:
         data = tomllib.load(fh)
     optional = data.get("project", {}).get("optional-dependencies", {})
@@ -217,7 +217,7 @@ def test_application_api_startup_timeout_not_reported_as_success(temp_dir, caplo
         asyncio.get_event_loop().run_until_complete(coro)
 
     with (
-        patch("app.api.app.create_api_app", return_value=MagicMock()),
+        patch("argusprowl.api.app.create_api_app", return_value=MagicMock()),
         patch("asyncio.run", side_effect=_fake_asyncio_run),
         patch.object(application_mod, "Event", return_value=mock_event),
         caplog.at_level(logging.INFO),
@@ -260,7 +260,7 @@ def test_application_logs_api_started_when_uvicorn_succeeds(temp_dir, caplog):
         patch("uvicorn.Server", return_value=mock_server),
         caplog.at_level(logging.INFO),
     ):
-        with patch("app.api.app.create_api_app") as mock_create:
+        with patch("argusprowl.api.app.create_api_app") as mock_create:
             mock_create.return_value = MagicMock()
             app_instance.startup()
             app_instance.shutdown()

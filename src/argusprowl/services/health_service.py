@@ -8,7 +8,7 @@ import shutil
 from datetime import UTC, datetime
 from pathlib import Path
 
-import app
+import argusprowl
 from argusprowl.config.config_manager import ConfigManager
 from argusprowl.logging.logger_factory import LoggerFactory
 from argusprowl.models.system_status import ComponentHealth, HealthStatus, SystemStatus
@@ -63,7 +63,7 @@ class HealthService:
 
         return SystemStatus(
             status=overall,
-            version=app.__version__,
+            version=argusprowl.__version__,
             uptime_seconds=uptime,
             checked_at=now,
             components=tuple(components),

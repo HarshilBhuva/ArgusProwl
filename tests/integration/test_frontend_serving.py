@@ -98,7 +98,7 @@ def test_validate_build_raises_when_dist_missing(tmp_path, monkeypatch):
     bogus = tmp_path / "nowhere"
     with monkeypatch.context() as m:
         m.setattr(
-            "app.api.frontend_serving.FRONTEND_DIST_DIR",
+            "argusprowl.api.frontend_serving.FRONTEND_DIST_DIR",
             bogus,
         )
         with pytest.raises(RuntimeError, match="frontend/dist"):
@@ -190,7 +190,7 @@ def test_spa_fallback_missing_index_html_404(spa_client, tmp_path, monkeypatch):
     bogus.mkdir()
     # No index.html inside.
     with monkeypatch.context() as m:
-        m.setattr("app.api.frontend_serving.FRONTEND_DIST_DIR", bogus)
+        m.setattr("argusprowl.api.frontend_serving.FRONTEND_DIST_DIR", bogus)
         # Re-create app so the closure captures the new dir.
         client = TestClient(create_api_app())
         resp = client.get("/any-unknown-ui-route")
@@ -211,6 +211,6 @@ def test_api_app_without_dist_has_no_frontend_routes(tmp_path, monkeypatch):
     """
     bogus = tmp_path / "no-dist"
     with monkeypatch.context() as m:
-        m.setattr("app.api.frontend_serving.FRONTEND_DIST_DIR", bogus)
+        m.setattr("argusprowl.api.frontend_serving.FRONTEND_DIST_DIR", bogus)
         with pytest.raises(RuntimeError, match="frontend/dist"):
             create_api_app()

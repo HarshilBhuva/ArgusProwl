@@ -14,7 +14,7 @@ from pathlib import Path
 logger = logging.getLogger(__name__)
 
 # Resolve the frontend distribution directory relative to the project root.
-_PROJECT_ROOT = Path(__file__).resolve().parents[2]
+_PROJECT_ROOT = Path(__file__).resolve().parents[3]
 FRONTEND_DIST_DIR = _PROJECT_ROOT / "frontend" / "dist"
 
 # Paths that must always be served by the API / OpenAPI machinery, never by the

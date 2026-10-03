@@ -9,7 +9,7 @@ import argparse
 import sys
 import time
 
-import app
+import argusprowl
 from argusprowl.constants.exit_codes import ExitCode
 from argusprowl.constants.paths import ProjectPath
 from argusprowl.config.config_manager import ConfigManager
@@ -33,7 +33,7 @@ def create_parser() -> argparse.ArgumentParser:
         "-v",
         "--version",
         action="version",
-        version=f"%(prog)s v{app.__version__}",
+        version=f"%(prog)s v{argusprowl.__version__}",
         help="Show program version and exit.",
     )
 
@@ -134,7 +134,7 @@ def main() -> int:
             print("===================================\n")
 
         elif command in {"start", "run"}:
-            print(f"\n[+] Threat Hunter v{app.__version__} initialized.")
+            print(f"\n[+] Threat Hunter v{argusprowl.__version__} initialized.")
             # Single-process mode: start the application (loading config,
             # wiring DI, starting the processing loop) before accessing
             # config-dependent values.  The API server is created but not

@@ -1861,7 +1861,7 @@ class TestErrorObservability:
             "generate_evidence_for_classification",
             side_effect=RuntimeError("simulated failure"),
         ):
-            with patch("app.decision_engine.decision_engine.logger") as mock_logger:
+            with patch("argusprowl.decision_engine.decision_engine.logger") as mock_logger:
                 engine.process_detection_result(result)
                 mock_logger.warning.assert_called_once()
                 call_args = mock_logger.warning.call_args

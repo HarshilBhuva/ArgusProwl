@@ -21,7 +21,7 @@ from pathlib import Path
 
 import pytest
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
+REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 START_SCRIPT = REPO_ROOT / "scripts" / "start"
 SERVER_SCRIPT = REPO_ROOT / "scripts" / "server"
 WRAPPER_SCRIPTS = (
@@ -74,10 +74,10 @@ def test_start_script_fails_closed_when_venv_missing():
 
 
 def test_start_script_uses_repo_venv_and_main_py_start():
-    """Product launch must execute the repo-local Python interpreter through main.py start."""
+    """Product launch must execute the repo-local Python interpreter through -m argusprowl start."""
     source = _read_start_script()
     assert ".venv/bin/python" in source
-    assert "main.py" in source
+    assert "-m argusprowl" in source
     assert "start" in source
 
 
@@ -205,13 +205,15 @@ def test_single_process_lifecycle_with_ephemeral_port(tmp_path, monkeypatch):
     proc = subprocess.Popen(
         [
             str(REPO_ROOT / ".venv" / "bin" / "python"),
-            str(REPO_ROOT / "main.py"),
+            "-m",
+            "argusprowl",
             "start",
             "--config",
             str(cfg_file),
         ],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
+        cwd=str(REPO_ROOT),
     )
 
     def _wait_for_port(timeout: float = 10.0) -> bool:

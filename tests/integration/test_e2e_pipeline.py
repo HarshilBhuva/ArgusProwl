@@ -79,7 +79,7 @@ temporal:
     app_instance.startup()
 
     alert_manager = app_instance.container.resolve(
-        __import__("app.alerting.alert_manager", fromlist=["AlertManager"]).AlertManager
+        __import__("argusprowl.alerting.alert_manager", fromlist=["AlertManager"]).AlertManager
     )
     mock_provider = MockAlertProvider()
     alert_manager.register_provider(mock_provider)
@@ -290,12 +290,12 @@ def test_e2e_deduplication_invoked(temp_dir: Path):
 
     # Clear any pre-existing dedup state
     dedup_engine = app_instance.container.resolve(
-        __import__("app.deduplication.engine", fromlist=["AlertDeduplicationEngine"]).AlertDeduplicationEngine
+        __import__("argusprowl.deduplication.engine", fromlist=["AlertDeduplicationEngine"]).AlertDeduplicationEngine
     )
     dedup_engine.clear()
 
     alert_manager = app_instance.container.resolve(
-        __import__("app.alerting.alert_manager", fromlist=["AlertManager"]).AlertManager
+        __import__("argusprowl.alerting.alert_manager", fromlist=["AlertManager"]).AlertManager
     )
 
     event = _make_deterministic_event()
@@ -395,7 +395,7 @@ def test_e2e_alert_provider_failure_does_not_kill_processing(temp_dir: Path):
             raise RuntimeError("simulated provider failure")
 
     alert_manager = app_instance.container.resolve(
-        __import__("app.alerting.alert_manager", fromlist=["AlertManager"]).AlertManager
+        __import__("argusprowl.alerting.alert_manager", fromlist=["AlertManager"]).AlertManager
     )
     failing_provider = FailingAlertProvider()
     alert_manager.register_provider(failing_provider)

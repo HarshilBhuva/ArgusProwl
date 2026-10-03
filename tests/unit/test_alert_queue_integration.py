@@ -16,7 +16,7 @@ Covers:
 
 from datetime import UTC, datetime
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 
@@ -47,7 +47,7 @@ def make_alert(
     rule_id: str | None = None,
     source: str | None = None,
     created_at: datetime | None = None,
-    alert_id: uuid4 | None = None,
+    alert_id: UUID | None = None,
 ) -> "Alert":
     """Helper to create a test alert with sensible defaults.
     

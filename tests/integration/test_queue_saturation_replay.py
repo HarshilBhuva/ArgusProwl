@@ -13,7 +13,7 @@ Covers:
 from datetime import UTC, datetime
 from pathlib import Path
 from unittest.mock import MagicMock, patch
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 
@@ -57,7 +57,7 @@ def make_alert(
     severity: Severity = Severity.HIGH,
     priority: AlertPriority = AlertPriority.HIGH,
     lifecycle_state: AlertLifecycleState = AlertLifecycleState.OPEN,
-    alert_id: uuid4 | None = None,
+    alert_id: UUID | None = None,
 ) -> Alert:
     """Helper to create a test alert."""
     return Alert(
@@ -155,7 +155,7 @@ class TestQueueSaturationObservability:
 class TestLoggingRateLimit:
     """Tests for rate-limited queue-full logging."""
 
-    @patch("app.alerting.alert_manager.time.time")
+    @patch("argusprowl.alerting.alert_manager.time.time")
     def test_queue_full_logging_throttle(self, mock_time: MagicMock) -> None:
         mock_time.return_value = 1000.0
         queue = AlertQueue(max_size=1)

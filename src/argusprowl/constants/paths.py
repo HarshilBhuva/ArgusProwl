@@ -14,14 +14,14 @@ class ProjectPath:
     by walking up from this file's location.
     """
 
-    ROOT: Path = Path(__file__).resolve().parents[2]
+    ROOT: Path = Path(__file__).resolve().parents[3]
 
     # Top-level directories
-    APP: Path = ROOT / "app"
+    APP: Path = ROOT / "src" / "argusprowl"
     CONFIG_DIR: Path = ROOT / "config"
     DATA_DIR: Path = ROOT / "data"
     LOGS_DIR: Path = ROOT / "logs"
-    RULES_DIR: Path = ROOT / "rules"
+    RULES_DIR: Path = ROOT / "config" / "rules"
     REPORTS_DIR: Path = ROOT / "reports"
     TESTS_DIR: Path = ROOT / "tests"
     DOCS_DIR: Path = ROOT / "docs"
