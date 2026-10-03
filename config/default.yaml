@@ -8,8 +8,8 @@ logging:
   console_enabled: true
   file_enabled: true
   json_enabled: false
-  log_file: "logs/threat_hunter.log"
-  json_log_file: "logs/threat_hunter.json"
+  log_file: "logs/argusprowl.log"
+  json_log_file: "logs/argusprowl.json"
   max_bytes: 10485760 # 10 MB
   backup_count: 5
   colored_console: true
@@ -17,7 +17,7 @@ logging:
 storage:
   backend: "sqlite"
   base_path: "data"
-  database_path: "data/threat_hunter.db"
+  database_path: "data/argusprowl.db"
 
 events:
   queue_size: 1000

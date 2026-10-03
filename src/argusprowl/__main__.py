@@ -1,0 +1,208 @@
+#!/usr/bin/env python3
+"""Threat Hunter CLI entry point.
+
+Provides command-line interface for starting the platform, checking health,
+and verifying configuration.
+"""
+
+import argparse
+import sys
+import time
+
+import argusprowl
+from argusprowl.constants.exit_codes import ExitCode
+from argusprowl.constants.paths import ProjectPath
+from argusprowl.config.config_manager import ConfigManager
+from argusprowl.core.application import Application
+from argusprowl.exceptions.exceptions import ThreatHunterError
+
+
+def create_parser() -> argparse.ArgumentParser:
+    """Build command-line argument parser.
+
+    Returns:
+        Configured ArgumentParser.
+    """
+    parser = argparse.ArgumentParser(
+        prog="argusprowl",
+        description="Threat Hunter - Modular Host-Based Threat Detection Platform",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+
+    parser.add_argument(
+        "-v",
+        "--version",
+        action="version",
+        version=f"%(prog)s v{argusprowl.__version__}",
+        help="Show program version and exit.",
+    )
+
+    parser.add_argument(
+        "-c",
+        "--config",
+        type=str,
+        default=str(ProjectPath.DEFAULT_CONFIG_FILE),
+        help="Path to YAML configuration file.",
+    )
+
+    subparsers = parser.add_subparsers(dest="command", help="Subcommands")
+
+    # ``run`` remains an alias for backward compatibility; ``start`` is canonical.
+    run_parser = subparsers.add_parser("start", aliases=["run"], help="Start Threat Hunter application.")
+    run_parser.add_argument(
+        "--config",
+        type=str,
+        help="Path to YAML configuration file.",
+    )
+
+    # 'health' subcommand
+    health_parser = subparsers.add_parser(
+        "health", help="Run system health check and display status."
+    )
+    health_parser.add_argument(
+        "--config",
+        type=str,
+        help="Path to YAML configuration file.",
+    )
+
+    # 'replay' subcommand
+    replay_parser = subparsers.add_parser(
+        "replay", help="Replay Zeek log file through detection pipeline."
+    )
+    replay_parser.add_argument(
+        "log_file",
+        type=str,
+        help="Path to Zeek log file to replay.",
+    )
+
+    subparsers.add_parser("validate-config", help="Load and validate configuration, then exit.")
+
+    # 'server' subcommand
+    server_parser = subparsers.add_parser(
+        "server", help="Start the HTTP API server (requires api.enabled in config)."
+    )
+    server_parser.add_argument(
+        "--config",
+        type=str,
+        help="Path to YAML configuration file.",
+    )
+
+    replay_parser.add_argument(
+        "--config",
+        type=str,
+        help="Path to YAML configuration file.",
+    )
+
+    return parser
+
+
+def main() -> int:
+    """CLI execution entry point.
+
+    Returns:
+        ExitCode integer.
+    """
+    parser = create_parser()
+    args = parser.parse_args()
+
+    # Determine config file path
+    config_path = getattr(args, "config", None) or str(ProjectPath.DEFAULT_CONFIG_FILE)
+
+    # Command execution logic
+    command = args.command or "start"
+    application: Application | None = None
+
+    try:
+        if command == "validate-config":
+            ConfigManager().load(config_path)
+            print(f"Configuration valid: {config_path}")
+            return ExitCode.SUCCESS
+
+        application = Application(config_path=config_path)
+
+        if command == "health":
+            application.startup(start_api=False)
+            status = application.health_check()
+            print("\n=== Threat Hunter System Status ===")
+            print(f"Overall Status: {status.status.upper()}")
+            print(f"Version:        {status.version}")
+            print(f"Uptime:         {status.uptime_seconds:.2f} seconds")
+            print("\nComponents:")
+            for comp in status.components:
+                symbol = "✓" if comp.status == "healthy" else "..."
+                print(f"  [{symbol}] {comp.name:<15}: {comp.status:<10} - {comp.message}")
+            print("===================================\n")
+
+        elif command in {"start", "run"}:
+            print(f"\n[+] Threat Hunter v{argusprowl.__version__} initialized.")
+            # Single-process mode: start the application (loading config,
+            # wiring DI, starting the processing loop) before accessing
+            # config-dependent values.  The API server is created but not
+            # started as a daemon thread; run_foreground() binds uvicorn
+            # in the foreground so the process blocks until interrupted.
+            application.startup(start_api=False)
+            print(f"[+] Environment: {application.config.environment}")
+            print("[+] Phase 1 Infrastructure active. Press Ctrl+C to stop.\n")
+            api_cfg = application.config.api
+            if api_cfg.enabled:
+                application.run_foreground(api_cfg.host, api_cfg.port)
+            else:
+                # No API — block on the processing loop until interrupted.
+                try:
+                    while application.is_running:
+                        time.sleep(1)
+                except KeyboardInterrupt:
+                    pass
+
+        elif command == "replay":
+            from argusprowl.replay.replay_engine import ReplayEngine
+
+            print(f"\n[+] Starting replay of: {args.log_file}")
+            replay_engine = ReplayEngine(log_path=args.log_file)
+            stats = replay_engine.get_statistics()
+
+            print(f"[+] Log file: {stats['reader']['log_path']}")
+            print(f"[+] File size: {stats['reader']['file_size_bytes']} bytes")
+            print("[+] Processing events through detection pipeline...\n")
+
+            # Run replay with simple console output
+            def on_detection(result):
+                if result.matched:
+                    print(f"[!] {result.description}")
+
+            alerts = replay_engine.run_with_callbacks(on_detection=on_detection)
+
+            print(f"\n[+] Replay complete.")
+            print(f"[+] Events processed: {replay_engine.events_processed}")
+            print(f"[+] Detections found: {replay_engine.alerts_generated}")
+            print(f"[+] Alerts generated: {len(alerts)}\n")
+
+        elif command == "server":
+            application.startup(start_api=False)
+            api_cfg = application.config.api
+            if not api_cfg.enabled:
+                print("[!] API server is disabled in configuration. Set api.enabled=true to start.", file=sys.stderr)
+                return ExitCode.CONFIG_ERROR
+            print(f"\n[+] Threat Hunter API server starting on http://{api_cfg.host}:{api_cfg.port}")
+            print(f"[+] OpenAPI docs available at http://{api_cfg.host}:{api_cfg.port}/docs")
+            print("[+] Press Ctrl+C to stop.\n")
+            application.run_foreground(api_cfg.host, api_cfg.port)
+
+        return ExitCode.SUCCESS
+
+    except ThreatHunterError as exc:
+        print(f"[!] Threat Hunter Error: {exc}", file=sys.stderr)
+        return ExitCode.CONFIG_ERROR
+    except KeyboardInterrupt:
+        print("\n[!] Operation interrupted by user.", file=sys.stderr)
+        return ExitCode.KEYBOARD_INTERRUPT
+    except Exception as exc:
+        print(f"[!] Unexpected error: {exc}", file=sys.stderr)
+        return ExitCode.GENERAL_ERROR
+    finally:
+        if application is not None:
+            application.shutdown()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

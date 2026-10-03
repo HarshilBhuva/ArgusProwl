@@ -27,8 +27,8 @@ A production-grade, modular, object-oriented host-based cybersecurity threat det
 
 ```bash
 # Clone the repository
-git clone https://github.com/your-org/Threat_Hunter.git
-cd Threat_Hunter
+git clone https://github.com/your-org/Argusprowl.git
+cd Argusprowl
 
 # Create and activate virtual environment
 python3 -m venv .venv

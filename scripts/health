@@ -11,4 +11,4 @@ if [ ! -d "$REPO_ROOT/.venv" ]; then
   printf "Run: python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'\n" >&2
   exit 1
 fi
-exec "$REPO_ROOT/.venv/bin/python" "$REPO_ROOT/main.py" health "$@"
+exec "$REPO_ROOT/.venv/bin/python" -m argusprowl health "$@"

@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from app.config.config_manager import ConfigManager
-from app.dependency_injection.container import ServiceContainer
-from app.logging.logger_factory import LoggerFactory
+from argusprowl.config.config_manager import ConfigManager
+from argusprowl.dependency_injection.container import ServiceContainer
+from argusprowl.logging.logger_factory import LoggerFactory
 
 
 @pytest.fixture(autouse=True)
