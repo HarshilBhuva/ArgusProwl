@@ -4,7 +4,7 @@ These serve as fallback values when no configuration file or
 environment variable override is provided.
 """
 
-DEFAULT_APP_NAME: str = "Threat Hunter"
+DEFAULT_APP_NAME: str = "argusprowl"
 DEFAULT_CONFIG_FILENAME: str = "default.yaml"
 
 # Logging defaults

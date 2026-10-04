@@ -8,10 +8,8 @@ bundle:
 	@echo "Saved to argusprowl_lab.tar.gz"
 
 deploy:
-	@echo "Bootstrapping lab..."
+	@echo "Starting ArgusProwl product container..."
 	docker compose up -d
-	python3 -m venv .venv
-	.venv/bin/pip install -r requirements.txt
 
 run-sweep:
 	@echo "Executing N=40 Boundary Sweep..."

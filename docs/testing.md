@@ -1,10 +1,10 @@
-# TESTING GUIDELINES — Threat Hunter
+# TESTING GUIDELINES — argusprowl
 
 ## Core Principles
 
 ### 1. Preparation Before Code Changes
 Before modifying code or adding features:
-1. **Locate Production Implementation**: Trace the active class/function in `app/`.
+1. **Locate Production Implementation**: Trace the active class/function in `src/argusprowl/`.
 2. **Locate Existing Tests**: Search `tests/` for existing test coverage of the component.
 3. **Trace Runtime Path**: Understand how data flows through the component in production.
 4. **Inspect Fixtures**: Check existing fixtures in `tests/conftest.py` or local test files.
@@ -53,8 +53,8 @@ Features operating on temporal or stateful logic must verify:
    ```
 3. **Project Diagnostics & Hygiene**:
    ```bash
-   .venv/bin/python -m compileall -q app tests main.py
-   .venv/bin/python main.py validate-config
-   .venv/bin/python main.py health
+   uv run python -m compileall -q src tests scripts
+   uv run python -m argusprowl validate-config
+   uv run python -m argusprowl health
    git diff --check
    ```

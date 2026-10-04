@@ -1,4 +1,4 @@
-"""Foundational data models for the Threat Hunter platform."""
+"""Foundational data models for the argusprowl platform."""
 
 from argusprowl.models.alert import Alert
 from argusprowl.models.configuration import AppConfiguration, Configuration

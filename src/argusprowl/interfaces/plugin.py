@@ -1,6 +1,6 @@
 """Plugin interface.
 
-Defines the contract that all Threat Hunter plugins must satisfy
+Defines the contract that all argusprowl plugins must satisfy
 to be discovered, loaded, and managed by the plugin subsystem.
 """
 

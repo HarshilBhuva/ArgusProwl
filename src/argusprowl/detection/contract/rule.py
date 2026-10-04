@@ -1,6 +1,6 @@
 """DetectionRule — the canonical Phase 4.1 rule contract.
 
-This module defines what **a detection rule IS** in Threat Hunter,
+This module defines what **a detection rule IS** in argusprowl,
 independent of any serialization format.  YAML files, Sigma imports,
 and programmatic rule construction are all *representations* of this
 contract — never the semantic authority.

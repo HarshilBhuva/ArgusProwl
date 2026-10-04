@@ -2,7 +2,7 @@
 
 ## Overview
 
-Threat Hunter runs as a single Python process on `127.0.0.1:8080` that serves both the
+argusprowl runs as a single Python process on `127.0.0.1:8080` that serves both the
 FastAPI backend and the React production frontend from `frontend/dist/`. No separate Vite
 dev server, no npm, no process-group management — one port, one process, one shutdown.
 
@@ -17,7 +17,7 @@ dev server, no npm, no process-group management — one port, one process, one s
 
 ## Frontend Serving
 
-`app/api/frontend_serving.py` provides:
+`src/argusprowl/api/frontend_serving.py` provides:
 
 - **`serve_frontend_file(path: str)`** — resolves the request against `frontend/dist/`,
   checks for path traversal (`..` components, dotfiles), returns
@@ -32,7 +32,7 @@ these always route to the FastAPI machinery.
 
 ```
 scripts/start
-  └── main.py start
+  └── python -m argusprowl start
         └── Application.startup(start_api=False)
               ├── Load config
               ├── Wire DI container
@@ -50,7 +50,7 @@ produces a clear startup error instead of a silent 404.
 - `scripts/start` sets `BACKEND_HOST=127.0.0.1` and `BACKEND_PORT=8080` (from env
   `BACKEND_PORT`).
 - `ApiConfig` defaults: `enabled=True, host="127.0.0.1", port=8080`.
-- `--config` arg is passed through to `main.py`.
+- `--config` arg is passed through to the `argusprowl` CLI.
 
 ## Startup Gate
 
@@ -63,7 +63,7 @@ the process cleanly.
 If `frontend/dist/` is absent:
 - `validate_frontend_build()` raises `RuntimeError` at `create_api_app()` call time.
 - The error propagates through `Application.startup()` as a `LifecycleError`.
-- `main.py` prints the error and exits with a non-zero code.
+- `argusprowl` CLI prints the error and exits with a non-zero code.
 
 The launcher never starts an empty server or falls back to a placeholder.
 

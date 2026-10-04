@@ -1,18 +1,18 @@
-# Architecture Documentation – Threat Hunter
+# Architecture Documentation – argusprowl
 
 ## Architectural Philosophy
 
-Threat Hunter is designed following **Clean Architecture** principles. The core domain and infrastructure are strictly decoupled from operational modules and external integrations.
+argusprowl is designed following **Clean Architecture** principles. The core domain and infrastructure are strictly decoupled from operational modules and external integrations.
 
 ```
        +-------------------------------------------------------+
-       |                     CLI (main.py)                     |
+       |                     CLI (python -m argusprowl)                     |
        +-------------------------------------------------------+
                                    |
                                    v
        +-------------------------------------------------------+
        |               Application Lifecycle Core              |
-       |                   (app/core/app.py)                   |
+       |              (src/argusprowl/core/application.py)     |
        +-------------------------------------------------------+
              |                     |
              v                     v
@@ -38,66 +38,62 @@ Threat Hunter is designed following **Clean Architecture** principles. The core 
 
 ## Layer Responsibilities
 
-1. **Constants & Exceptions (`app/constants/`, `app/exceptions/`)**:
+1. **Constants & Exceptions (`src/argusprowl/constants/`, `src/argusprowl/exceptions/`)**:
    - Zero-dependency base layer containing application path resolvers, log names, exit codes, severity enums, and exception hierarchy.
 
-2. **Models (`app/models/`)**:
+2. **Models (`src/argusprowl/models/`)**:
    - Pure, validated data containers (dataclasses) representing domain entities: `Alert`, `Event`, `NormalizedEvent`, `DetectionResult`, `Incident`, `SystemStatus`, and `AppConfiguration`.
 
-3. **Interfaces (`app/interfaces/`)**:
+3. **Interfaces (`src/argusprowl/interfaces/`)**:
    - Strict Abstract Base Classes (`ABC`) defining contract rules for all future pipeline components (Parsers, Detectors, Rule Engines, Alert Providers, Reporters, Storage, and Plugins).
 
-4. **Utilities (`app/utils/`)**:
+4. **Utilities (`src/argusprowl/utils/`)**:
    - Stateless helper modules for file operations, JSON serialization, path safety, data validation, and UTC datetime management.
 
-5. **Configuration System (`app/config/`)**:
+5. **Configuration System (`src/argusprowl/config/`)**:
    - Settings loader merging default configs, YAML overrides, and environment variables (`TH_` prefixed). Validates inputs and supplies typed `AppConfiguration` instances.
 
-6. **Logging System (`app/logging/`)**:
+6. **Logging System (`src/argusprowl/logging/`)**:
    - Centralized `LoggerFactory` offering ANSI colored console output, rotating file logs, and structured JSON logs.
 
 7. **Event System**: Removed in Phase 4.2S. Events now flow directly through bounded queues.
 
-8. **Dependency Injection (`app/dependency_injection/`)**:
+8. **Dependency Injection (`src/argusprowl/dependency_injection/`)**:
    - Thread-safe `ServiceContainer` supporting singleton and transient service resolution.
 
-9. **Services & Core (`app/services/`, `app/core/`)**:
+9. **Services & Core (`src/argusprowl/services/`, `src/argusprowl/core/`)**:
    - System diagnostics (`HealthService`) and application lifecycle orchestration (`Application`).
 
-10. **Feature Engineering (`app/feature_engineering/`)**:
+10. **Feature Engineering (`src/argusprowl/feature_engineering/`)**:
     - Sliding window aggregation, statistical calculations, and feature vector generation.
     - Transforms raw ConnectionEvents into FeatureVectors suitable for detection.
 
-11. **Detection (`app/detection/`)**:
+11. **Detection (`src/argusprowl/detection/`)**:
     - Detector registry, detection manager, and concrete detector implementations.
     - YAML-backed rule configuration for easy extension with new detection rules.
 
-12. **Temporal (`app/temporal/`)**:
+12. **Temporal (`src/argusprowl/temporal/`)**:
     - Bounded in-memory state tracking for beaconing detection.
     - Periodicity calculation using coefficient of variation.
     - Thread-safe for concurrent collector access.
 
-13. **Decision Engine (`app/decision_engine/`)**:
-    - Detector registry, detection manager, and concrete detector implementations.
-    - Plugin-based architecture for easy extension with new detection rules.
-
-12. **Decision Engine (`app/decision_engine/`)**:
+13. **Decision Engine (`src/argusprowl/decision_engine/`)**:
     - Alert creation, deduplication, correlation, severity normalization, and suppression.
     - Only component authorized to create final Alert objects.
 
-13. **Alerting (`app/alerting/`)**:
+14. **Alerting (`src/argusprowl/alerting/`)**:
     - Alert manager and pluggable alert providers (console, JSON, email, Slack, etc.).
     - Supports multiple output destinations without modifying core logic.
 
-14. **Metrics (`app/metrics/`)**:
+15. **Metrics (`src/argusprowl/metrics/`)**:
     - Lightweight, thread-safe metrics collection (Counters, Gauges, Histograms).
     - Provides observability into system performance and operational health.
 
-15. **Replay (`app/replay/`)**:
+16. **Replay (`src/argusprowl/replay/`)**:
     - Log replay engine for testing and debugging detection pipelines.
     - Reuses production ingestion and detection components.
 
-16. **Storage adapters (`app/storage/`)**:
+17. **Storage adapters (`src/argusprowl/storage/`)**:
     - Repositories depend only on the `Storage` contract. `SQLiteAdapter` is the local Phase 1 implementation; PostgreSQL, ClickHouse, and Redis adapters are intentionally documented skeletons.
     - This boundary prevents business logic from acquiring database-specific imports and lets deployment topology change without rewriting use cases.
 
@@ -118,23 +114,23 @@ Direct bounded/event queue
     ↓
 Processing loop
     ↓
-FeatureExtractor (app/feature_engineering/feature_extractor.py)
+FeatureExtractor (src/argusprowl/feature_engineering/feature_extractor.py)
     ↓ [SlidingWindow aggregation]
-FeatureVector (app/feature_engineering/feature_vector.py)
+FeatureVector (src/argusprowl/feature_engineering/feature_vector.py)
     ↓
-DetectionManager (app/detection/detection_manager.py)
+DetectionManager (src/argusprowl/detection/detection_manager.py)
     ↓
-Detectors (app/detection/detectors/*.py)
+Detectors (src/argusprowl/detection/detectors/*.py)
     ↓
-DetectionResult (app/models/detection_result.py)
+DetectionResult (src/argusprowl/models/detection_result.py)
     ↓
-DecisionEngine (app/decision_engine/decision_engine.py)
+DecisionEngine (src/argusprowl/decision_engine/decision_engine.py)
     ↓ [Deduplication, Severity Normalization]
-Alert (app/models/alert.py)
+Alert (src/argusprowl/models/alert.py)
     ↓
-AlertManager (app/alerting/alert_manager.py)
+AlertManager (src/argusprowl/alerting/alert_manager.py)
     ↓
-AlertProviders (app/alerting/*_provider.py)
+AlertProviders (src/argusprowl/alerting/*_provider.py)
     ↓
 Console / JSON / Future Providers
 ```
@@ -153,13 +149,13 @@ The normalization contract establishes the vocabulary and rules for mapping sour
 
 - **`source_type`**: Answers "Which telemetry source produced the original observation?" (e.g., `zeek`, `suricata`, `sysmon`). It does not imply attack category, detection category, or severity. Canonical values are registered in `SourceType`.
 - **`event_type`**: Answers "What kind of security-relevant observation is this?" (e.g., `network_connection`, `process_create`). It is independent of `source_type`. Canonical values are registered in `EventType`.
-- **Severity Semantics**: `NormalizedEvent.severity` represents the normalized severity assigned to the *source telemetry observation*, not the final severity of a Threat Hunter detection or alert.
-- **Metadata Semantics**: Platform processing context added by Threat Hunter while processing the event (e.g., collector identity, collection timestamp, source channel, bookmark context). It is not a second arbitrary event schema.
+- **Severity Semantics**: `NormalizedEvent.severity` represents the normalized severity assigned to the *source telemetry observation*, not the final severity of a argusprowl detection or alert.
+- **Metadata Semantics**: Platform processing context added by argusprowl while processing the event (e.g., collector identity, collection timestamp, source channel, bookmark context). It is not a second arbitrary event schema.
 - **Attributes Semantics**: Source-specific information about the original telemetry observation. Canonical fields (like `src_ip`) must not be duplicated in attributes. Source-specific attributes that could collide with generic concepts must be namespaced (e.g., `zeek_uid`, `suricata_signature_id`).
 - **Tags Semantics**: Additional multi-valued classification labels useful for search, filtering, detection, or analyst workflows (e.g., `network`, `authentication`). They do not replace `event_type` or `source_type`.
 - **Canonical Field Promotion Rule**: A field becomes canonical when it represents a meaningful security concept, appears across multiple sources (or is fundamental to cross-source correlation), has stable semantics independent of a vendor, and is likely to be queried frequently.
 - **Event Identity Terminology**:
-  - `event_id`: Threat Hunter's identity for the normalized event.
+  - `event_id`: argusprowl's identity for the normalized event.
   - `source_record_id`: Native identifier supplied by the telemetry source, when available (e.g., Zeek `uid`, Sysmon `EventRecordID`).
 - **Unknown Event Policy**: The contract explicitly supports unknown/unrecognized source events. Unknown telemetry is not discarded merely because it does not fit the current taxonomy (e.g., `suricata_unknown`).
 
@@ -176,7 +172,7 @@ NormalizedEvent → FeatureExtractor → DetectionManager → DetectionResult
 
 #### DetectionRule
 
-`app.detection.contract.DetectionRule` is the canonical implementation-independent rule model. Its stable identity is `rule_id` (for example, `TH-NET-C2-001`), which is independent of a process ID, event ID, source record ID, or alert ID. Every rule declares `name`, `description`, positive integer `version`, and `enabled` state. A disabled rule remains loadable, visible, and validatable but must not generate a detection when executed.
+`argusprowl.detection.contract.DetectionRule` is the canonical implementation-independent rule model. Its stable identity is `rule_id` (for example, `TH-NET-C2-001`), which is independent of a process ID, event ID, source record ID, or alert ID. Every rule declares `name`, `description`, positive integer `version`, and `enabled` state. A disabled rule remains loadable, visible, and validatable but must not generate a detection when executed.
 
 Rules carry deterministic detection `severity`, explicit `confidence` in the closed range $[0.0, 1.0]$, classification `tags`, optional MITRE ATT&CK `tactic`, `technique`, and `subtechnique`, optional references, and an optional author/owner. A rule-version change distinguishes edits to conditions, severity, confidence, or declared temporal behavior from an execution-engine implementation change.
 
@@ -194,9 +190,9 @@ Conditions compose structurally with `AND`, `OR`, and `NOT` through `LogicalExpr
 
 #### DetectionResult, evidence, and explainability
 
-`app.models.DetectionResult` remains the single canonical runtime result model and feeds the existing `DecisionEngine`. A result identifies the firing rule, primary `event_id`, optional `contributing_event_ids` for future multi-event rules, UTC creation time, detection severity, normalized confidence, rule version, bounded metadata, structured evidence, and an explanation. It serializes with `to_dict()` and round-trips with `from_dict()`.
+`argusprowl.models.DetectionResult` remains the single canonical runtime result model and feeds the existing `DecisionEngine`. A result identifies the firing rule, primary `event_id`, optional `contributing_event_ids` for future multi-event rules, UTC creation time, detection severity, normalized confidence, rule version, bounded metadata, structured evidence, and an explanation. It serializes with `to_dict()` and round-trips with `from_dict()`.
 
-Each evidence entry contains `field`, `observed`, and `condition`, with optional event references or expected values. It records enough information to explain a match without embedding unbounded raw telemetry or complete `NormalizedEvent` objects. The `explanation` field supplies the human-readable reason. Source telemetry severity, detection severity, and final alert severity remain separate: no source-specific severity is implicitly treated as a Threat Hunter detection severity.
+Each evidence entry contains `field`, `observed`, and `condition`, with optional event references or expected values. It records enough information to explain a match without embedding unbounded raw telemetry or complete `NormalizedEvent` objects. The `explanation` field supplies the human-readable reason. Source telemetry severity, detection severity, and final alert severity remain separate: no source-specific severity is implicitly treated as a argusprowl detection severity.
 
 #### Representation and interoperability decisions
 
@@ -218,7 +214,7 @@ Transient ingestion actions use a finite, cancellation-aware exponential retry p
 
 ### Sysmon collector (Phase 2.4)
 
-`app.collectors.sysmon` follows the same collector lifecycle as Zeek while translating Windows Sysmon XML into `NormalizedEvent`. It supports Event IDs 1 (Process Create), 3 (Network Connection), 7 (Image Loaded), 8 (CreateRemoteThread), 10 (Process Access), 11 (File Create), 12 (Registry Create/Delete), 13 (Registry Set), 14 (Registry Rename), and 22 (DNS Query). Unknown IDs are preserved as `sysmon_unknown` with their original ID rather than being discarded.
+`argusprowl.collectors.sysmon` follows the same collector lifecycle as Zeek while translating Windows Sysmon XML into `NormalizedEvent`. It supports Event IDs 1 (Process Create), 3 (Network Connection), 7 (Image Loaded), 8 (CreateRemoteThread), 10 (Process Access), 11 (File Create), 12 (Registry Create/Delete), 13 (Registry Set), 14 (Registry Rename), and 22 (DNS Query). Unknown IDs are preserved as `sysmon_unknown` with their original ID rather than being discarded.
 
 The canonical semantic mapping is aligned to the registry contract: `1 -> process_create`, `3 -> network_connection`, `7 -> image_loaded`, `8 -> remote_thread`, `10 -> process_access`, `11 -> file_create`, `12 -> registry_create`, `13 -> registry_set`, `14 -> registry_rename`, and `22 -> dns_query`. The Sysmon parser promotes only universal concepts into `NormalizedEvent` (`hostname`, `username`, `process_name`, `command_line`, `src_ip`, `dst_ip`, `src_port`, `dst_port`, `protocol`) while leaving vendor-specific fields such as `ProcessGuid`, `EventRecordID`, `ImageLoaded`, `TargetObject`, and query details in `attributes`. `raw_event` preserves the original exported XML.
 
@@ -228,7 +224,7 @@ Production acquisition is deliberately Windows-only and uses the Windows-supplie
 
 ### Windows Event Log collector (Phase 2.5 / Phase 3.7)
 
-`app.collectors.windows_event_log` collects standard Windows Event Logs through the same lifecycle, metrics, health, and reliability boundaries as other collectors. One collector supports a validated list of channels (default: `Security`; `System` and `Application` are optional) and persists an atomic per-channel `EventRecordID` checkpoint. Incremental queries request records after that checkpoint; a stale checkpoint is cleared before retrying, so log retention or truncation does not cause full-log reprocessing.
+`argusprowl.collectors.windows_event_log` collects standard Windows Event Logs through the same lifecycle, metrics, health, and reliability boundaries as other collectors. One collector supports a validated list of channels (default: `Security`; `System` and `Application` are optional) and persists an atomic per-channel `EventRecordID` checkpoint. Incremental queries request records after that checkpoint; a stale checkpoint is cleared before retrying, so log retention or truncation does not cause full-log reprocessing.
 
 The parser safely converts exported Windows Event XML to `NormalizedEvent` complying with the Phase 3 normalization contract (`SourceType.WINDOWS_EVENT_LOG`). Canonical semantic event types map supported Security/System IDs to canonical `EventType` constants: `4624 -> authentication_success`, `4625 -> authentication_failure`, `4648 -> explicit_credential_logon`, `4672 -> privilege_assignment`, `4688 -> process_create`, `4697 -> service_install`, `4720 -> account_create`, `4728/4732/4756 -> group_membership_change`, and `1102 -> audit_log_cleared`. Unknown IDs map to `windows_unknown` and are measured rather than discarded.
 
@@ -238,7 +234,7 @@ Production acquisition is Windows-only through the native `wevtutil` utility, in
 
 ### Linux Audit collector (Phase 2.6 / Phase 3.8)
 
-`app.collectors.linux_audit` follows the shared collector lifecycle and normalizes auditd text records from a configured audit log (default `/var/log/audit/audit.log`) to comply with the Phase 3 normalization contract (`SourceType.LINUX_AUDIT`). The production file adapter tails incrementally using an atomic inode-and-byte-offset checkpoint, restarts from the saved position, and resets safely after truncation or inode rotation. It does not invoke a shell or execute telemetry. `ReplayLinuxAuditSource` feeds the same raw-record and parser path for Linux development and CI, so tests do not require a running auditd daemon.
+`argusprowl.collectors.linux_audit` follows the shared collector lifecycle and normalizes auditd text records from a configured audit log (default `/var/log/audit/audit.log`) to comply with the Phase 3 normalization contract (`SourceType.LINUX_AUDIT`). The production file adapter tails incrementally using an atomic inode-and-byte-offset checkpoint, restarts from the saved position, and resets safely after truncation or inode rotation. It does not invoke a shell or execute telemetry. `ReplayLinuxAuditSource` feeds the same raw-record and parser path for Linux development and CI, so tests do not require a running auditd daemon.
 
 Audit records are tokenized and mapped to canonical `EventType` constants: `SYSCALL`/`EXECVE -> process_execution`, `USER_LOGIN -> authentication_success` / `authentication_failure` (or `authentication`), `USER_START -> session_start`, `USER_END -> session_end`, `USER_ACCT -> account_activity`, `USER_CMD -> command_activity`, `USER_ROLE_CHANGE -> role_change`, `USER_CHAUTHTOK -> credential_change`, `CRED_ACQ -> credential_acquisition`, `CRED_REFR -> credential_refresh`, `CRED_DISP -> credential_disposal`; unknown records map to `linux_audit_unknown`. Native audit serial is populated into `source_record_id` (string-converted). Canonical fields (`hostname`, `username`, `process_name`, `command_line`, `src_ip`, `src_port`, `dst_ip`, `dst_port`) are promoted when present, while `auid`, `uid`, `euid`, `pid`, `ppid`, `syscall`, `exit`, `audit_key`, and original EXECVE arguments stay in `attributes`. `raw_event` preserves original text payload(s).
 
@@ -248,7 +244,7 @@ The bounded `AuditRecordAssembler` is record assembly rather than attack correla
 
 ### Suricata collector (Phase 2.7)
 
-`app.collectors.suricata` ingests Suricata EVE JSON records continuously using file tailing (`EveFileSource`) or deterministic replay (`ReplaySuricataEventSource`). It uses atomic inode-and-offset bookmarking (`SuricataBookmarkStore`) for rotation and restart recovery.
+`argusprowl.collectors.suricata` ingests Suricata EVE JSON records continuously using file tailing (`EveFileSource`) or deterministic replay (`ReplaySuricataEventSource`). It uses atomic inode-and-offset bookmarking (`SuricataBookmarkStore`) for rotation and restart recovery.
 
 EVE event types are dispatched to semantic `NormalizedEvent` mappings (`alert` → `ids_alert`, `flow` → `network_flow`, `dns` → `dns_query`, `http` → `http_transaction`, `tls` → `tls_connection`, `ssh` → `ssh_activity`, `fileinfo` → `file_observation`, unknown → `suricata_unknown`). Canonical network fields, `flow_id`, `community_id`, and event-specific details are preserved in attributes. Suricata IDS alerts are source telemetry and do **not** automatically become platform `Alert` objects or bypass downstream detection. Malformed JSON records are safely routed to the shared dead-letter queue.
 
@@ -356,7 +352,7 @@ Plugin framework removed in Phase 4.2S. No plugin infrastructure exists.
 
 ### Adding a New Collector (Phase 2.1 framework)
 
-1. Sub-class `BaseCollector` from `app/collectors/base_collector.py`
+1. Sub-class `BaseCollector` from `src/argusprowl/collectors/base_collector.py`
 2. Declare a `name` property returning the unique collector identifier
 3. Implement only the `_do_*` template hooks you need:
    - `_do_initialize(config)` — open config, validate settings
@@ -378,7 +374,7 @@ and error recording automatically.
 
 ### Overview
 
-`app/collectors/` is the generic infrastructure layer that all concrete
+`src/argusprowl/collectors/` is the generic infrastructure layer that all concrete
 collectors (Zeek, Sysmon, Windows Event Logs, Suricata, Linux Audit, CloudTrail,
 Kafka, S3, …) inherit from. **No source-specific logic lives here.**
 
@@ -459,30 +455,29 @@ A collector that raises during `start_all()` or `stop_all()`:
 ## Dependency Graph
 
 ```
-app/core/application.py
-    ├── app/config/
-    ├── app/logging/
-    ├── app/events/
-    ├── app/dependency_injection/
+src/argusprowl/core/application.py
+    ├── src/argusprowl/config/
+    ├── src/argusprowl/logging/
+    ├── src/argusprowl/dependency_injection/
     └── [Phase 2 Components]
-        ├── app/collectors/               ← Phase 2.1
-        │   ├── app/interfaces/collector.py
-        │   ├── app/metrics/
-        │   └── app/models/collector_health.py
-        ├── app/feature_engineering/
-        │   └── app/models/connection_event.py
-        ├── app/detection/
-        │   ├── app/feature_engineering/
-        │   └── app/models/
-        ├── app/decision_engine/
-        │   └── app/models/alert.py
-        ├── app/alerting/
-        │   └── app/models/alert.py
-        ├── app/metrics/
-        └── app/replay/
-            ├── app/feature_engineering/
-            ├── app/detection/
-            └── app/services/
+        ├── src/argusprowl/collectors/               ← Phase 2.1
+        │   ├── src/argusprowl/interfaces/collector.py
+        │   ├── src/argusprowl/metrics/
+        │   └── src/argusprowl/models/collector_health.py
+        ├── src/argusprowl/feature_engineering/
+        │   └── src/argusprowl/models/connection_event.py
+        ├── src/argusprowl/detection/
+        │   ├── src/argusprowl/feature_engineering/
+        │   └── src/argusprowl/models/
+        ├── src/argusprowl/decision_engine/
+        │   └── src/argusprowl/models/alert.py
+        ├── src/argusprowl/alerting/
+        │   └── src/argusprowl/models/alert.py
+        ├── src/argusprowl/metrics/
+        └── src/argusprowl/replay/
+            ├── src/argusprowl/feature_engineering/
+            ├── src/argusprowl/detection/
+            └── src/argusprowl/services/
 ```
 
 ### Temporal Detection — Phase 4.3

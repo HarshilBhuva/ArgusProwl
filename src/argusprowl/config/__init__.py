@@ -1,4 +1,4 @@
-"""Configuration subsystem for the Threat Hunter platform."""
+"""Configuration subsystem for the argusprowl platform."""
 
 from argusprowl.config.config_loader import ConfigLoader
 from argusprowl.config.config_manager import ConfigManager

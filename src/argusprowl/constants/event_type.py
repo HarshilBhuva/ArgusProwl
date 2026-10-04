@@ -1,7 +1,7 @@
 """Canonical event-type taxonomy registry.
 
 Defines the canonical spelling of every semantic event type supported by
-Threat Hunter.  Collectors and parsers should reference these constants
+argusprowl.  Collectors and parsers should reference these constants
 instead of inventing ad-hoc string literals.
 
 Semantics

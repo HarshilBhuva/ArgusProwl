@@ -7,20 +7,19 @@ concurrency:
   group: c2-sweep
   cancel-in-progress: false
 
-# NOTE: This workflow runs live beacon generation against a ClickHouse/Zeek
-# stack. Because the CI infrastructure is ephemeral (no persistent network
-# interface for Zeek to capture on) and because the C2 detector's core
-# detection signal (delta_t_cv) is a deterministic function of the trained
-# RandomForest that can be evaluated offline, this workflow has been
-# converted to a stub: it only validates the repository's data pipeline
-# wiring and raises an actionable failure when invoked.
+# NOTE: This workflow validates the repository's Python package build for the
+# C2 jitter-boundary tooling. Because the CI infrastructure is ephemeral (no
+# persistent network interface for Zeek to capture on) and because the C2
+# detector's core detection signal (delta_t_cv) is a deterministic function of
+# the trained RandomForest that can be evaluated offline, this workflow is a
+# stub: it compiles the package and raises an actionable failure when invoked.
 #
 # For the actual jitter-boundary results, see:
 #   - runs/jitter_boundary_results.jsonl  (live sweep, 2026-10-02)
 #   - runs/cop_table.jsonl                (synthetic sweep from trained model)
 #
-# To re-run live sweeps, run scripts/evaluate_jitter_boundary.py locally
-# against a running ClickHouse+Zeek stack.
+# To re-run live sweeps, run the boundary evaluator locally against a running
+# ClickHouse+Zeek stack (dev-only; not part of the product image).
 jobs:
   stub:
     runs-on: ubuntu-latest
@@ -29,39 +28,26 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+        with:
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
-          cache: pip
-          cache-dependency-path: requirements.txt
+          python-version: "3.13"
 
-      - name: Create virtual environment and install dependencies
-        run: |
-          python -m venv .venv
-          . .venv/bin/activate
-          pip install -r requirements.txt
+      - name: Install dependencies
+        run: uv sync --frozen
 
       - name: Compile check
-        run: .venv/bin/python -m compileall -q app scripts
-
-      - name: Pre-flight check
-        run: |
-          .venv/bin/python - <<'PY'
-          import sys, json, urllib.parse, urllib.request
-          url = "http://localhost:8123"
-          params = urllib.parse.urlencode({"database": "argusprowl", "default_format": "JSONEachRow"})
-          try:
-              with urllib.request.urlopen(f"{url}/?{params}", timeout=5) as r:
-                  print(r.read().decode())
-          except Exception as e:
-              print(f"ClickHouse unreachable at {url} (expected in CI without compose): {e}")
-              sys.exit(0)
-          PY
+        run: uv run python -m compileall -q src tests
 
       - name: Report
         run: |
           echo "::error::Live C2 sweep is disabled in CI."
-          echo "Run locally: .venv/bin/python scripts/evaluate_jitter_boundary.py"
+          echo "Run the boundary evaluator locally against a live ClickHouse+Zeek stack."
           echo "Synthetic C_op table: runs/cop_table.jsonl"
           exit 1

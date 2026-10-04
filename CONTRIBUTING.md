@@ -1,13 +1,13 @@
-# Contributing Guidelines – Threat Hunter
+# Contributing Guidelines – argusprowl
 
-Thank you for contributing to **Threat Hunter**! Please follow these guidelines to maintain high code quality and architectural integrity.
+Thank you for contributing to **argusprowl**! Please follow these guidelines to maintain high code quality and architectural integrity.
 
 ## Development Standards
 
 ### 1. Code Quality & Formatting
 - **Python Version**: Python 3.13+
-- **Code Style**: PEP8 compliant. Formatted with **Black** standards.
-- **Linter**: **Ruff** compatible. Run `ruff check app/ tests/` before committing.
+- **Code Style**: PEP8 compliant.
+- **Linter**: **Ruff** (configured in `pyproject.toml`). Run `uv run ruff check src/ tests/` before committing.
 - **Type Annotations**: Mandatory explicit type hints on all function parameters and return values.
 
 ### 2. Design Principles
@@ -20,10 +20,15 @@ Thank you for contributing to **Threat Hunter**! Please follow these guidelines 
 - Every new feature or module must include comprehensive `pytest` tests under `tests/`.
 - Ensure all tests pass before submitting a Pull Request:
   ```bash
-  pytest -v
+  uv run pytest
   ```
 
-### 4. Git & Commit Guidelines
+### 4. Dependencies
+- Runtime dependencies live in `pyproject.toml` (`[project] dependencies`) and are
+  resolved through the committed `uv.lock`. Dev-only tooling lives in
+  `[dependency-groups] dev`. Do not add a parallel `requirements.txt`.
+
+### 5. Git & Commit Guidelines
 - Commit messages should be descriptive and concise:
   - `feat(config): add environment variable override support`
   - `fix(events): prevent subscriber exception from blocking dispatch`

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Threat Hunter CLI entry point.
+"""argusprowl CLI entry point.
 
 Provides command-line interface for starting the platform, checking health,
 and verifying configuration.
@@ -25,7 +25,7 @@ def create_parser() -> argparse.ArgumentParser:
     """
     parser = argparse.ArgumentParser(
         prog="argusprowl",
-        description="Threat Hunter - Modular Host-Based Threat Detection Platform",
+        description="argusprowl - Modular Host-Based Threat Detection Platform",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
 
@@ -48,7 +48,7 @@ def create_parser() -> argparse.ArgumentParser:
     subparsers = parser.add_subparsers(dest="command", help="Subcommands")
 
     # ``run`` remains an alias for backward compatibility; ``start`` is canonical.
-    run_parser = subparsers.add_parser("start", aliases=["run"], help="Start Threat Hunter application.")
+    run_parser = subparsers.add_parser("start", aliases=["run"], help="Start argusprowl application.")
     run_parser.add_argument(
         "--config",
         type=str,
@@ -123,7 +123,7 @@ def main() -> int:
         if command == "health":
             application.startup(start_api=False)
             status = application.health_check()
-            print("\n=== Threat Hunter System Status ===")
+            print("\n=== argusprowl System Status ===")
             print(f"Overall Status: {status.status.upper()}")
             print(f"Version:        {status.version}")
             print(f"Uptime:         {status.uptime_seconds:.2f} seconds")
@@ -134,7 +134,7 @@ def main() -> int:
             print("===================================\n")
 
         elif command in {"start", "run"}:
-            print(f"\n[+] Threat Hunter v{argusprowl.__version__} initialized.")
+            print(f"\n[+] argusprowl v{argusprowl.__version__} initialized.")
             # Single-process mode: start the application (loading config,
             # wiring DI, starting the processing loop) before accessing
             # config-dependent values.  The API server is created but not
@@ -183,15 +183,15 @@ def main() -> int:
             if not api_cfg.enabled:
                 print("[!] API server is disabled in configuration. Set api.enabled=true to start.", file=sys.stderr)
                 return ExitCode.CONFIG_ERROR
-            print(f"\n[+] Threat Hunter API server starting on http://{api_cfg.host}:{api_cfg.port}")
-            print(f"[+] OpenAPI docs available at http://{api_cfg.host}:{api_cfg.port}/docs")
+            print(f"\n[+] argusprowl API server running at: http://{api_cfg.host}:{api_cfg.port}")
+            print(f"    Interactive Docs available at: http://{api_cfg.host}:{api_cfg.port}/docs\n")
             print("[+] Press Ctrl+C to stop.\n")
             application.run_foreground(api_cfg.host, api_cfg.port)
 
         return ExitCode.SUCCESS
 
     except ThreatHunterError as exc:
-        print(f"[!] Threat Hunter Error: {exc}", file=sys.stderr)
+        print(f"[!] argusprowl Error: {exc}", file=sys.stderr)
         return ExitCode.CONFIG_ERROR
     except KeyboardInterrupt:
         print("\n[!] Operation interrupted by user.", file=sys.stderr)

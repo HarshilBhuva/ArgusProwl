@@ -7,7 +7,7 @@ from enum import IntEnum
 
 
 class ExitCode(IntEnum):
-    """Standard process exit codes for the Threat Hunter CLI."""
+    """Standard process exit codes for the argusprowl CLI."""
 
     SUCCESS = 0
     GENERAL_ERROR = 1

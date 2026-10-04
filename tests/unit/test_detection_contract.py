@@ -144,7 +144,7 @@ def test_rule_metadata_and_temporal_intent_are_preserved() -> None:
         technique="T1071",
         subtechnique="T1071.001",
         references=("https://attack.mitre.org/techniques/T1071/001/",),
-        author="Threat Hunter Team",
+        author="argusprowl Team",
         applicability=RuleApplicability(
             source_types=("zeek",),
             event_types=("network_connection",),

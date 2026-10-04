@@ -266,7 +266,7 @@ class ConfigManager:
         )
 
         self._config = AppConfiguration(
-            app_name=raw.get("app_name", "Threat Hunter"),
+            app_name=raw.get("app_name", "argusprowl"),
             debug=raw.get("debug", False),
             environment=raw.get("environment", "production"),
             logging=logging_cfg,

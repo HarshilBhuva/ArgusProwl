@@ -347,7 +347,7 @@ class AppConfiguration:
         ingestion: Ingestion subsystem config.
     """
 
-    app_name: str = "Threat Hunter"
+    app_name: str = "argusprowl"
     debug: bool = False
     environment: str = "production"
     logging: LoggingConfig = field(default_factory=LoggingConfig)

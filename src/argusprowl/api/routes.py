@@ -53,7 +53,7 @@ from argusprowl.alerting.alert_persistence import AlertPersistence
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/api/v1", tags=["Threat Hunter API"])
+router = APIRouter(prefix="/api/v1", tags=["argusprowl API"])
 
 # Operational health endpoint (no prefix, for compatibility)
 operational_router = APIRouter(tags=["Operational"])

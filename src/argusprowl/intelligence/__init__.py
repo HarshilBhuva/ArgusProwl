@@ -1,4 +1,4 @@
-"""Threat Hunter Intelligence and Context layer module (Phase 4.6D).
+"""argusprowl Intelligence and Context layer module (Phase 4.6D).
 
 Provides environmental prevalence tracking, threat intelligence lookup interfaces,
 evidence fusion, and contextual intelligence orchestration.

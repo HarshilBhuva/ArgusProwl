@@ -1,4 +1,4 @@
-"""Reusable utility helpers for the Threat Hunter platform."""
+"""Reusable utility helpers for the argusprowl platform."""
 
 from argusprowl.utils.file_helpers import atomic_write, read_text_file, write_text_file
 from argusprowl.utils.json_helpers import json_dumps, json_loads, make_serializable

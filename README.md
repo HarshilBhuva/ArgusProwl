@@ -1,61 +1,190 @@
-# ArgusProwl — Threat Hunter
+# Argusprowl
 
-A production-grade, modular, object-oriented host-based cybersecurity threat detection platform built with Python 3.13+.
+**Modular, host-based cybersecurity threat detection platform for Python 3.13+.**
 
-## Overview
+![Python](https://img.shields.io/badge/Python-3.13%2B-blue)
+![License](https://img.shields.io/badge/License-MIT-yellow)
+![Status](https://img.shields.io/badge/Status-Alpha-orange)
 
-**ArgusProwl — Threat Hunter** provides the foundational architecture for enterprise-grade threat hunting and detection. Designed using **Clean Architecture**, **SOLID principles**, and **Dependency Injection**, the platform offers a modular base ready for scalable log ingestion, rule engine execution, machine learning detection, alerting, and incident management.
+Argusprowl is a production-grade, object-oriented threat detection platform built with **Clean Architecture**, **SOLID principles**, and **full dependency injection**. It ingests heterogeneous telemetry, normalizes it into a common event model, runs configurable rule-based and statistical detections, enriches findings with MITRE ATT&CK knowledge, correlates related events into incidents, and emits structured alerts.
 
-## Key Infrastructure Features (Phase 1)
+---
 
-- **Configuration System**: Multi-source settings loader supporting YAML files, environment variable overrides (`TH_` prefix), validation, and typed dataclass configuration access.
-- **Logging System**: Centralized logger factory providing ANSI colored console logs, rotating file handlers, and structured JSON logging.
-- **Event Bus**: In-process event architecture supporting type-safe internal event publishing, subscriber filtering, and isolated error handling.
-- **Dependency Injection**: Thread-safe IoC container supporting singleton and transient service registrations with factory-based resolution.
-- **Abstract Core Interfaces**: Complete suite of Abstract Base Classes (contracts) for LogSources, Parsers, Detectors, RuleEngines, AlertProviders, Reporters, Storage, and Plugins.
-- **System Health Checks**: Automated subsystem diagnostics evaluating configuration state, logging readiness, event bus activity, and disk space.
-- **CLI Entry Point**: Process-level command-line launcher with support for `--config` overrides, `health` diagnostics, and structured exit codes.
+## Key Features
 
-## Quick Start
+- **C2 & beacon detection** — dedicated `TlsC2Detector` and `BeaconingDetector` analyze periodicity, inter-arrival jitter, and TLS fingerprint heuristics.
+- **Temporal & periodicity analysis** — sliding-window baselines and periodicity detection (default threshold: `0.7`) for C2 flagging.
+- **Multi-source telemetry** — normalized collectors for **Zeek**, **Suricata**, **Sysmon**, **Windows Event Log**, and **Linux audit** feeds.
+- **ATT&CK enrichment** — knowledge service maps detections to MITRE ATT&CK tactics and techniques.
+- **Configurable YAML rule engine** — severity, confidence, cooldown, and alert-rate caps declared per rule.
+- **REST API** — FastAPI application exposing detection and system resources.
+- **Replay engine** — offline replay of log files through the full detection pipeline.
+
+---
+
+## Getting Started
 
 ### Prerequisites
 
-- Python 3.13 or higher
-- `pyyaml` (installed automatically via `pip`)
+- **Python 3.13+**
+- **uv** (package manager)
 
-### Installation & Setup
+### Installation
 
 ```bash
 # Clone the repository
-git clone https://github.com/your-org/Argusprowl.git
-cd Argusprowl
+git clone <repo-url> argusprowl
+cd argusprowl
 
-# Create and activate virtual environment
-python3 -m venv .venv
-source .venv/bin/activate
-
-# Install in editable mode with dev tools
-pip install -e ".[dev]"
+# Sync dependencies
+uv sync
 ```
 
-### Running the Application
+---
+
+## Running the Application
+
+The CLI entry point `argusprowl` (invokable via `python -m argusprowl` or `uv run argusprowl`) supports several subcommands:
+
+### Start the Detection Engine
 
 ```bash
-# Display CLI help
-python main.py --help
-
-# Run health check diagnostics
-python main.py health
-
-# Run default application startup and lifecycle
-python main.py
-
-# Run with custom configuration file
-python main.py --config config/default.yaml
+uv run argusprowl start
 ```
+
+Loads configuration, wires the DI container, and starts the ingestion/processing loop. The FastAPI server (if enabled) runs in the foreground.
+
+### Start API Server Only
+
+```bash
+uv run argusprowl server
+```
+
+Boots only the HTTP API (requires `api.enabled: true` in your config).
+
+### Run a Health Check
+
+```bash
+uv run argusprowl health
+```
+
+Prints the overall status and per-component health of the application.
+
+### Replay a Log File (e.g., Zeek conn.log)
+
+```bash
+uv run argusprowl replay /path/to/zeek.log
+```
+
+Deterministically re-processes historical telemetry through the detection pipeline.
+
+### Validate Configuration
+
+```bash
+uv run argusprowl validate-config
+```
+
+---
+
+## Configuration
+
+Configuration is YAML-based. The default file lives at `config/default.yaml`.
+
+All subcommands accept `--config <path>` to point at a different file.
+
+### Overriding via Environment Variables
+
+Key settings can be overridden through environment variables using the `TH_` prefix. For example, to override the API port:
+
+```bash
+export TH_API__PORT=9090
+```
+
+This mechanism is useful for containerized deployments without touching YAML.
+
+---
+
+## Docker
+
+A `Dockerfile` and `docker-compose.yml` are included at the repository root.
+
+```bash
+# Build and run locally
+docker compose up --build
+
+# Run health check inside the container
+docker compose exec argusprowl uv run argusprowl health
+```
+
+The compose file starts the application container on port **8080** by default.
+
+---
+
+## Development
 
 ### Running Tests
 
 ```bash
-pytest
+# Run the full test suite
+uv run pytest
+
+# Run with coverage
+uv run pytest --cov=argusprowl
 ```
+
+### Linting & Formatting
+
+The project uses **Ruff** (configured in `pyproject.toml`).
+
+```bash
+uv run ruff check src/
+uv run ruff format src/
+```
+
+### Running Locally in Development
+
+1. Sync dependencies: `uv sync`
+2. Start the engine: `uv run argusprowl start`
+
+---
+
+## Project Structure
+
+```
+argusprowl/
+├── config/               # YAML configuration files
+├── data/                 # Runtime data (SQLite, models, bookmarks)
+├── docs/                 # Technical documentation
+├── frontend/             # React SPA source and Vite configuration
+├── logs/                 # Process logs
+├── reports/              # Generated analysis reports
+├── rules/                # Detection rule YAML files
+├── scripts/              # Dev/ops tooling
+├── src/argusprowl/       # Python backend source
+│   ├── alerting/         # Alert providers and persistence
+│   ├── api/              # FastAPI application and routes
+│   ├── attck/            # MITRE ATT&CK knowledge base and mapping
+│   ├── behavior/         # Behavioral baselines and annotation
+│   ├── collectors/       # Zeek, Suricata, Sysmon, WEL, and audit parsers
+│   ├── config/           # Configuration manager and YAML loading
+│   ├── constants/        # Default values, event types, exit codes
+│   ├── core/             # Application lifecycle management
+│   ├── correlation/      # Cross-event incident correlation
+│   ├── decision_engine/  # Alert deduplication and severity mapping
+│   ├── detection/        # Rule evaluation engines
+│   ├── feature_engineering/  # Sliding-window statistical features
+│   ├── incident/         # Incident grouping logic
+│   ├── intelligence/     # Fusion and enrichment services
+│   ├── models/           # Pydantic/dataclass domain models
+│   ├── replay/           # Log replay engine
+│   ├── services/         # Domain services
+│   ├── storage/          # SQLite, Postgres, and ClickHouse adapters
+│   └── temporal/         # Time-bucketed state and sliding windows
+└── tests/                # Unit and integration test suites
+```
+
+---
+
+## License
+
+MIT

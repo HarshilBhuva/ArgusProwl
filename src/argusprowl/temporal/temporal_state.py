@@ -51,7 +51,7 @@ class TemporalObservation:
     def identity_keys(self) -> frozenset[str]:
         """Return stable identity keys used for temporal idempotency.
 
-        ``event_id`` is Threat Hunter's identity for a normalized event.
+        ``event_id`` is argusprowl's identity for a normalized event.
         ``source_record_id`` is the native source identity (for example Zeek
         ``uid``) and is required for replay, where a new ``event_id`` is
         generated on each parse of the same source record.

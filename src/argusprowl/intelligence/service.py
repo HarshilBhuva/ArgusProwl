@@ -1,4 +1,4 @@
-"""Contextual Intelligence Service for Threat Hunter (Phase 4.6D).
+"""Contextual Intelligence Service for argusprowl (Phase 4.6D).
 
 Orchestrates environmental prevalence tracking, threat intelligence lookups,
 and evidence fusion into ContextualAssessments.

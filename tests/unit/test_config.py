@@ -13,19 +13,19 @@ from argusprowl.exceptions.exceptions import ValidationError
 def test_config_loader_defaults():
     loader = ConfigLoader()
     defaults = loader.get_default_config()
-    assert defaults["app_name"] == "Threat Hunter"
+    assert defaults["app_name"] == "argusprowl"
     assert defaults["logging"]["level"] == "INFO"
 
 
 def test_config_loader_env_overrides(monkeypatch):
-    monkeypatch.setenv("TH_APP_NAME", "Custom Threat Hunter")
+    monkeypatch.setenv("TH_APP_NAME", "Custom argusprowl")
     monkeypatch.setenv("TH_DEBUG", "true")
     monkeypatch.setenv("TH_LOGGING__LEVEL", "DEBUG")
 
     loader = ConfigLoader()
     config = loader.load_config()
 
-    assert config["app_name"] == "Custom Threat Hunter"
+    assert config["app_name"] == "Custom argusprowl"
     assert config["debug"] is True
     assert config["logging"]["level"] == "DEBUG"
 

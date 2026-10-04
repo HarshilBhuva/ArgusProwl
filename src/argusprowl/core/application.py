@@ -1,4 +1,4 @@
-"""Composition root and lifecycle coordinator for the Threat Hunter platform.
+"""Composition root and lifecycle coordinator for the argusprowl platform.
 
 Only this module wires concrete infrastructure to interfaces.  Use cases and
 future plugins resolve contracts from the container rather than importing an
@@ -84,6 +84,15 @@ class Application:
             self._register_services()
             self._running = True
             self._logger.info("%s started", self._config.app_name)
+            if self._config.api.enabled:
+                self._logger.info(
+                    "API server running at: http://%s:%d",
+                    self._config.api.host, self._config.api.port,
+                )
+                self._logger.info(
+                    "Interactive Docs available at: http://%s:%d/docs",
+                    self._config.api.host, self._config.api.port,
+                )
             self._start_processing_loop()
             self._start_collectors()
             if start_api:

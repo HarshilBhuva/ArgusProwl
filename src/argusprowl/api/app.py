@@ -6,21 +6,66 @@ Creates the FastAPI application with proper middleware, CORS, and error handling
 from __future__ import annotations
 
 import logging
+import os
+from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
-
-from argusprowl.api.frontend_serving import FRONTEND_DIST_DIR
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 logger = logging.getLogger(__name__)
+
+# Frontend assets are resolved from a fixed set of deployment-specific locations
+# instead of relying on the process CWD. Explicit overrides are supported for
+# unusual layouts, and tests can still patch this helper directly.
+_STATIC_DIR_ENV_VARS = (
+    "ARGUSPROWL_STATIC_DIR",
+    "TH_API__STATIC_DIR",
+)
+_CONTAINER_STATIC_DIR = "/app/static"
+
+
+def _static_dir() -> str:
+    for env_var in _STATIC_DIR_ENV_VARS:
+        explicit = os.environ.get(env_var)
+        if explicit:
+            return explicit
+
+    # The unified Docker image copies the compiled frontend to /app/static.
+    if os.path.exists(_CONTAINER_STATIC_DIR):
+        return _CONTAINER_STATIC_DIR
+
+    # Source-tree layout for local development and direct Python execution.
+    try:
+        from argusprowl.constants.paths import ProjectPath
+
+        for candidate in (
+            Path(ProjectPath.ROOT) / "static",
+            Path(ProjectPath.ROOT) / "frontend" / "dist",
+        ):
+            if candidate.is_dir():
+                return str(candidate)
+    except Exception:  # pragma: no cover - defensive path-resolution fallback
+        pass
+
+    # Preserve prior CWD-based behavior for ad hoc invocations.
+    cwd = os.getcwd()
+    for candidate in (
+        Path(cwd, "static"),
+        Path(cwd, "frontend", "dist"),
+    ):
+        if candidate.is_dir():
+            return str(candidate)
+
+    return Path(cwd, "frontend", "dist")
 
 
 def create_api_app(
     *,
-    title: str = "Threat Hunter API",
-    description: str = "Threat Hunter - Modular Host-Based Threat Detection Platform API",
+    title: str = "argusprowl API",
+    description: str = "argusprowl - Modular Host-Based Threat Detection Platform API",
     version: str = "0.1.0",
     cors_origins: list[str] | None = None,
 ) -> FastAPI:
@@ -63,48 +108,49 @@ def create_api_app(
     app.include_router(router)
     app.include_router(operational_router)
 
-    # Frontend static-file and SPA fallback routes (single-process mode).
-    # Placed *after* API routes so that API paths take precedence in FastAPI's
-    # route table.  The factory fails closed when the production build is
-    # expected but missing so the launcher can surface a clear error.
-    from argusprowl.api.frontend_serving import serve_frontend_file, validate_frontend_build
+    # ------------------------------------------------------------------
+    # Frontend static-file & SPA routes (unified Docker image mode).
+    #
+    # In the container, frontend/dist/ is copied to /app/static/, so the
+    # app serves the compiled React build from the working directory.
+    # For local backend-only development (no frontend build present),
+    # these routes are skipped gracefully so the API still boots.
+    #
+    # IMPORTANT: Registered *after* all API routers so that /api/*,
+    # /docs, /redoc, /openapi.json, etc. keep their priority.
+    # ------------------------------------------------------------------
+    static_dir = _static_dir()
+    if os.path.exists(static_dir):
+        # Mount the hashed Vite asset bundles under /assets/.
+        if os.path.exists(os.path.join(static_dir, "assets")):
+            app.mount("/assets", StaticFiles(directory=os.path.join(static_dir, "assets")), name="assets")
 
-    # Always validate — the single-process product requires a frontend build.
-    validate_frontend_build()
+        # Capture *static_dir* in the closure so the route body references the
+        # same resolved path used at app-creation time (needed when callers
+        # monkeypatch _static_dir() between app creation and request handling).
+        _idx = os.path.join(static_dir, "index.html")
 
-    if FRONTEND_DIST_DIR.exists():
+        # Root: serve the SPA entry point.
+        @app.get("/")
+        async def serve_index() -> Any:
+            if not os.path.exists(_idx):
+                raise HTTPException(status_code=404, detail="Frontend index.html not found")
+            return FileResponse(_idx)
 
-        @app.get("/assets/{path:path}")
-        async def serve_asset(path: str) -> Any:  # noqa: ANN401
-            """Serve a static asset from the frontend build directory."""
-            # The route captures the sub-path after "/assets/"; prefix it back
-            # so serve_frontend_file resolves against frontend/dist/assets/.
-            content, content_type, status = serve_frontend_file(f"assets/{path}")
-            if content is None:
-                from fastapi.responses import PlainTextResponse
-                return PlainTextResponse("Not Found", status_code=status)
-            from starlette.responses import Response
-            return Response(content=content, media_type=content_type, status_code=status)
-
-        @app.get("/{path:path}")
-        async def serve_spa(path: str) -> Any:  # noqa: ANN401
-            """SPA fallback: serve index.html for client-side routes."""
-            # Never intercept API, OpenAPI, or docs paths — they must
-            # remain JSON/HTML via the routes registered above.
-            if any(path.startswith(prefix) for prefix in ("api/", "docs", "redoc", "openapi.json")):
-                from fastapi.responses import JSONResponse
-                return JSONResponse(content={"detail": "Not Found", "status_code": 404}, status_code=404)
-            content, content_type, status = serve_frontend_file(path)
-            if content is not None:
-                from starlette.responses import Response
-                return Response(content=content, media_type=content_type, status_code=status)
-            # SPA fallback: return index.html for every unknown UI route.
-            from starlette.responses import HTMLResponse
-            idx = serve_frontend_file("index.html")
-            if idx[0] is None:
-                from fastapi.responses import PlainTextResponse
-                return PlainTextResponse("Not Found", status_code=404)
-            return HTMLResponse(content=idx[0])
+        # Catch-all SPA fallback for client-side routing.
+        # Must NOT intercept backend API or docs paths.
+        @app.get("/{full_path:path}")
+        async def serve_spa(full_path: str) -> Any:
+            # Preserve backend functionality: skip API & docs prefixes.
+            reserved = ("api/", "docs", "redoc", "openapi.json", "health")
+            if full_path.startswith(reserved):
+                return JSONResponse(status_code=404, content={"detail": "Not Found"})
+            # Never fall back to index.html for missing static assets.
+            if full_path.startswith("assets/"):
+                return JSONResponse(status_code=404, content={"detail": "Asset not found"})
+            if not os.path.exists(_idx):
+                raise HTTPException(status_code=404, detail="Frontend index.html not found")
+            return FileResponse(_idx)
 
     # Custom error handlers
     @app.exception_handler(RequestValidationError)

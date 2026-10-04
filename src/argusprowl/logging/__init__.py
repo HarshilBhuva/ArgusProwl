@@ -1,4 +1,4 @@
-"""Logging subsystem for the Threat Hunter platform."""
+"""Logging subsystem for the argusprowl platform."""
 
 from argusprowl.logging.formatters import ColoredConsoleFormatter, JsonFormatter
 from argusprowl.logging.handlers import create_console_handler, create_file_handler

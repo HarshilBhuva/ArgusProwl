@@ -1,4 +1,4 @@
-"""Custom exception hierarchy for the Threat Hunter platform."""
+"""Custom exception hierarchy for the argusprowl platform."""
 
 from argusprowl.exceptions.exceptions import (
     AlertError,

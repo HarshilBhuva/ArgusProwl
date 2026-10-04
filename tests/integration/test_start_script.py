@@ -31,7 +31,7 @@ WRAPPER_SCRIPTS = (
     REPO_ROOT / "scripts" / "validate",
 )
 DEFAULT_PORT = 8080
-INSTALL_HINT = "python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'"
+INSTALL_HINT = "uv sync --group dev"
 
 
 def _read_start_script() -> str:
@@ -169,7 +169,7 @@ def test_missing_venv_runtime_exits_nonzero(tmp_path, monkeypatch):
     assert result.returncode != 0
     combined = result.stdout + result.stderr
     assert ".venv" in combined
-    assert "pip install" in combined
+    assert "uv sync" in combined
 
 
 def test_script_args_passthrough():

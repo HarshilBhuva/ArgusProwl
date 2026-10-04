@@ -1,1 +1,1 @@
-"""Test package for Threat Hunter."""
+"""Test package for argusprowl."""

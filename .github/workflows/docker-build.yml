@@ -6,6 +6,9 @@ on:
     paths:
       - "Dockerfile"
       - "docker-compose.yml"
+      - "frontend/**"
+      - "src/**"
+      - "config/**"
       - "pyproject.toml"
       - "uv.lock"
       - ".github/workflows/docker-build.yml"
@@ -13,6 +16,9 @@ on:
     paths:
       - "Dockerfile"
       - "docker-compose.yml"
+      - "frontend/**"
+      - "src/**"
+      - "config/**"
       - "pyproject.toml"
       - "uv.lock"
       - ".github/workflows/docker-build.yml"
@@ -21,7 +27,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -37,6 +43,19 @@ jobs:
         with:
           context: .
           push: false
-          tags: threat-hunter:ci
+          tags: argusprowl:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Boot image and check API health
+        run: |
+          docker run -d --name argusprowl-ci -p 8080:8080 argusprowl:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:8080/health > /dev/null; then
+              echo "API healthy after ${i}s"
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs argusprowl-ci
+          exit 1

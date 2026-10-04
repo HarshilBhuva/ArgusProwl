@@ -1,4 +1,4 @@
-"""Evidence Fusion Engine for Threat Hunter Context & Intelligence Layer (Phase 4.6C).
+"""Evidence Fusion Engine for argusprowl Context & Intelligence Layer (Phase 4.6C).
 
 Fuses raw DetectionResults with contextual signals (EntityContext, PrevalenceResult,
 ThreatIntelReputation) to compute deterministic, explainable ContextualAssessments.

@@ -1,4 +1,4 @@
-"""Centralized constants for the Threat Hunter platform."""
+"""Centralized constants for the argusprowl platform."""
 
 from argusprowl.constants.defaults import (
     DEFAULT_APP_NAME,

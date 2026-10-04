@@ -1,7 +1,7 @@
-# REPLAY ENGINE GUIDELINES — Threat Hunter
+# REPLAY ENGINE GUIDELINES — argusprowl
 
 ## Overview
-The `ReplayEngine` (`app/replay/`) allows offline log files to be replayed through the production ingestion, parsing, feature engineering, and detection pipeline to validate rules and reproduce detections deterministically.
+The `ReplayEngine` (`src/argusprowl/replay/`) allows offline log files to be replayed through the production ingestion, parsing, feature engineering, and detection pipeline to validate rules and reproduce detections deterministically.
 
 ---
 

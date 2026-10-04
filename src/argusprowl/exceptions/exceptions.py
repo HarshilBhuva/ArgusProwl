@@ -7,7 +7,7 @@ when appropriate.
 
 
 class ThreatHunterError(Exception):
-    """Base exception for all Threat Hunter errors.
+    """Base exception for all argusprowl errors.
 
     Attributes:
         message: Human-readable description of the error.
