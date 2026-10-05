@@ -47,6 +47,9 @@ COPY src/ ./src/
 COPY config/ ./config/
 COPY pyproject.toml uv.lock ./
 
+# Create system user
+RUN addgroup --system user && adduser --system --group user
+
 # Prebuilt virtualenv with all runtime dependencies (no dev group).
 COPY --from=dep-builder /app/.venv /app/.venv
 
