@@ -27,7 +27,6 @@ from argusprowl.behavior.baseline_evidence import BaselineEvidence, BaselineReas
 from argusprowl.behavior.entity_behavior_profile import ProfileMaturity
 from argusprowl.behavior.entity_behavior_service import EntityBehaviorService
 
-
 # ── Fixtures ──────────────────────────────────────────────────────────────────
 
 
@@ -640,7 +639,6 @@ class TestQueryBaselineEvidence:
         assert evidence is not None
 
         # Get the classification directly
-        from argusprowl.behavior.baseline import BaselineClassification
         profile = query_service._service.get_profile("hostname", "server01", "process_name")
         assert profile is not None
 

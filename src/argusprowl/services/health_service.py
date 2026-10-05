@@ -10,9 +10,9 @@ from pathlib import Path
 
 import argusprowl
 from argusprowl.config.config_manager import ConfigManager
+from argusprowl.interfaces.storage import Storage
 from argusprowl.logging.logger_factory import LoggerFactory
 from argusprowl.models.system_status import ComponentHealth, HealthStatus, SystemStatus
-from argusprowl.interfaces.storage import Storage
 
 
 class HealthService:
@@ -144,7 +144,9 @@ class HealthService:
             return []
 
         try:
-            from argusprowl.collectors.state import CollectorState  # lazy import avoids circular issues
+            from argusprowl.collectors.state import (
+                CollectorState,  # lazy import avoids circular issues
+            )
 
             health_map = self._collector_manager.health_all()  # type: ignore[union-attr]
             result: list[ComponentHealth] = []

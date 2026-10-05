@@ -22,7 +22,6 @@ from argusprowl.models.context import (
 )
 from argusprowl.models.detection_result import DetectionResult
 
-
 # --- ThreatIntelVerdict & EvidenceType Enums ---
 
 def test_threat_intel_verdict_from_string():
@@ -127,9 +126,9 @@ def test_threat_intel_reputation_confidence_boundaries():
     """Verify confidence bounded to [0.0, 1.0]."""
     ThreatIntelReputation(indicator="1.1.1.1", confidence=0.0)
     ThreatIntelReputation(indicator="1.1.1.1", confidence=1.0)
-    with pytest.raises(ValueError, match="confidence must be between 0.0 and 1.0"):
+    with pytest.raises(ValueError, match=r"confidence must be between 0\.0 and 1\.0"):
         ThreatIntelReputation(indicator="1.1.1.1", confidence=-0.1)
-    with pytest.raises(ValueError, match="confidence must be between 0.0 and 1.0"):
+    with pytest.raises(ValueError, match=r"confidence must be between 0\.0 and 1\.0"):
         ThreatIntelReputation(indicator="1.1.1.1", confidence=1.05)
 
 
@@ -233,7 +232,7 @@ def test_fusion_evidence_valid_and_boundaries():
         weight=1.0,
     )
 
-    with pytest.raises(ValueError, match="weight must be between -1.0 and 1.0"):
+    with pytest.raises(ValueError, match=r"weight must be between -1\.0 and 1\.0"):
         FusionEvidence(
             evidence_type=EvidenceType.SUPPORTING,
             category="test",
@@ -241,7 +240,7 @@ def test_fusion_evidence_valid_and_boundaries():
             weight=1.5,
         )
 
-    with pytest.raises(ValueError, match="weight must be between -1.0 and 1.0"):
+    with pytest.raises(ValueError, match=r"weight must be between -1\.0 and 1\.0"):
         FusionEvidence(
             evidence_type=EvidenceType.CONTRADICTORY,
             category="test",
@@ -361,10 +360,10 @@ def test_contextual_assessment_validation():
     )
 
     # final_confidence bounds
-    with pytest.raises(ValueError, match="final_confidence must be between 0.0 and 1.0"):
+    with pytest.raises(ValueError, match=r"final_confidence must be between 0\.0 and 1\.0"):
         ContextualAssessment(detection_result=det_res, final_confidence=-0.1)
 
-    with pytest.raises(ValueError, match="final_confidence must be between 0.0 and 1.0"):
+    with pytest.raises(ValueError, match=r"final_confidence must be between 0\.0 and 1\.0"):
         ContextualAssessment(detection_result=det_res, final_confidence=1.1)
 
     # Evidence type mismatch checks

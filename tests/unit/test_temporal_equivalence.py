@@ -9,17 +9,12 @@ through ReplayReader → ReplayEngine, the same path used in production.
 
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from tempfile import NamedTemporaryFile
-from typing import Any
-from uuid import UUID, uuid4
-
-import pytest
+from uuid import uuid4
 
 from argusprowl.detection.detectors.beaconing_detector import BeaconingDetector
 from argusprowl.models.normalized_event import NormalizedEvent
 from argusprowl.replay.replay_engine import ReplayEngine
 from argusprowl.temporal.engine import TemporalEngine
-
 
 # ---------------------------------------------------------------------------
 # Zeek conn.log helpers

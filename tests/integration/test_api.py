@@ -12,10 +12,8 @@ These tests verify:
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
-from pathlib import Path
-from typing import Any
-from unittest.mock import MagicMock, patch
+from datetime import UTC, datetime
+from unittest.mock import MagicMock
 
 import pytest
 from fastapi.testclient import TestClient
@@ -23,10 +21,7 @@ from fastapi.testclient import TestClient
 from argusprowl.api.app import create_api_app
 from argusprowl.api.response_models import (
     AlertResponse,
-    AlertSearchResponse,
-    HealthComponent,
     HealthResponse,
-    MetricItem,
     MetricsResponse,
 )
 from argusprowl.constants.lifecycle import AlertLifecycleState
@@ -36,7 +31,6 @@ from argusprowl.dependency_injection.container import ServiceContainer
 from argusprowl.models.alert import Alert
 from argusprowl.models.metrics_snapshot import MetricsSnapshot
 from argusprowl.models.system_status import ComponentHealth, HealthStatus, SystemStatus
-
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -65,7 +59,7 @@ def sample_health_status() -> SystemStatus:
         status=HealthStatus.HEALTHY,
         version="0.1.0",
         uptime_seconds=123.45,
-        checked_at=datetime.now(timezone.utc),
+        checked_at=datetime.now(UTC),
         components=(
             ComponentHealth(name="config", status=HealthStatus.HEALTHY, message="OK"),
             ComponentHealth(name="logging", status=HealthStatus.HEALTHY, message="OK"),
@@ -82,7 +76,7 @@ def sample_metrics_snapshot() -> MetricsSnapshot:
             "events_processed": {"description": "Total events processed", "value": 1000},
             "alerts_generated": {"description": "Total alerts generated", "value": 10},
         },
-        captured_at=datetime.now(timezone.utc),
+        captured_at=datetime.now(UTC),
     )
 
 
@@ -137,9 +131,9 @@ def api_client_with_services(
     mock_alert_search_service: MagicMock,
 ) -> TestClient:
     """Create a TestClient with mocked services registered in the container."""
-    from argusprowl.services.health_service import HealthService
     from argusprowl.metrics.collector import MetricsCollector
     from argusprowl.services.alert_search_service import AlertSearchService
+    from argusprowl.services.health_service import HealthService
 
     container = ServiceContainer.get_instance()
     # Register mocks via lambda factories to preserve configured return values

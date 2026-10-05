@@ -8,7 +8,6 @@ participate in alert fingerprint identity.
 from argusprowl.constants.priority import AlertPriority
 from argusprowl.constants.severity import Severity
 
-
 # Deterministic severity → priority mapping.
 # Priority is downstream of severity; no contextual scoring is applied.
 _SEVERITY_TO_PRIORITY: dict[Severity, AlertPriority] = {

@@ -1,16 +1,12 @@
 """Tests for CardinalityCorrelationDetector and CardinalityState."""
 
 from datetime import UTC, datetime, timedelta
-from uuid import uuid4
-
-import pytest
-
 from pathlib import Path
+from uuid import uuid4
 
 from argusprowl.detection.detectors.cardinality_correlation import CardinalityCorrelationDetector
 from argusprowl.detection.detectors.cardinality_state import CardinalityState
 from argusprowl.models.normalized_event import NormalizedEvent
-from argusprowl.exceptions.exceptions import DetectionError
 
 
 def create_event(
@@ -37,7 +33,7 @@ class TestCardinalityState:
     def test_threshold_not_reached(self):
         state = CardinalityState(group_key=("192.168.1.1",), window_duration=timedelta(minutes=5))
         t0 = datetime.now(UTC)
-        
+
         event1 = create_event(t0, dst_port=80)
         state.add(event1, 80)
         triggered, count, _ = state.check_threshold(3, event1)
@@ -53,16 +49,16 @@ class TestCardinalityState:
     def test_exact_threshold_reached(self):
         state = CardinalityState(group_key=("192.168.1.1",), window_duration=timedelta(minutes=5))
         t0 = datetime.now(UTC)
-        
+
         event1 = create_event(t0, dst_port=80)
         state.add(event1, 80)
-        
+
         event2 = create_event(t0 + timedelta(seconds=1), dst_port=81)
         state.add(event2, 81)
-        
+
         event3 = create_event(t0 + timedelta(seconds=2), dst_port=82)
         state.add(event3, 82)
-        
+
         triggered, count, trigger_id = state.check_threshold(3, event3)
         assert triggered
         assert count == 3
@@ -71,13 +67,13 @@ class TestCardinalityState:
     def test_duplicate_cardinality_value(self):
         state = CardinalityState(group_key=("192.168.1.1",), window_duration=timedelta(minutes=5))
         t0 = datetime.now(UTC)
-        
+
         event1 = create_event(t0, dst_port=80)
         state.add(event1, 80)
-        
+
         event2 = create_event(t0 + timedelta(seconds=1), dst_port=80)
         state.add(event2, 80)
-        
+
         triggered, count, _ = state.check_threshold(2, event2)
         assert not triggered
         assert count == 1
@@ -85,17 +81,17 @@ class TestCardinalityState:
     def test_sliding_window_expiration(self):
         state = CardinalityState(group_key=("192.168.1.1",), window_duration=timedelta(minutes=5))
         t0 = datetime.now(UTC)
-        
+
         event1 = create_event(t0, dst_port=80)
         state.add(event1, 80)
-        
+
         event2 = create_event(t0 + timedelta(minutes=4), dst_port=81)
         state.add(event2, 81)
-        
+
         # event3 is 6 minutes after event1, so event1 should expire
         event3 = create_event(t0 + timedelta(minutes=6), dst_port=82)
         state.add(event3, 82)
-        
+
         triggered, count, _ = state.check_threshold(3, event3)
         assert not triggered
         assert count == 2  # 81 and 82
@@ -103,17 +99,17 @@ class TestCardinalityState:
     def test_exact_boundary(self):
         state = CardinalityState(group_key=("192.168.1.1",), window_duration=timedelta(minutes=5))
         t0 = datetime.now(UTC)
-        
+
         event1 = create_event(t0, dst_port=80)
         state.add(event1, 80)
-        
+
         # Exactly 5 minutes later. Cutoff is t0. event1 timestamp is t0.
         # cutoff = t0 + 5m - 5m = t0.
         # event1.timestamp < cutoff is False (t0 < t0 is False).
         # So event1 should NOT expire.
         event2 = create_event(t0 + timedelta(minutes=5), dst_port=81)
         state.add(event2, 81)
-        
+
         triggered, count, _ = state.check_threshold(2, event2)
         assert triggered
         assert count == 2
@@ -121,14 +117,14 @@ class TestCardinalityState:
     def test_just_outside_boundary(self):
         state = CardinalityState(group_key=("192.168.1.1",), window_duration=timedelta(minutes=5))
         t0 = datetime.now(UTC)
-        
+
         event1 = create_event(t0, dst_port=80)
         state.add(event1, 80)
-        
+
         # 5 minutes and 1 microsecond later.
         event2 = create_event(t0 + timedelta(minutes=5, microseconds=1), dst_port=81)
         state.add(event2, 81)
-        
+
         triggered, count, _ = state.check_threshold(2, event2)
         assert not triggered
         assert count == 1
@@ -136,20 +132,20 @@ class TestCardinalityState:
     def test_no_repeated_detection_while_triggered(self):
         state = CardinalityState(group_key=("192.168.1.1",), window_duration=timedelta(minutes=5))
         t0 = datetime.now(UTC)
-        
+
         event1 = create_event(t0, dst_port=80)
         state.add(event1, 80)
         event2 = create_event(t0 + timedelta(seconds=1), dst_port=81)
         state.add(event2, 81)
-        
+
         triggered, count, trigger_id = state.check_threshold(2, event2)
         assert triggered
         assert trigger_id == event2.event_id
-        
+
         # Add another unique value
         event3 = create_event(t0 + timedelta(seconds=2), dst_port=82)
         state.add(event3, 82)
-        
+
         triggered, count, trigger_id = state.check_threshold(2, event3)
         assert not triggered  # Already triggered
         assert count == 3
@@ -157,20 +153,20 @@ class TestCardinalityState:
     def test_re_arm_after_condition_clears(self):
         state = CardinalityState(group_key=("192.168.1.1",), window_duration=timedelta(minutes=5))
         t0 = datetime.now(UTC)
-        
+
         event1 = create_event(t0, dst_port=80)
         state.add(event1, 80)
         event2 = create_event(t0 + timedelta(seconds=1), dst_port=81)
         state.add(event2, 81)
-        
+
         triggered, count, _ = state.check_threshold(2, event2)
         assert triggered
-        
+
         # event3 is 6 minutes after event1, so event1 expires.
         # Count drops to 1 (event2).
         event3 = create_event(t0 + timedelta(minutes=6), dst_port=80)
         state.add(event3, 80)
-        
+
         triggered, count, _ = state.check_threshold(2, event3)
         # Let's trace:
         # t0: 80
@@ -179,34 +175,34 @@ class TestCardinalityState:
         # Does it trigger? The original trigger event was event2. event2 is still in the window!
         # So it should NOT re-arm yet.
         assert not triggered
-        
+
         # Let's push event2 out of the window.
         event4 = create_event(t0 + timedelta(minutes=7), dst_port=82)
         state.add(event4, 82)
         # Now window has event3(80) and event4(82). Count is 2.
         # event2 has expired, so it should re-arm and trigger again!
-        triggered, count, trigger_id = state.check_threshold(2, event4)
+        triggered, _count, trigger_id = state.check_threshold(2, event4)
         assert triggered
         assert trigger_id == event4.event_id
 
     def test_old_occurrence_expires_but_newer_remains(self):
         state = CardinalityState(group_key=("192.168.1.1",), window_duration=timedelta(minutes=5))
         t0 = datetime.now(UTC)
-        
+
         event1 = create_event(t0, dst_port=80)
         state.add(event1, 80)
-        
+
         event2 = create_event(t0 + timedelta(minutes=1), dst_port=80)
         state.add(event2, 80)
-        
+
         event3 = create_event(t0 + timedelta(minutes=2), dst_port=81)
         state.add(event3, 81)
-        
+
         # At t0 + 6m, event1 expires, but event2 (also port 80) is still in window.
         # So unique count should still be 2 (80 and 81).
         event4 = create_event(t0 + timedelta(minutes=6), dst_port=82)
         state.add(event4, 82)
-        
+
         triggered, count, _ = state.check_threshold(3, event4)
         assert triggered
         assert count == 3  # 80, 81, 82
@@ -218,8 +214,8 @@ class TestCardinalityState:
 class TestCardinalityReplay:
     def test_semantic_replay_sequence(self) -> None:
         """Test semantic replay sequence with threshold crossing, re-arming, and evidence."""
-        from argusprowl.replay.replay_engine import ReplayEngine
         from argusprowl.detection.detection_manager import DetectionManager
+        from argusprowl.replay.replay_engine import ReplayEngine
 
         log_path = Path("/tmp/test_cardinality_semantic.log")
         base_time = datetime.now(UTC)
@@ -328,15 +324,15 @@ class TestCardinalityCorrelationDetector:
             group_by=["src_ip"],
         )
         t0 = datetime.now(UTC)
-        
+
         res1 = detector.detect(create_event(t0, dst_port=80))
         assert not res1.matched
         detector.observe(create_event(t0, dst_port=80))
-        
+
         res2 = detector.detect(create_event(t0 + timedelta(seconds=1), dst_port=81))
         assert not res2.matched
         detector.observe(create_event(t0 + timedelta(seconds=1), dst_port=81))
-        
+
         event3 = create_event(t0 + timedelta(seconds=2), dst_port=82)
         detector.observe(event3)
         res3 = detector.detect(event3)
@@ -356,13 +352,13 @@ class TestCardinalityCorrelationDetector:
             group_by=["src_ip"],
         )
         t0 = datetime.now(UTC)
-        
+
         detector.observe(create_event(t0, src_ip="192.168.1.1", dst_port=80))
         detector.observe(create_event(t0, src_ip="192.168.1.2", dst_port=81))
-        
+
         res1 = detector.detect(create_event(t0 + timedelta(seconds=1), src_ip="192.168.1.1", dst_port=80))
         assert not res1.matched  # Same port, count is 1
-        
+
         event3 = create_event(t0 + timedelta(seconds=1), src_ip="192.168.1.1", dst_port=82)
         detector.observe(event3)
         res3 = detector.detect(event3)
@@ -376,7 +372,7 @@ class TestCardinalityCorrelationDetector:
             group_by=["username"],  # Event doesn't have username
         )
         t0 = datetime.now(UTC)
-        
+
         detector.observe(create_event(t0, dst_port=80))
         event2 = create_event(t0 + timedelta(seconds=1), dst_port=81)
         detector.observe(event2)
@@ -393,7 +389,7 @@ class TestCardinalityCorrelationDetector:
             group_by=["src_ip"],
         )
         t0 = datetime.now(UTC)
-        
+
         detector.observe(create_event(t0))
         res = detector.detect(create_event(t0 + timedelta(seconds=1)))
         assert not res.matched
@@ -407,12 +403,12 @@ class TestCardinalityCorrelationDetector:
             filter_config={"event_type": "connection"},
         )
         t0 = datetime.now(UTC)
-        
+
         detector.observe(create_event(t0, dst_port=80, event_type="connection"))
-        
+
         # This event should be ignored due to filter
         detector.observe(create_event(t0 + timedelta(seconds=1), dst_port=81, event_type="other"))
-        
+
         event3 = create_event(t0 + timedelta(seconds=2), dst_port=82, event_type="connection")
         detector.observe(event3)
         res = detector.detect(event3)

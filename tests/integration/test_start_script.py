@@ -12,6 +12,7 @@ Tests here cover:
 
 from __future__ import annotations
 
+import contextlib
 import os
 import re
 import shutil
@@ -188,11 +189,10 @@ def test_sigint_and_sigterm_traps():
 
 def test_single_process_lifecycle_with_ephemeral_port(tmp_path, monkeypatch):
     """Start the real single-process app on an OS-assigned port, confirm it serves, then shut down cleanly."""
-    import subprocess
-    import socket
-    import time
     import signal
-    import sys as _sys
+    import socket
+    import subprocess
+    import time
 
     # Pick an ephemeral port so the test is deterministic and never skips.
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
@@ -248,7 +248,5 @@ def test_single_process_lifecycle_with_ephemeral_port(tmp_path, monkeypatch):
     finally:
         if proc.poll() is None:
             proc.kill()
-            try:
+            with contextlib.suppress(subprocess.TimeoutExpired):
                 proc.wait(timeout=5.0)
-            except subprocess.TimeoutExpired:
-                pass

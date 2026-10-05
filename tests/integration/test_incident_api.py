@@ -4,7 +4,6 @@
 
 from __future__ import annotations
 
-from unittest.mock import MagicMock
 from uuid import uuid4
 
 import pytest
@@ -16,7 +15,6 @@ from argusprowl.dependency_injection.container import ServiceContainer
 from argusprowl.incident.incident_service import IncidentService
 from argusprowl.models.alert import Alert
 from argusprowl.models.incident import Incident, IncidentStatus
-
 
 # ---------------------------------------------------------------------------
 # Fixtures

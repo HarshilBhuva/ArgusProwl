@@ -17,18 +17,13 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from typing import Any
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
 
 from argusprowl.api.app import create_api_app
-from argusprowl.api.response_models import (
-    EntityDetailResponse,
-    EntityItemResponse,
-    EntityListResponse,
-)
 from argusprowl.behavior.analyst_annotation_service import AnalystAnnotationService
 from argusprowl.behavior.analyst_behavior_query_service import AnalystBehaviorQueryService
 from argusprowl.constants.lifecycle import AlertLifecycleState
@@ -39,9 +34,12 @@ from argusprowl.dependency_injection.container import ServiceContainer
 from argusprowl.incident.incident_service import IncidentService
 from argusprowl.lifecycle.queue import AlertQueue
 from argusprowl.models.alert import Alert
-from argusprowl.models.incident import Incident, IncidentStatus
-from argusprowl.services.alert_search_service import AlertSearchService, AlertSearchResult, AlertSearchStatus
-
+from argusprowl.services.alert_search_service import (
+    AlertSearchService,
+)
+from argusprowl.services.investigation_timeline_service import (
+    InvestigationTimelineService,
+)
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -285,7 +283,7 @@ def timeline_service(
     annotation_service: AnalystAnnotationService,
     behavior_query_service: AnalystBehaviorQueryService,
     entity_correlation_service: EntityCorrelationService,
-) -> "InvestigationTimelineService":
+) -> InvestigationTimelineService:
     """Create an InvestigationTimelineService for testing."""
     from argusprowl.services.investigation_timeline_service import InvestigationTimelineService
 
@@ -646,7 +644,7 @@ class TestAlertRetrieval:
 
         # Should be a dict keyed by correlation key
         assert isinstance(alerts, dict)
-        for key, key_alerts in alerts.items():
+        for _key, key_alerts in alerts.items():
             assert isinstance(key_alerts, list)
             for alert in key_alerts:
                 assert "alert_id" in alert
@@ -684,7 +682,7 @@ class TestAlertRetrieval:
         alerts = data["alerts"]
 
         assert isinstance(alerts, dict)
-        for key, key_alerts in alerts.items():
+        for _key, key_alerts in alerts.items():
             assert isinstance(key_alerts, list)
 
 

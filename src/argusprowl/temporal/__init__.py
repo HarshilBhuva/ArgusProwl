@@ -13,10 +13,10 @@ from argusprowl.temporal.periodicity import (
 from argusprowl.temporal.temporal_state import TemporalBucket, TemporalObservation
 
 __all__ = [
-    "TemporalEngine",
     "TemporalBucket",
+    "TemporalEngine",
     "TemporalObservation",
+    "calculate_coefficient_of_variation",
     "calculate_periodicity_score",
     "classify_periodicity",
-    "calculate_coefficient_of_variation",
 ]

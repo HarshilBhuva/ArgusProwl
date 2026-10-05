@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime, timedelta
-from io import StringIO
 from pathlib import Path
 from uuid import uuid4
 
@@ -50,7 +49,6 @@ from argusprowl.models.context import (
 from argusprowl.models.detection_result import DetectionResult
 from argusprowl.models.normalized_event import NormalizedEvent
 from argusprowl.temporal.engine import TemporalEngine
-
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -566,7 +564,7 @@ class TestDeduplicationIndependence:
     def test_different_priority_same_fingerprint(self) -> None:
         """Same rule + same source + different priority → same fingerprint."""
         fingerprint = AlertFingerprint(FingerprintConfig())
-        engine_dedup = AlertDeduplicationEngine(cooldown=60)
+        AlertDeduplicationEngine(cooldown=60)
 
         alert_low = Alert(
             title="Scan", description="desc", severity=Severity.LOW, source="port_scan",
@@ -932,7 +930,8 @@ class TestAdversarialCases:
         alert1 = engine.process_detection_result(result, assessment=assessment)
         # Reset cooldown for second processing
         alert_key = engine._generate_alert_key(result)
-        from datetime import UTC, timedelta as td
+        from datetime import UTC
+        from datetime import timedelta as td
         engine._alert_history[alert_key] = datetime.now(UTC) - td(seconds=600)
         alert2 = engine.process_detection_result(result, assessment=assessment)
         assert alert1 is not None
@@ -948,7 +947,8 @@ class TestAdversarialCases:
         engine = DecisionEngine(cooldown_seconds=0)
         alert_low = engine.process_detection_result(result, assessment=assessment_low)
         alert_key = engine._generate_alert_key(result)
-        from datetime import UTC, timedelta as td
+        from datetime import UTC
+        from datetime import timedelta as td
         engine._alert_history[alert_key] = datetime.now(UTC) - td(seconds=600)
         alert_high = engine.process_detection_result(result, assessment=assessment_high)
 

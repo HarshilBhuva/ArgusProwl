@@ -11,24 +11,24 @@ from typing import Any
 from argusprowl.config.config_loader import ConfigLoader
 from argusprowl.config.config_validator import ConfigValidator
 from argusprowl.models.configuration import (
+    AlertPersistenceConfig,
+    AlertQueueConfig,
+    ApiConfig,
     AppConfiguration,
+    AttckConfig,
+    BufferConfig,
+    DeduplicationConfig,
+    EndpointCorrelationConfig,
     EventsConfig,
     IngestionConfig,
-    ReliabilityConfig,
-    BufferConfig,
-    RetryConfig,
-    DeduplicationConfig,
-    AlertQueueConfig,
-    TemporalConfig,
-    EndpointCorrelationConfig,
-    SysmonConfig,
-    WindowsEventLogConfig,
     LinuxAuditConfig,
     LoggingConfig,
+    ReliabilityConfig,
+    RetryConfig,
     StorageConfig,
-    AlertPersistenceConfig,
-    AttckConfig,
-    ApiConfig,
+    SysmonConfig,
+    TemporalConfig,
+    WindowsEventLogConfig,
 )
 
 
@@ -239,7 +239,6 @@ class ConfigManager:
         )
 
         # Alert persistence configuration (Phase 5.4.1)
-        from argusprowl.models.configuration import AlertPersistenceConfig
         alert_persistence_data = raw.get("alert_persistence", {})
         alert_persistence_cfg = AlertPersistenceConfig(
             enabled=alert_persistence_data.get("enabled", False),

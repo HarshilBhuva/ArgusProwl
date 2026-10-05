@@ -6,14 +6,13 @@ processing through registered detectors.
 
 from typing import Any
 
-from argusprowl.detection.detector_registry import DetectorRegistry
 from argusprowl.detection.cross_detector_correlator import CrossDetectorCorrelator
+from argusprowl.detection.detector_registry import DetectorRegistry
 from argusprowl.feature_engineering.feature_vector import FeatureVector
 from argusprowl.interfaces.detector import Detector
 from argusprowl.models.detection_result import DetectionResult
-
-
 from argusprowl.models.normalized_event import NormalizedEvent
+
 
 class DetectionManager:
     """Orchestrates threat detection across multiple detectors.

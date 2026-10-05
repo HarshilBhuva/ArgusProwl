@@ -18,7 +18,6 @@ Comprehensive tests covering:
 
 from __future__ import annotations
 
-import json
 import sqlite3
 import threading
 from datetime import UTC, datetime
@@ -28,20 +27,21 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from argusprowl.alerting.alert_persistence import AlertPersistence, AlertPersistenceStatus, AlertQueryResult
 from argusprowl.alerting.alert_manager import AlertManager
-from argusprowl.constants.severity import Severity
+from argusprowl.alerting.alert_persistence import (
+    AlertPersistence,
+    AlertPersistenceStatus,
+)
+from argusprowl.behavior.analyst_annotation_service import AnalystAnnotationService
+from argusprowl.behavior.analyst_behavior_query_service import AnalystBehaviorQueryService
 from argusprowl.constants.lifecycle import AlertLifecycleState
-from argusprowl.deduplication.engine import AlertDeduplicationEngine
+from argusprowl.constants.severity import Severity
+from argusprowl.correlation.entity_correlation_service import EntityCorrelationService
+from argusprowl.incident.incident_service import IncidentService
 from argusprowl.lifecycle.queue import AlertQueue
 from argusprowl.models.alert import Alert
-from argusprowl.services.investigation_context_service import InvestigationContextService
-from argusprowl.behavior.analyst_behavior_query_service import AnalystBehaviorQueryService
-from argusprowl.behavior.analyst_annotation_service import AnalystAnnotationService
-from argusprowl.incident.incident_service import IncidentService
-from argusprowl.correlation.entity_correlation_service import EntityCorrelationService
 from argusprowl.models.entity_investigation_context import SourceStatus
-
+from argusprowl.services.investigation_context_service import InvestigationContextService
 
 # ── Fixtures ──────────────────────────────────────────────────────────────────
 
@@ -1592,7 +1592,7 @@ class TestPhase541StatusPropagation:
 
     def test_unavailable_maps_to_source_unavailable(self, tmp_path: Path) -> None:
         """AlertPersistenceStatus.UNAVAILABLE maps to SourceStatus.UNAVAILABLE."""
-        db_path = tmp_path / "unavailable.db"
+        tmp_path / "unavailable.db"
         # Use a non-existent path to simulate unavailable
         persistence = AlertPersistence(db_path="/nonexistent/path.db")
         persistence.initialize()

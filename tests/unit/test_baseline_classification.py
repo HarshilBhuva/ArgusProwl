@@ -120,7 +120,7 @@ class TestClassificationBeforeRecording:
 
         # Advance time so profile becomes MATURE
         # First seen at ts, last seen at ts+5s, maturity_window=1s, need 5 obs
-        mature_time = ts + timedelta(seconds=10)
+        ts + timedelta(seconds=10)
         service2 = EntityBehaviorService(
             maturity_min_observations=5,
             maturity_window_seconds=1.0,
@@ -142,7 +142,7 @@ class TestClassificationBeforeRecording:
         # Verify classification reflects count BEFORE recording
         # notepad.exe has count 5 (observations 0-4)
         # rare_threshold is 3, so count=5 > 3 means ESTABLISHED
-        result, profile = service2.classify_and_record(
+        result, _profile = service2.classify_and_record(
             entity_type="hostname",
             entity_id="host1",
             dimension="process_name",
@@ -615,7 +615,7 @@ class TestFutureTimestampClamping:
         future_ts = ts + timedelta(hours=2)
         processing_time = ts
 
-        result, profile = service.classify_and_record(
+        _result, profile = service.classify_and_record(
             entity_type="hostname",
             entity_id="host1",
             dimension="process_name",
@@ -638,7 +638,7 @@ class TestReplayParity:
     def test_replay_parity_identical_clamping(self) -> None:
         """Replay and live should produce identical results, including clamping."""
         ts = datetime(2026, 9, 4, 10, 0, 0, tzinfo=UTC)
-        
+
         # Configuration
         config = dict(
             maturity_min_observations=5,
@@ -921,10 +921,10 @@ class TestSummaryNotClassification:
 
     def test_summary_does_not_contain_classification(self) -> None:
         """Verify EntityBehaviorSummary doesn't embed classification."""
-        from argusprowl.behavior.entity_behavior_summary import EntityBehaviorSummary
-
         # EntityBehaviorSummary should not have a classification field
         import inspect
+
+        from argusprowl.behavior.entity_behavior_summary import EntityBehaviorSummary
         sig = inspect.signature(EntityBehaviorSummary)
         field_names = list(sig.parameters.keys())
 
@@ -969,40 +969,40 @@ class TestOutOfOrderTimestamps:
     def test_out_of_order_newer_then_older(self) -> None:
         service = EntityBehaviorService()
         ts = datetime(2026, 9, 4, 10, 0, 0, tzinfo=UTC)
-        
+
         # Newer event
-        _, p1 = service.classify_and_record("host", "h1", "proc", "a.exe", ts + timedelta(seconds=10), ts + timedelta(seconds=10))
+        _, _p1 = service.classify_and_record("host", "h1", "proc", "a.exe", ts + timedelta(seconds=10), ts + timedelta(seconds=10))
         # Older event
         _, p2 = service.classify_and_record("host", "h1", "proc", "b.exe", ts, ts + timedelta(seconds=11))
-        
+
         assert p2.first_seen == ts
         assert p2.last_seen == ts + timedelta(seconds=10)
 
     def test_out_of_order_older_then_newer(self) -> None:
         service = EntityBehaviorService()
         ts = datetime(2026, 9, 4, 10, 0, 0, tzinfo=UTC)
-        
+
         # Older event
-        _, p1 = service.classify_and_record("host", "h1", "proc", "a.exe", ts, ts)
+        _, _p1 = service.classify_and_record("host", "h1", "proc", "a.exe", ts, ts)
         # Newer event
         _, p2 = service.classify_and_record("host", "h1", "proc", "b.exe", ts + timedelta(seconds=10), ts + timedelta(seconds=10))
-        
+
         assert p2.first_seen == ts
         assert p2.last_seen == ts + timedelta(seconds=10)
 
     def test_out_of_order_mixed_with_clamping(self) -> None:
         service = EntityBehaviorService(future_skew_threshold_seconds=60.0)
         ts = datetime(2026, 9, 4, 10, 0, 0, tzinfo=UTC)
-        
+
         events = [
             (ts + timedelta(seconds=10), ts + timedelta(seconds=10)), # normal
             (ts + timedelta(hours=2), ts + timedelta(seconds=11)),    # future (clamped to ts + 11s + 60s = ts + 71s)
             (ts, ts + timedelta(seconds=12)),                         # older
             (ts + timedelta(seconds=5), ts + timedelta(seconds=13)),  # mixed
         ]
-        
+
         for event_ts, proc_ts in events:
             _, p = service.classify_and_record("host", "h1", "proc", "a.exe", event_ts, proc_ts)
-            
+
         assert p.first_seen == ts
         assert p.last_seen == ts + timedelta(seconds=71)

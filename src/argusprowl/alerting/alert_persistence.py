@@ -16,15 +16,14 @@ Phase 5.4.1 — Persistent Alert Storage Foundation:
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import sqlite3
 import threading
 from dataclasses import dataclass
-from datetime import UTC, datetime
-from enum import Enum
+from enum import StrEnum
 from pathlib import Path
-from typing import Any
 from uuid import UUID
 
 from argusprowl.models.alert import Alert
@@ -41,7 +40,7 @@ _MAX_QUERY_LIMIT: int = 1000
 _MAX_ENTITY_KEY_LENGTH: int = 256
 
 
-class AlertPersistenceStatus(str, Enum):
+class AlertPersistenceStatus(StrEnum):
     """Status of the alert persistence layer.
 
     Semantics:
@@ -97,12 +96,10 @@ class AlertPersistence:
             max_alerts: Maximum number of alerts to persist.
         """
         self._db_path = Path(db_path)
-        try:
+        # Directory creation may fail if parent doesn't exist or is not writable.
+        # initialize() will catch the resulting sqlite3 error and set UNAVAILABLE.
+        with contextlib.suppress(OSError):
             self._db_path.parent.mkdir(parents=True, exist_ok=True)
-        except OSError:
-            # Directory creation may fail if parent doesn't exist or is not writable.
-            # initialize() will catch the resulting sqlite3 error and set UNAVAILABLE.
-            pass
         self._max_alerts = max_alerts
         self._lock = threading.RLock()
         self._connection: sqlite3.Connection | None = None
@@ -287,8 +284,9 @@ class AlertPersistence:
                 alert = self._deserialize(row[0])
                 # Override lifecycle_state with persisted value
                 if row[1] is not None:
-                    from argusprowl.constants.lifecycle import AlertLifecycleState
                     from dataclasses import replace
+
+                    from argusprowl.constants.lifecycle import AlertLifecycleState
                     try:
                         persisted_state = AlertLifecycleState(row[1])
                         alert = replace(alert, lifecycle_state=persisted_state)
@@ -344,8 +342,9 @@ class AlertPersistence:
                     alert = self._deserialize(row[0])
                     # Override lifecycle_state with persisted value
                     if row[1] is not None:
-                        from argusprowl.constants.lifecycle import AlertLifecycleState
                         from dataclasses import replace
+
+                        from argusprowl.constants.lifecycle import AlertLifecycleState
                         try:
                             persisted_state = AlertLifecycleState(row[1])
                             alert = replace(alert, lifecycle_state=persisted_state)
@@ -618,10 +617,8 @@ class AlertPersistence:
         """Release database connection."""
         with self._lock:
             if self._connection is not None:
-                try:
+                with contextlib.suppress(sqlite3.Error):
                     self._connection.close()
-                except sqlite3.Error:
-                    pass
                 self._connection = None
             self._initialized = False
 

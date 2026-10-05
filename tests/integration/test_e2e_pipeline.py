@@ -11,17 +11,13 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
 
-import pytest
-
-from argusprowl.config.config_manager import ConfigManager
 from argusprowl.core.application import Application
-from argusprowl.models.normalized_event import NormalizedEvent
-from argusprowl.models.alert import Alert
-from argusprowl.interfaces.alert_provider import AlertProvider
-from argusprowl.feature_engineering.feature_extractor import FeatureExtractor
-from argusprowl.detection.detection_manager import DetectionManager
 from argusprowl.decision_engine.decision_engine import DecisionEngine
-from argusprowl.detection.detectors.long_connection import LongConnectionDetector
+from argusprowl.detection.detection_manager import DetectionManager
+from argusprowl.feature_engineering.feature_extractor import FeatureExtractor
+from argusprowl.interfaces.alert_provider import AlertProvider
+from argusprowl.models.alert import Alert
+from argusprowl.models.normalized_event import NormalizedEvent
 
 
 class MockAlertProvider(AlertProvider):
@@ -376,7 +372,7 @@ def test_e2e_collector_failure_does_not_kill_application(temp_dir: Path):
 
 def test_e2e_alert_provider_failure_does_not_kill_processing(temp_dir: Path):
     """An alert provider raising does not stop the processing loop."""
-    app_instance, mock_provider = _make_app(temp_dir)
+    app_instance, _mock_provider = _make_app(temp_dir)
     _enable_long_connection(app_instance)
 
     class FailingAlertProvider(AlertProvider):
@@ -629,12 +625,11 @@ def test_e2e_correlation_single_observation_no_detection(temp_dir: Path):
 def test_e2e_correlation_no_match_without_process(temp_dir: Path):
     """Correlation detector does not match events without process attribution."""
     from argusprowl.correlation.correlator import EndpointCorrelator
-    from argusprowl.detection.detectors.correlation_detector import CorrelationDetector
     from argusprowl.decision_engine.decision_engine import DecisionEngine
 
     app_instance, _ = _make_app(temp_dir)
 
-    correlator = app_instance.container.resolve(EndpointCorrelator)
+    app_instance.container.resolve(EndpointCorrelator)
     decision_engine = app_instance.container.resolve(DecisionEngine)
 
     # Spy on decision engine
@@ -987,10 +982,8 @@ def test_e2e_correlation_network_first_process_later(temp_dir: Path):
 def test_e2e_correlation_and_beaconing_together(temp_dir: Path):
     """Both correlation and beaconing detectors work in the same pipeline."""
     from argusprowl.correlation.correlator import EndpointCorrelator
-    from argusprowl.detection.detectors.correlation_detector import CorrelationDetector
-    from argusprowl.temporal.engine import TemporalEngine
-    from argusprowl.detection.detectors.beaconing_detector import BeaconingDetector
     from argusprowl.decision_engine.decision_engine import DecisionEngine
+    from argusprowl.temporal.engine import TemporalEngine
 
     app_instance, _ = _make_app(temp_dir)
 
@@ -1054,7 +1047,7 @@ def test_e2e_correlation_and_beaconing_together(temp_dir: Path):
 
     # Should have both correlation and beaconing results
     corr_results = [r for r in detection_results if r.rule_id == "TH-CORR-ENDPOINT-001"]
-    beacon_results = [r for r in detection_results if r.rule_id == "TH-NET-BEACON-001"]
+    [r for r in detection_results if r.rule_id == "TH-NET-BEACON-001"]
 
     # At minimum, correlation should fire
     assert len(corr_results) >= 1, "Correlation detector should produce results"

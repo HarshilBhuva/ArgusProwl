@@ -7,7 +7,10 @@ from typing import Any
 
 from argusprowl.collectors.base_collector import BaseCollector
 from argusprowl.collectors.windows_event_log.bookmark import WindowsEventBookmarkStore
-from argusprowl.collectors.windows_event_log.config import SUPPORTED_EVENT_IDS, WindowsEventCollectorConfig
+from argusprowl.collectors.windows_event_log.config import (
+    SUPPORTED_EVENT_IDS,
+    WindowsEventCollectorConfig,
+)
 from argusprowl.collectors.windows_event_log.events import (
     StaleWindowsBookmarkError,
     WindowsEventSource,
@@ -17,7 +20,6 @@ from argusprowl.collectors.windows_event_log.parser import WindowsEventParser
 from argusprowl.collectors.windows_event_log.source import WindowsNativeEventSource
 from argusprowl.exceptions.exceptions import ParserError
 from argusprowl.metrics.metrics import Counter, Gauge
-
 
 
 class WindowsEventCollector(BaseCollector):

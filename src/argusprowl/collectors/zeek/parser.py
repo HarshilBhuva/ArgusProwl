@@ -2,7 +2,6 @@
 """
 
 from datetime import UTC, datetime
-from typing import Any
 
 from argusprowl.constants.event_type import EventType
 from argusprowl.constants.source_type import SourceType

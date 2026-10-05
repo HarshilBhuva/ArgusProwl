@@ -1,19 +1,18 @@
 """Focused Phase 6.4 tests for ATT&CK-aware unified alert search."""
 
-from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
 import pytest
 
-from argusprowl.alerting.alert_persistence import AlertPersistence
 from argusprowl.alerting.alert_manager import AlertManager
+from argusprowl.alerting.alert_persistence import AlertPersistence
 from argusprowl.constants.priority import AlertPriority
 from argusprowl.constants.severity import Severity
+from argusprowl.correlation.entity_correlation_service import EntityCorrelationService
 from argusprowl.models.alert import Alert
 from argusprowl.services.alert_search_service import AlertSearchService, AlertSearchStatus
-from argusprowl.correlation.entity_correlation_service import EntityCorrelationService
 
 
 def make_alert(*, observations=None, source="port_scan", alert_id=None, host="host-a", created_at=None) -> Alert:

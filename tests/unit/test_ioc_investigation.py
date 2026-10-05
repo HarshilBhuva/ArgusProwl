@@ -13,39 +13,32 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from typing import Any
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 from uuid import UUID, uuid4
 
 import pytest
-from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from argusprowl.api.app import create_api_app
-from argusprowl.api.response_models import IocInvestigationResponse
 from argusprowl.behavior.analyst_annotation_service import AnalystAnnotationService
 from argusprowl.behavior.analyst_behavior_query_service import AnalystBehaviorQueryService
 from argusprowl.correlation.entity_correlation_service import EntityCorrelationService
 from argusprowl.dependency_injection.container import ServiceContainer
 from argusprowl.incident.incident_service import IncidentService
+from argusprowl.intelligence.service import ContextualIntelligenceService
 from argusprowl.lifecycle.queue import AlertQueue
 from argusprowl.models.alert import Alert
 from argusprowl.models.context import (
-    EntityContext,
     PrevalenceResult,
     ThreatIntelReputation,
     ThreatIntelVerdict,
 )
-from argusprowl.models.ioc_investigation import (
-    IocInvestigationResult,
-    IocInvestigationStatus,
-    IocObservation,
-    IocTimelineItem,
-    IocType,
-    RelatedIoc,
+from argusprowl.services.alert_search_service import (
+    AlertSearchResult,
+    AlertSearchService,
+    AlertSearchStatus,
 )
-from argusprowl.services.alert_search_service import AlertSearchService, AlertSearchResult, AlertSearchStatus
 from argusprowl.services.ioc_investigation_service import IocInvestigationService
-from argusprowl.intelligence.service import ContextualIntelligenceService
 
 
 def _make_alert(
@@ -212,7 +205,7 @@ class TestIocInvestigationEndpoint:
         )
 
         # Mock alert search response
-        alert_time = datetime.now(UTC)
+        datetime.now(UTC)
         alert_search_service.search.return_value = AlertSearchResult(
             alerts=[
                 _make_alert(
@@ -288,7 +281,7 @@ class TestIocInvestigationEndpoint:
         )
 
         # Mock alert search response
-        alert_time = datetime.now(UTC)
+        datetime.now(UTC)
         alert_search_service.search.return_value = AlertSearchResult(
             alerts=[
                 _make_alert(

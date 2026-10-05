@@ -19,11 +19,11 @@ Lifecycle contract
   calling it in any other state raises :class:`CollectorStateError`.
 """
 
+import queue
 import threading
 from abc import abstractmethod
 from collections.abc import Iterator
 from typing import Any
-import queue
 
 from argusprowl.collectors.metrics import CollectorMetrics
 from argusprowl.collectors.state import CollectorState

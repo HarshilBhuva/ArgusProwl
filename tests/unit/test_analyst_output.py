@@ -18,13 +18,11 @@ import pytest
 from argusprowl.alerting.console_provider import ConsoleAlertProvider
 from argusprowl.alerting.json_provider import JsonAlertProvider
 from argusprowl.behavior.entity_behavior_service import EntityBehaviorService
-from argusprowl.behavior.entity_behavior_summary import EntityBehaviorSummary
 from argusprowl.constants.severity import Severity
 from argusprowl.decision_engine.decision_engine import DecisionEngine
 from argusprowl.models.alert import Alert
 from argusprowl.models.detection_result import DetectionResult
 from argusprowl.models.normalized_event import NormalizedEvent
-
 
 # ── Fixtures ──────────────────────────────────────────────────────────────────
 
@@ -129,11 +127,11 @@ class TestConsoleBehavioralOutput:
     ) -> None:
         """Console output includes BEHAVIORAL CONTEXT section when summary present."""
         provider = ConsoleAlertProvider(use_colors=False, include_timestamp=False)
-        
+
         with patch("sys.stdout", new=StringIO()) as fake_out:
             provider.send(sample_alert_with_summary)
             output = fake_out.getvalue()
-        
+
         assert "BEHAVIORAL CONTEXT:" in output
         assert "Entity: hostname/server01 [process_name]" in output
         assert "Observations:" in output
@@ -146,11 +144,11 @@ class TestConsoleBehavioralOutput:
     ) -> None:
         """Console output does not include BEHAVIORAL CONTEXT when summary absent."""
         provider = ConsoleAlertProvider(use_colors=False, include_timestamp=False)
-        
+
         with patch("sys.stdout", new=StringIO()) as fake_out:
             provider.send(sample_alert_without_summary)
             output = fake_out.getvalue()
-        
+
         assert "BEHAVIORAL CONTEXT:" not in output
 
     def test_console_behavioral_summary_format(
@@ -159,11 +157,11 @@ class TestConsoleBehavioralOutput:
     ) -> None:
         """Console behavioral summary has correct format."""
         provider = ConsoleAlertProvider(use_colors=False, include_timestamp=False)
-        
+
         with patch("sys.stdout", new=StringIO()) as fake_out:
             provider.send(sample_alert_with_summary)
             output = fake_out.getvalue()
-        
+
         lines = output.split("\n")
         behavioral_section_found = False
         for i, line in enumerate(lines):
@@ -172,7 +170,7 @@ class TestConsoleBehavioralOutput:
                 assert i + 1 < len(lines)
                 assert "Entity:" in lines[i + 1]
                 break
-        
+
         assert behavioral_section_found
 
     def test_console_behavioral_summary_order(
@@ -181,11 +179,11 @@ class TestConsoleBehavioralOutput:
     ) -> None:
         """Behavioral context appears after investigation pivots, before evidence."""
         provider = ConsoleAlertProvider(use_colors=False, include_timestamp=False)
-        
+
         with patch("sys.stdout", new=StringIO()) as fake_out:
             provider.send(sample_alert_with_summary)
             output = fake_out.getvalue()
-        
+
         lines = output.split("\n")
         behavioral_idx = next(
             (i for i, line in enumerate(lines) if "BEHAVIORAL CONTEXT:" in line),
@@ -195,7 +193,7 @@ class TestConsoleBehavioralOutput:
             (i for i, line in enumerate(lines) if "EVIDENCE:" in line),
             -1
         )
-        
+
         assert behavioral_idx != -1
         assert evidence_idx != -1
         assert behavioral_idx < evidence_idx
@@ -206,11 +204,11 @@ class TestConsoleBehavioralOutput:
     ) -> None:
         """Console output contains no risk/anomaly language in behavioral section."""
         provider = ConsoleAlertProvider(use_colors=False, include_timestamp=False)
-        
+
         with patch("sys.stdout", new=StringIO()) as fake_out:
             provider.send(sample_alert_with_summary)
             output = fake_out.getvalue()
-        
+
         lines = output.split("\n")
         behavioral_lines = []
         in_behavioral = False
@@ -223,7 +221,7 @@ class TestConsoleBehavioralOutput:
                     behavioral_lines.append(line)
                 else:
                     break
-        
+
         behavioral_section = "\n".join(behavioral_lines).lower()
         forbidden = ["anomaly", "deviation", "risk score", "suspicious", "threat"]
         for term in forbidden:
@@ -251,13 +249,13 @@ class TestConsoleBehavioralOutput:
                 "narrative": "No observations recorded.",
             }},
         )
-        
+
         provider = ConsoleAlertProvider(use_colors=False, include_timestamp=False)
-        
+
         with patch("sys.stdout", new=StringIO()) as fake_out:
             result = provider.send(alert)
             output = fake_out.getvalue()
-        
+
         assert result is True
         assert "BEHAVIORAL CONTEXT:" in output
         assert "No observations recorded." in output
@@ -276,13 +274,13 @@ class TestConsoleBehavioralOutput:
                 "entity_id": "test_host",
             }},
         )
-        
+
         provider = ConsoleAlertProvider(use_colors=False, include_timestamp=False)
-        
+
         with patch("sys.stdout", new=StringIO()) as fake_out:
             result = provider.send(alert)
             output = fake_out.getvalue()
-        
+
         assert result is True
         assert "BEHAVIORAL CONTEXT:" in output
 
@@ -297,13 +295,13 @@ class TestConsoleBehavioralOutput:
             source="test_rule",
             metadata={"behavioral_summary": "invalid"},
         )
-        
+
         provider = ConsoleAlertProvider(use_colors=False, include_timestamp=False)
-        
+
         with patch("sys.stdout", new=StringIO()) as fake_out:
             result = provider.send(alert)
             output = fake_out.getvalue()
-        
+
         assert result is True
         # Non-dict should not crash - header may appear but with no content
         # The _format_behavioral_summary returns empty list for non-dict
@@ -325,12 +323,12 @@ class TestJsonBehavioralOutput:
         """JSON output includes behavioral_summary when present."""
         json_path = tmp_path / "test_alerts.jsonl"
         provider = JsonAlertProvider(output_path=json_path)
-        
+
         provider.send(sample_alert_with_summary)
-        
-        with open(json_path, "r") as f:
+
+        with open(json_path) as f:
             line = f.readline()
-        
+
         data = json.loads(line)
         assert "behavioral_summary" in data["metadata"]
         summary = data["metadata"]["behavioral_summary"]
@@ -348,12 +346,12 @@ class TestJsonBehavioralOutput:
         """JSON output excludes behavioral_summary when absent."""
         json_path = tmp_path / "test_alerts.jsonl"
         provider = JsonAlertProvider(output_path=json_path)
-        
+
         provider.send(sample_alert_without_summary)
-        
-        with open(json_path, "r") as f:
+
+        with open(json_path) as f:
             line = f.readline()
-        
+
         data = json.loads(line)
         assert "behavioral_summary" not in data["metadata"]
 
@@ -365,15 +363,15 @@ class TestJsonBehavioralOutput:
         """JSON behavioral_summary has correct structure."""
         json_path = tmp_path / "test_alerts.jsonl"
         provider = JsonAlertProvider(output_path=json_path)
-        
+
         provider.send(sample_alert_with_summary)
-        
-        with open(json_path, "r") as f:
+
+        with open(json_path) as f:
             line = f.readline()
-        
+
         data = json.loads(line)
         summary = data["metadata"]["behavioral_summary"]
-        
+
         assert "entity_type" in summary
         assert "entity_id" in summary
         assert "dimension" in summary
@@ -393,17 +391,17 @@ class TestJsonBehavioralOutput:
         """JSON behavioral_summary is deterministic across serializations."""
         json_path = tmp_path / "test_alerts.jsonl"
         provider = JsonAlertProvider(output_path=json_path)
-        
+
         provider.send(sample_alert_with_summary)
         provider.send(sample_alert_with_summary)
-        
-        with open(json_path, "r") as f:
+
+        with open(json_path) as f:
             lines = f.readlines()
-        
+
         assert len(lines) == 2
         data1 = json.loads(lines[0])
         data2 = json.loads(lines[1])
-        
+
         assert data1["metadata"]["behavioral_summary"] == data2["metadata"]["behavioral_summary"]
 
     def test_json_backward_compatibility(
@@ -418,16 +416,16 @@ class TestJsonBehavioralOutput:
             source="legacy_rule",
             metadata={"confidence": 0.5},
         )
-        
+
         json_path = tmp_path / "test_alerts.jsonl"
         provider = JsonAlertProvider(output_path=json_path)
-        
+
         result = provider.send(alert)
-        
+
         assert result is True
-        with open(json_path, "r") as f:
+        with open(json_path) as f:
             line = f.readline()
-        
+
         data = json.loads(line)
         assert "behavioral_summary" not in data["metadata"]
         assert data["severity"] == "LOW"
@@ -438,10 +436,10 @@ class TestJsonBehavioralOutput:
     ) -> None:
         """JSON handles hashed oversized values correctly."""
         from hashlib import sha256
-        
+
         oversized = "this_is_a_very_long_process_name_that_exceeds_the_limit"
         expected_hash = sha256(oversized.encode("utf-8")).hexdigest()
-        
+
         alert = Alert(
             title="Test Alert",
             description="Test description",
@@ -460,15 +458,15 @@ class TestJsonBehavioralOutput:
                 "narrative": f"Observed 1 time across 1 distinct value. Most frequently observed values: {expected_hash}.",
             }},
         )
-        
+
         json_path = tmp_path / "test_alerts.jsonl"
         provider = JsonAlertProvider(output_path=json_path)
-        
+
         provider.send(alert)
-        
-        with open(json_path, "r") as f:
+
+        with open(json_path) as f:
             line = f.readline()
-        
+
         data = json.loads(line)
         summary = data["metadata"]["behavioral_summary"]
         assert summary["top_values"] == [[expected_hash, 1]]
@@ -543,12 +541,12 @@ class TestReplayLiveParity:
         live_alert = live_engine.process_detection_result(
             sample_detection_result, event=sample_event
         )
-        
+
         replay_engine = DecisionEngine(entity_behavior_service=behavior_service)
         replay_alert = replay_engine.process_detection_result(
             sample_detection_result, event=sample_event
         )
-        
+
         assert live_alert is not None
         assert replay_alert is not None
         assert live_alert.metadata.get("behavioral_summary") == replay_alert.metadata.get("behavioral_summary")
@@ -582,13 +580,13 @@ class TestBoundedValues:
                 "narrative": "Test narrative",
             }},
         )
-        
+
         provider = ConsoleAlertProvider(use_colors=False, include_timestamp=False)
-        
+
         with patch("sys.stdout", new=StringIO()) as fake_out:
             provider.send(alert)
             output = fake_out.getvalue()
-        
+
         assert output.count("proc_") <= 10
 
     def test_top_values_bounded_in_json(
@@ -614,15 +612,15 @@ class TestBoundedValues:
                 "narrative": "Test narrative",
             }},
         )
-        
+
         json_path = tmp_path / "test_alerts.jsonl"
         provider = JsonAlertProvider(output_path=json_path)
-        
+
         provider.send(alert)
-        
-        with open(json_path, "r") as f:
+
+        with open(json_path) as f:
             line = f.readline()
-        
+
         data = json.loads(line)
         assert len(data["metadata"]["behavioral_summary"]["top_values"]) == 20
 
@@ -645,18 +643,18 @@ class TestSerializationCompatibility:
             source="test_rule",
             metadata={"confidence": 0.5},
         )
-        
+
         json_path = tmp_path / "test_alerts.jsonl"
         provider = JsonAlertProvider(output_path=json_path)
-        
+
         provider.send(alert)
-        
-        with open(json_path, "r") as f:
+
+        with open(json_path) as f:
             line = f.readline()
-        
+
         data = json.loads(line)
         restored = Alert.from_dict(data)
-        
+
         assert restored.title == alert.title
         assert restored.severity == alert.severity
         assert "behavioral_summary" not in restored.metadata
@@ -669,15 +667,15 @@ class TestSerializationCompatibility:
         """Alert with summary serializes and deserializes correctly."""
         json_path = tmp_path / "test_alerts.jsonl"
         provider = JsonAlertProvider(output_path=json_path)
-        
+
         provider.send(sample_alert_with_summary)
-        
-        with open(json_path, "r") as f:
+
+        with open(json_path) as f:
             line = f.readline()
-        
+
         data = json.loads(line)
         restored = Alert.from_dict(data)
-        
+
         assert restored.title == sample_alert_with_summary.title
         assert "behavioral_summary" in restored.metadata
         assert restored.metadata["behavioral_summary"]["entity_type"] == "hostname"
@@ -699,7 +697,7 @@ class TestEmptyMissingProfile:
         alert = decision_engine_without_behavior.process_detection_result(
             sample_detection_result, event=sample_event
         )
-        
+
         assert alert is not None
         assert "behavioral_summary" not in alert.metadata
 
@@ -724,13 +722,13 @@ class TestDeterministicOutput:
     ) -> None:
         """Console output is deterministic across multiple sends."""
         provider = ConsoleAlertProvider(use_colors=False, include_timestamp=False)
-        
+
         outputs = []
         for _ in range(3):
             with patch("sys.stdout", new=StringIO()) as fake_out:
                 provider.send(sample_alert_with_summary)
                 outputs.append(fake_out.getvalue())
-        
+
         assert outputs[0] == outputs[1] == outputs[2]
 
     def test_json_output_deterministic(
@@ -741,16 +739,16 @@ class TestDeterministicOutput:
         """JSON output is deterministic across multiple sends."""
         json_path = tmp_path / "test_alerts.jsonl"
         provider = JsonAlertProvider(output_path=json_path)
-        
+
         provider.send(sample_alert_with_summary)
         provider.send(sample_alert_with_summary)
-        
-        with open(json_path, "r") as f:
+
+        with open(json_path) as f:
             lines = f.readlines()
-        
+
         data1 = json.loads(lines[0])
         data2 = json.loads(lines[1])
-        
+
         assert data1["metadata"]["behavioral_summary"] == data2["metadata"]["behavioral_summary"]
 
 
@@ -795,7 +793,7 @@ class TestNarrativeContent:
         """Narrative contains no risk or anomaly language."""
         summary = sample_alert_with_summary.metadata["behavioral_summary"]
         narrative_lower = summary["narrative"].lower()
-        
+
         forbidden = ["anomaly", "deviation", "risk", "suspicious", "threat", "danger"]
         for term in forbidden:
             assert term not in narrative_lower, f"Found forbidden term: {term}"
@@ -845,7 +843,7 @@ class TestConsoleProviderDirect:
             "narrative": "Observed 10 times across 2 distinct values.",
         }
         lines = ConsoleAlertProvider._format_behavioral_summary(summary)
-        
+
         assert any("Entity: hostname/server01 [process_name]" in line for line in lines)
         assert any("Observations: 10 across 2 distinct values" in line for line in lines)
         assert any("Maturity: mature" in line for line in lines)

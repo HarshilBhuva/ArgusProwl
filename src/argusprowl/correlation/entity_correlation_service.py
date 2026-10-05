@@ -6,8 +6,7 @@ Provides deterministic grouping of alerts by entity dimensions
 
 from __future__ import annotations
 
-from typing import Iterable
-from uuid import UUID
+from collections.abc import Iterable
 
 from argusprowl.models.alert import Alert
 

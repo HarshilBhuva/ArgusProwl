@@ -1,11 +1,13 @@
 """Tests for IncidentService lifecycle state machine."""
 
+
 import pytest
-from uuid import uuid4
-from argusprowl.incident.incident_service import IncidentService
-from argusprowl.models.incident import IncidentStatus
-from argusprowl.models.alert import Alert
+
 from argusprowl.constants.severity import Severity
+from argusprowl.incident.incident_service import IncidentService
+from argusprowl.models.alert import Alert
+from argusprowl.models.incident import IncidentStatus
+
 
 def _alert(host: str = "host1") -> Alert:
     return Alert(

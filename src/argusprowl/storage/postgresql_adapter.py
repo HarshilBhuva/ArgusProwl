@@ -4,6 +4,7 @@ It intentionally has no driver dependency in Phase 1. A later adapter will
 add pooling, migrations, and query-specific repositories behind ``Storage``.
 """
 from uuid import UUID
+
 from argusprowl.interfaces.storage import Storage
 
 

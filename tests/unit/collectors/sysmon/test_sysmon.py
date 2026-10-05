@@ -1,10 +1,14 @@
+import contextlib
 from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 
 from argusprowl.collectors.sysmon import (
-    ReplaySysmonEventSource, SysmonBookmarkStore, SysmonCollector, SysmonParser,
+    ReplaySysmonEventSource,
+    SysmonBookmarkStore,
+    SysmonCollector,
+    SysmonParser,
     SysmonRawRecord,
 )
 from argusprowl.constants.event_type import EventType
@@ -82,10 +86,8 @@ def test_collector_replays_parses_dead_letters_and_checkpoints(tmp_path: Path) -
     # propagating a parser failure to the collector.
     import threading
     def advance() -> None:
-        try:
+        with contextlib.suppress(StopIteration):
             next(iterator)
-        except StopIteration:
-            pass
     thread = threading.Thread(target=advance, daemon=True)
     thread.start(); thread.join(.05)
     collector.stop()

@@ -7,7 +7,6 @@ and evidence fusion into ContextualAssessments.
 from __future__ import annotations
 
 from ipaddress import ip_address
-from typing import Any
 
 from argusprowl.intelligence.fusion import EvidenceFusionEngine
 from argusprowl.intelligence.prevalence import EnvironmentPrevalenceTracker

@@ -14,9 +14,7 @@ from argusprowl.detection.detectors.event_count_correlation import EventCountCor
 from argusprowl.detection.detectors.event_count_state import EventCountState
 from argusprowl.detection.rule_loader import RuleLoader
 from argusprowl.exceptions.exceptions import DetectionError
-from argusprowl.models.detection_result import DetectionResult
 from argusprowl.models.normalized_event import NormalizedEvent
-
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -510,7 +508,7 @@ class TestEventCountCorrelationDetector:
             detector.observe(event)
         # Only 3 observations should be retained
         assert detector.get_state_keys() == 1
-        state = list(detector._state.values())[0]
+        state = next(iter(detector._state.values()))
         assert state.count <= 3
 
     def test_name_property(self) -> None:
@@ -680,9 +678,8 @@ parameters:
 class TestEventCountReplay:
     def test_replay_produces_detections(self) -> None:
         """Test that replay produces event-count detections."""
-        from argusprowl.replay.replay_engine import ReplayEngine
-        from argusprowl.models.normalized_event import NormalizedEvent
         from argusprowl.detection.detection_manager import DetectionManager
+        from argusprowl.replay.replay_engine import ReplayEngine
 
         # Create a temporary log file with events
         log_path = Path("/tmp/test_event_count_replay.log")
@@ -699,7 +696,7 @@ class TestEventCountReplay:
                 log_path=log_path,
                 detection_manager=manager,
             )
-            alerts = replay.run()
+            replay.run()
             # Should produce at least one detection
             assert replay._alerts_generated >= 0
         finally:
@@ -707,8 +704,8 @@ class TestEventCountReplay:
 
     def test_replay_state_isolated(self) -> None:
         """Test that replay state is isolated between runs."""
-        from argusprowl.replay.replay_engine import ReplayEngine
         from argusprowl.detection.detection_manager import DetectionManager
+        from argusprowl.replay.replay_engine import ReplayEngine
 
         log_path = Path("/tmp/test_event_count_isolation.log")
         events = _make_events(5, src_ip="192.168.1.1", interval_seconds=10.0)
@@ -742,8 +739,8 @@ class TestEventCountReplay:
 
     def test_semantic_replay_sequence(self) -> None:
         """Test semantic replay sequence with threshold crossing, re-arming, and evidence."""
-        from argusprowl.replay.replay_engine import ReplayEngine
         from argusprowl.detection.detection_manager import DetectionManager
+        from argusprowl.replay.replay_engine import ReplayEngine
 
         log_path = Path("/tmp/test_event_count_semantic.log")
         base_time = datetime.now(UTC)

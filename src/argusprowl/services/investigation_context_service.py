@@ -37,16 +37,16 @@ import logging
 import re
 from typing import TYPE_CHECKING, Any
 
-from argusprowl.behavior.analyst_behavior_query_service import AnalystBehaviorQueryService
 from argusprowl.behavior.analyst_annotation_service import AnalystAnnotationService
+from argusprowl.behavior.analyst_behavior_query_service import AnalystBehaviorQueryService
+from argusprowl.incident.incident_service import IncidentNotFoundError, IncidentService
 from argusprowl.lifecycle.queue import AlertQueue, AlertQueueError
-from argusprowl.incident.incident_service import IncidentService, IncidentNotFound
 from argusprowl.models.alert import Alert
 from argusprowl.models.entity_investigation_context import (
-    EntityInvestigationContext,
-    SourceStatus,
     _MAX_ALERTS,
     _MAX_ANNOTATIONS,
+    EntityInvestigationContext,
+    SourceStatus,
 )
 from argusprowl.services.attck_investigation_context_service import AttckInvestigationContextService
 
@@ -109,7 +109,7 @@ class InvestigationContextService:
         behavior_query_service: AnalystBehaviorQueryService,
         annotation_service: AnalystAnnotationService,
         incident_service: IncidentService,
-        alert_persistence: "AlertPersistence | None" = None,
+        alert_persistence: AlertPersistence | None = None,
     ) -> None:
         """Initialize investigation context service.
 
@@ -512,14 +512,14 @@ class InvestigationContextService:
     def _get_incident_for_entity(
         self,
         correlation_key: str,
-    ) -> tuple["Incident | None", SourceStatus]:
+    ) -> tuple[Incident | None, SourceStatus]:
         """Get incident for an entity using correlation key.
 
         Uses IncidentService.get_incident_for_entity() which stores incidents
         indexed by the correlation key format (host:* | host:process | etc.).
 
         Source failure semantics:
-            - IncidentNotFound (not a failure, just absent): AVAILABLE
+            - IncidentNotFoundError (not a failure, just absent): AVAILABLE
             - Unexpected errors: propagate
 
         Args:
@@ -535,7 +535,7 @@ class InvestigationContextService:
 
             incident = self._incident_service.get_incident(incident_id)
             return incident, SourceStatus.AVAILABLE
-        except IncidentNotFound:
+        except IncidentNotFoundError:
             # Incident not found is expected absence, not a source failure
             return None, SourceStatus.AVAILABLE
         except Exception as exc:

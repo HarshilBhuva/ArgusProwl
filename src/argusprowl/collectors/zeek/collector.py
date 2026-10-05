@@ -7,10 +7,9 @@ from typing import Any
 from argusprowl.collectors.base_collector import BaseCollector
 from argusprowl.collectors.zeek.config import ZeekCollectorConfig
 from argusprowl.collectors.zeek.offset import ZeekOffsetStore
+from argusprowl.collectors.zeek.parser import ZeekConnLogParser
 from argusprowl.collectors.zeek.tailer import ZeekTailReader
 from argusprowl.exceptions.exceptions import ParserError
-from argusprowl.collectors.zeek.parser import ZeekConnLogParser
-
 
 
 class ZeekCollector(BaseCollector):

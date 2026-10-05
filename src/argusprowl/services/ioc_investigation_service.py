@@ -12,7 +12,7 @@ from ipaddress import ip_address
 from typing import Any
 from uuid import uuid4
 
-from argusprowl.models.context import EntityContext, PrevalenceResult, ThreatIntelReputation
+from argusprowl.models.context import PrevalenceResult, ThreatIntelReputation
 from argusprowl.models.ioc_investigation import (
     IocInvestigationResult,
     IocInvestigationStatus,
@@ -60,9 +60,7 @@ def _is_valid_domain(domain: str) -> bool:
     # Reject if it looks like an invalid IP (e.g., 192.168.1.256)
     # A domain must not consist of exactly 4 numeric octets.
     parts = domain.split(".")
-    if len(parts) == 4 and all(part.isdigit() for part in parts):
-        return False
-    return True
+    return not (len(parts) == 4 and all(part.isdigit() for part in parts))
 
 
 def _normalize_indicator(indicator: str) -> tuple[str, IocType]:
@@ -194,7 +192,7 @@ class IocInvestigationService:
 
                     if other_norm == norm_indicator:
                         continue
-                    key = f"{other_type.value}:{other_norm}:{str(alert.alert_id)}"
+                    key = f"{other_type.value}:{other_norm}:{alert.alert_id!s}"
                     if key not in related_iocs_dict:
                         related_iocs_dict[key] = RelatedIoc(
                             indicator=other_norm,

@@ -1,18 +1,19 @@
 """Tests for TelemetryEvidenceService (Phase 7.8)."""
 
 import uuid
-from datetime import datetime, UTC
+from datetime import UTC, datetime
 
 import pytest
+
 from argusprowl.constants.severity import Severity
 from argusprowl.decision_engine.decision_engine import DecisionEngine
 from argusprowl.models.detection_result import DetectionResult
 from argusprowl.models.normalized_event import NormalizedEvent
 from argusprowl.services.telemetry_evidence_service import (
-    TelemetryEvidenceService,
-    PROVENANCE_DETECTION_SOURCE,
     PROVENANCE_CONTRIBUTING_EVENT,
+    PROVENANCE_DETECTION_SOURCE,
     PROVENANCE_OBSERVED_CONTEXT,
+    TelemetryEvidenceService,
 )
 
 
@@ -91,7 +92,7 @@ class TestTelemetryEvidenceService:
         assert service.get_event(events[0].event_id) is None  # old evicted
         assert service.get_event(events[1].event_id) is not None
         assert service.get_event(events[-1].event_id) is not None
-        
+
         stats = service.get_stats()
         assert stats["eviction_count"] == 1
         assert stats["retained_events"] == 5
@@ -115,7 +116,7 @@ class TestTelemetryEvidenceService:
         res = service.search(event_id=ev2.event_id)
         assert res.total_count == 1
         assert res.records[0].event_id == ev2.event_id
-        
+
         # Search domain "alpha"
         res = service.search(domain="alpha")
         assert res.total_count == 1

@@ -2,7 +2,7 @@
 
 from abc import ABC, abstractmethod
 from collections import OrderedDict
-from typing import Iterable
+from collections.abc import Iterable
 
 from argusprowl.deduplication.models import DeduplicationState
 

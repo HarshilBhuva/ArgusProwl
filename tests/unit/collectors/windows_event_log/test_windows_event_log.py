@@ -15,7 +15,10 @@ from argusprowl.collectors.windows_event_log import (
     WindowsEventRawRecord,
 )
 from argusprowl.collectors.windows_event_log.config import WindowsEventCollectorConfig
-from argusprowl.collectors.windows_event_log.events import StaleWindowsBookmarkError, WindowsEventSource
+from argusprowl.collectors.windows_event_log.events import (
+    StaleWindowsBookmarkError,
+    WindowsEventSource,
+)
 from argusprowl.constants.event_type import EventType
 from argusprowl.constants.source_type import SourceType
 from argusprowl.exceptions.exceptions import ParserError

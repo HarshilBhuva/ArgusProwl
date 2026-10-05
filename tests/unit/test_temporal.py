@@ -6,10 +6,8 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import uuid4
 
-import pytest
-
+from argusprowl.detection.detectors.beaconing_detector import BeaconingDetector
 from argusprowl.models.normalized_event import NormalizedEvent
-from argusprowl.models.detection_result import DetectionResult
 from argusprowl.temporal.engine import TemporalEngine
 from argusprowl.temporal.periodicity import (
     calculate_coefficient_of_variation,
@@ -17,8 +15,6 @@ from argusprowl.temporal.periodicity import (
     classify_periodicity,
 )
 from argusprowl.temporal.temporal_state import TemporalBucket, TemporalObservation
-from argusprowl.detection.detectors.beaconing_detector import BeaconingDetector
-
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -428,7 +424,7 @@ class TestBeaconingDetector:
         )
         now = datetime.now(UTC)
         # Add irregular observations
-        for i, interval in enumerate([1, 100, 2, 90, 3]):
+        for i, _interval in enumerate([1, 100, 2, 90, 3]):
             engine.observe(_make_event(timestamp=now + timedelta(seconds=sum([1, 100, 2, 90, 3][:i+1]))))
         result = detector.detect(_make_event(timestamp=now + timedelta(seconds=200)))
         assert not result.matched
@@ -542,7 +538,7 @@ class TestBeaconingDetector:
 class TestFalsePositives:
     def test_benign_1_regular_service_polling(self) -> None:
         """BENIGN 1 — Regular service polling.
-        
+
         same process, same destination, every 60s.
         Expected: high periodicity, LOW C2 confidence, no high-severity alert.
         """
@@ -575,7 +571,7 @@ class TestFalsePositives:
 
     def test_benign_2_regular_https(self) -> None:
         """BENIGN 2 — Regular HTTPS.
-        
+
         process -> HTTPS -> same destination -> every 60s.
         Expected: periodic = true, C2 confidence remains below strong-alert threshold.
         """
@@ -607,7 +603,7 @@ class TestFalsePositives:
 
     def test_benign_3_irregular_network_activity(self) -> None:
         """BENIGN 3 — Irregular network activity.
-        
+
         Expected: low periodicity, no strong beaconing detection.
         """
         engine = TemporalEngine()
@@ -622,7 +618,7 @@ class TestFalsePositives:
         # Irregular intervals
         intervals = [10, 47, 133, 22, 91]
         cumulative = 0
-        for i, interval in enumerate(intervals):
+        for _i, interval in enumerate(intervals):
             cumulative += interval
             engine.observe(_make_event(
                 dst_ip="93.184.216.34",
@@ -641,7 +637,7 @@ class TestFalsePositives:
 
     def test_benign_4_insufficient_observations(self) -> None:
         """BENIGN 4 — Insufficient observations.
-        
+
         Expected: insufficient evidence, no high-confidence detection.
         """
         engine = TemporalEngine()
@@ -707,7 +703,7 @@ class TestFalsePositives:
 class TestPositiveScenarios:
     def test_positive_1_stable_beacon(self) -> None:
         """POSITIVE 1 — Stable beacon.
-        
+
         same host, process, destination, regular intervals, many observations.
         Expected: strong beaconing evidence.
         """
@@ -744,7 +740,7 @@ class TestPositiveScenarios:
 
     def test_positive_2_jittered_beacon(self) -> None:
         """POSITIVE 2 — Jittered beacon.
-        
+
         Expected: strong periodicity, positive beaconing assessment.
         """
         engine = TemporalEngine()
@@ -759,7 +755,7 @@ class TestPositiveScenarios:
         # Jittered intervals: 60s, 63s, 58s, 61s, 65s, 59s
         intervals = [60, 63, 58, 61, 65, 59]
         cumulative = 0
-        for i, interval in enumerate(intervals):
+        for _i, interval in enumerate(intervals):
             cumulative += interval
             engine.observe(_make_event(
                 dst_ip="203.0.113.50",
@@ -779,7 +775,7 @@ class TestPositiveScenarios:
 
     def test_positive_3_process_correlated_beacon(self) -> None:
         """POSITIVE 3 — Process-correlated beacon.
-        
+
         Expected: stronger confidence than periodic network behavior alone.
         """
         engine = TemporalEngine()
@@ -791,7 +787,7 @@ class TestPositiveScenarios:
             confidence_threshold=0.5,
         )
         now = datetime.now(UTC)
-        
+
         # Scenario A: No process attribution
         for i in range(15):
             engine.observe(_make_event(
@@ -807,9 +803,9 @@ class TestPositiveScenarios:
             process_name=None,
         )
         result_a = detector.detect(event_a)
-        
+
         engine.clear()
-        
+
         # Scenario B: With process attribution
         for i in range(15):
             engine.observe(_make_event(
@@ -825,7 +821,7 @@ class TestPositiveScenarios:
             process_name="malware.exe",
         )
         result_b = detector.detect(event_b)
-        
+
         assert result_a.matched
         assert result_b.matched
         # Process attribution should increase confidence

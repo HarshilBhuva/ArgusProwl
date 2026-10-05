@@ -8,31 +8,26 @@ errors are not silently converted to empty results.
 
 from __future__ import annotations
 
-import threading
 from datetime import UTC, datetime
-from typing import Any
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 from uuid import UUID, uuid4
 
 import pytest
 
-from argusprowl.behavior.analyst_behavior_query_service import AnalystBehaviorQueryService
 from argusprowl.behavior.analyst_annotation_service import AnalystAnnotationService
+from argusprowl.behavior.analyst_behavior_query_service import AnalystBehaviorQueryService
 from argusprowl.constants.severity import Severity
-from argusprowl.constants.lifecycle import AlertLifecycleState
-from argusprowl.constants.priority import AlertPriority
 from argusprowl.incident.incident_service import IncidentService
 from argusprowl.lifecycle.queue import AlertQueue
 from argusprowl.models.alert import Alert
 from argusprowl.models.entity_investigation_context import (
-    EntityInvestigationContext,
-    SourceStatus,
     _MAX_ALERTS,
     _MAX_ANNOTATIONS,
+    EntityInvestigationContext,
+    SourceStatus,
 )
 from argusprowl.models.incident import Incident, IncidentStatus
 from argusprowl.services.investigation_context_service import InvestigationContextService
-
 
 # ── Fixtures ──────────────────────────────────────────────────────────────────
 
@@ -1119,7 +1114,7 @@ class TestPartialContextBehavior:
         from argusprowl.lifecycle.queue import AlertQueueError
 
         # Inject actual alert data
-        alert = make_alert(host="server01")
+        make_alert(host="server01")
         behavior = [{"dimension": "process_name", "top_values": [("cmd.exe", 5)]}]
         annotations = [
             {

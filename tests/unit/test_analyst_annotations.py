@@ -18,14 +18,10 @@ from uuid import UUID
 
 import pytest
 
-from argusprowl.behavior.analyst_annotation import AnalystAnnotation
 from argusprowl.behavior.analyst_annotation_persistence import (
     AnalystAnnotationPersistence,
-    _MAX_ANNOTATIONS_PER_TARGET,
-    _MAX_TOTAL_ANNOTATIONS,
 )
 from argusprowl.behavior.analyst_annotation_service import AnalystAnnotationService
-
 
 # ── Fixtures ──────────────────────────────────────────────────────────────────
 
@@ -1230,7 +1226,7 @@ class TestDeterminism:
 
     def test_concurrent_create_at_boundary_deterministic(self):
         """Concurrent creates are thread-safe and atomic.
-        
+
         The service uses RLock to ensure check-then-create is atomic.
         With 48 existing + 3 concurrent creates, exactly 2 succeed and 1 fails
         (because 48 + 2 = 50 is the limit).

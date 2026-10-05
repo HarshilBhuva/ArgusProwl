@@ -1,5 +1,6 @@
 """Redis adapter placeholder for short-lived cache and streaming workloads."""
 from uuid import UUID
+
 from argusprowl.interfaces.storage import Storage
 
 

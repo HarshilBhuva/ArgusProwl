@@ -6,7 +6,6 @@ from uuid import uuid4
 import pytest
 
 from argusprowl.constants.severity import Severity
-from argusprowl.detection.base_detector import BaseDetector
 from argusprowl.detection.detection_manager import DetectionManager
 from argusprowl.detection.detector_registry import DetectorRegistry
 from argusprowl.detection.detectors.connection_flood import ConnectionFloodDetector
@@ -17,7 +16,6 @@ from argusprowl.detection.detectors.port_scan import PortScanDetector
 from argusprowl.detection.detectors.syn_scan import SynScanDetector
 from argusprowl.detection.detectors.vertical_scan import VerticalScanDetector
 from argusprowl.feature_engineering.feature_vector import FeatureVector
-from argusprowl.models.detection_result import DetectionResult
 
 
 @pytest.fixture

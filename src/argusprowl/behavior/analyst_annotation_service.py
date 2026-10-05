@@ -16,14 +16,14 @@ from __future__ import annotations
 
 import logging
 import re
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Any
 
 from argusprowl.behavior.analyst_annotation import AnalystAnnotation
 from argusprowl.behavior.analyst_annotation_persistence import (
-    AnalystAnnotationPersistence,
     _MAX_ANNOTATIONS_PER_TARGET,
     _MAX_TOTAL_ANNOTATIONS,
+    AnalystAnnotationPersistence,
 )
 
 logger = logging.getLogger(__name__)
@@ -155,8 +155,8 @@ class AnalystAnnotationService:
         # Validate against known patterns
         if not self._TARGET_ENTITY_PATTERN.match(target_key) and not self._TARGET_BEHAVIOR_PATTERN.match(target_key):
             raise ValueError(
-                f"target_key must match 'entity:type:id' or "
-                f"'behavior:type:id|dimension:dim|value:val' pattern."
+                "target_key must match 'entity:type:id' or "
+                "'behavior:type:id|dimension:dim|value:val' pattern."
             )
 
         return target_key

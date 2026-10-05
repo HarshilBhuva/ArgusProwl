@@ -19,21 +19,21 @@ class FeatureVector:
         window_end: End of the aggregation window.
         vector_id: Unique identifier for this feature vector.
         created_at: UTC timestamp of feature extraction.
-        
+
         # Connection features
         src_ip: Source IP address.
         dst_ip: Destination IP address.
         src_port: Source port number.
         dst_port: Destination port number.
         proto: Transport protocol.
-        
+
         # Aggregated counts
         connection_count: Total connections in window.
         unique_dst_ports: Number of unique destination ports.
         unique_dst_ips: Number of unique destination IPs.
         failed_connections: Count of failed connections.
         syn_count: Count of SYN packets.
-        
+
         # Statistical features
         avg_duration: Average connection duration in seconds.
         max_duration: Maximum connection duration.
@@ -42,17 +42,17 @@ class FeatureVector:
         total_bytes_sent: Total bytes sent by originator.
         total_bytes_received: Total bytes received by originator.
         avg_bytes_per_connection: Average bytes per connection.
-        
+
         # Behavioral features
         connection_rate: Connections per second.
         bytes_rate: Bytes per second.
         port_concentration: Ratio of connections to top port.
         is_multi_port: Whether connections span multiple ports.
         is_multi_dst: Whether connections span multiple destinations.
-        
+
         # Temporal features
         time_since_first_connection: Seconds since first connection in window.
-        
+
         # Metadata
         features: Additional computed features as key-value pairs.
     """

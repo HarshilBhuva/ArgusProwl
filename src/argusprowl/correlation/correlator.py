@@ -26,7 +26,7 @@ from collections import OrderedDict
 from datetime import timedelta
 from threading import Lock
 from typing import Any
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 from argusprowl.correlation.correlation_model import (
     CorrelatedActivity,
@@ -198,7 +198,7 @@ class EndpointCorrelator:
                 last_seen=max(existing.last_seen, obs.timestamp),
                 observation_count=existing.observation_count + 1,
                 source_types=tuple(set(existing.source_types) | {obs.source_type or ""} - {""}),
-                event_ids=existing.event_ids + (obs.event_id,),
+                event_ids=(*existing.event_ids, obs.event_id),
                 correlation_confidence=min(1.0, existing.correlation_confidence + 0.1),
             )
             self._correlations.remove(existing)

@@ -7,7 +7,7 @@ This model provides a single, stable snapshot of available evidence for one enti
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from enum import Enum
+from enum import StrEnum
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -21,7 +21,7 @@ _MAX_ALERTS: int = 50
 _MAX_ANNOTATIONS: int = 20
 
 
-class SourceStatus(str, Enum):
+class SourceStatus(StrEnum):
     """Per-source availability status for investigation context.
 
     Each evidence source independently reports its availability state.
@@ -80,12 +80,12 @@ class EntityInvestigationContext:
     entity_id: str
     annotation_key: str
     correlation_key: str
-    recent_alerts: tuple["Alert", ...] = field(default_factory=tuple)
+    recent_alerts: tuple[Alert, ...] = field(default_factory=tuple)
     behavior_summary: tuple[dict, ...] = field(default_factory=tuple)
     annotations: tuple[dict, ...] = field(default_factory=tuple)
-    incident: "Incident | None" = None
+    incident: Incident | None = None
     source_status: tuple[tuple[str, SourceStatus], ...] = field(default_factory=tuple)
-    attck_context: tuple["AttckTechniqueSummary", ...] = field(default_factory=tuple)
+    attck_context: tuple[AttckTechniqueSummary, ...] = field(default_factory=tuple)
 
     @classmethod
     def empty(
@@ -94,7 +94,7 @@ class EntityInvestigationContext:
         entity_id: str,
         annotation_key: str,
         correlation_key: str,
-    ) -> "EntityInvestigationContext":
+    ) -> EntityInvestigationContext:
         """Create an empty investigation context.
 
         Args:
@@ -159,8 +159,8 @@ class EntityInvestigationContext:
 
 
 __all__ = [
-    "EntityInvestigationContext",
-    "SourceStatus",
     "_MAX_ALERTS",
     "_MAX_ANNOTATIONS",
+    "EntityInvestigationContext",
+    "SourceStatus",
 ]

@@ -12,15 +12,11 @@ Covers:
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
-import pytest
-
+from argusprowl.constants.severity import Severity
 from argusprowl.detection.cross_detector_correlator import CrossDetectorCorrelator
 from argusprowl.detection.detection_manager import DetectionManager
-from argusprowl.detection.detector_registry import DetectorRegistry
 from argusprowl.models.detection_result import DetectionResult
 from argusprowl.models.normalized_event import NormalizedEvent
-from argusprowl.constants.severity import Severity
-from argusprowl.exceptions.exceptions import DetectionError
 
 
 def create_event(
@@ -1016,11 +1012,11 @@ class TestDetectionManagerIntegration:
 
         t0 = datetime.now(UTC)
         event1 = create_event(t0, src_ip="192.168.1.1")
-        result_a = create_detection_result("rule_a", event1.event_id)
+        create_detection_result("rule_a", event1.event_id)
         manager.process_event(event1)
 
         event2 = create_event(t0 + timedelta(seconds=1), src_ip="192.168.1.1")
-        result_b = create_detection_result("rule_b", event2.event_id)
+        create_detection_result("rule_b", event2.event_id)
         results = manager.process_event(event2)
 
         # Should not have correlation result

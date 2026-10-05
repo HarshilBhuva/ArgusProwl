@@ -1,12 +1,9 @@
 """Integration tests for EntityBehaviorDetector with DetectionManager and Replay."""
 
 from datetime import UTC, datetime
-from pathlib import Path
 
-import pytest
-
-from argusprowl.behavior.entity_behavior_service import EntityBehaviorService
 from argusprowl.behavior.entity_behavior_detector import EntityBehaviorDetector
+from argusprowl.behavior.entity_behavior_service import EntityBehaviorService
 from argusprowl.detection.detection_manager import DetectionManager
 from argusprowl.models.normalized_event import NormalizedEvent
 
@@ -187,7 +184,7 @@ class TestEntityBehaviorDetectionManagerIntegration:
         assert len(direct_results) == len(manager_results)
 
         # Verify same detection types
-        for direct, manager in zip(direct_results, manager_results):
+        for direct, manager in zip(direct_results, manager_results, strict=False):
             assert direct.metadata.get("detection_type") == manager.metadata.get("detection_type")
             assert direct.metadata.get("value_count") == manager.metadata.get("value_count")
 

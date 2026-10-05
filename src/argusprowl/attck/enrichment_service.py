@@ -61,9 +61,8 @@ class AttckEnrichmentService:
                 continue
 
             # Handle conditional mappings
-            if mapping.condition:
-                if not self._evaluate_condition(mapping.condition, alert):
-                    continue
+            if mapping.condition and not self._evaluate_condition(mapping.condition, alert):
+                continue
 
             technique = self._knowledge_service.get_technique(mapping.technique_id)
             if not technique:
@@ -108,11 +107,11 @@ class AttckEnrichmentService:
         if condition == "authentication-context":
             if self._detection_manager is None:
                 return False
-            
+
             detector = self._detection_manager.get_detector(alert.source)
             if detector is None:
                 return False
-                
+
             if type(detector).__name__ == "EventCountCorrelationDetector":
                 if hasattr(detector, "get_config"):
                     correlation = detector.get_config("correlation", {})
@@ -120,5 +119,5 @@ class AttckEnrichmentService:
                     event_type = filter_config.get("event_type", "")
                     if isinstance(event_type, str) and event_type == "authentication_failed":
                         return True
-            
+
         return False

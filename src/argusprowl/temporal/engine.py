@@ -122,10 +122,7 @@ class TemporalEngine:
             if bucket is None:
                 # Find matching bucket by destination
                 for k, b in self._buckets.items():
-                    if len(k) == 3 and k[1] == dst_ip and k[2] == port:
-                        bucket = b
-                        break
-                    elif len(k) == 2 and k[0] == dst_ip and k[1] == port:
+                    if (len(k) == 3 and k[1] == dst_ip and k[2] == port) or (len(k) == 2 and k[0] == dst_ip and k[1] == port):
                         bucket = b
                         break
 

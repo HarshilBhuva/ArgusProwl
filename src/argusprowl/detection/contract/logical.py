@@ -50,7 +50,7 @@ class LogicalExpression:
 
     operator: LogicOperator | None = None
     condition: Condition | None = None
-    children: tuple["LogicalExpression", ...] = field(default_factory=tuple)
+    children: tuple[LogicalExpression, ...] = field(default_factory=tuple)
 
     def __post_init__(self) -> None:
         """Validate node shape."""

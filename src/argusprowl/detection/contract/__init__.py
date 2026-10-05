@@ -32,14 +32,14 @@ from argusprowl.detection.contract.rule import (
 )
 
 __all__ = [
-    "Condition",
     "DEFAULT_MISSING_FIELD_POLICY",
+    "Condition",
     "DetectionRule",
     "EvidenceItem",
     "Explanation",
     "FieldReference",
-    "LogicalExpression",
     "LogicOperator",
+    "LogicalExpression",
     "MissingFieldPolicy",
     "Operator",
     "RuleApplicability",

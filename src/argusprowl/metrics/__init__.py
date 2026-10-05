@@ -8,4 +8,4 @@ from argusprowl.metrics.collector import MetricsCollector
 from argusprowl.metrics.metrics import Counter, Gauge, Histogram, Metric
 from argusprowl.metrics.timer import Timer
 
-__all__ = ["Metric", "Counter", "Gauge", "Histogram", "MetricsCollector", "Timer"]
+__all__ = ["Counter", "Gauge", "Histogram", "Metric", "MetricsCollector", "Timer"]

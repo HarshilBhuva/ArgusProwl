@@ -42,11 +42,11 @@ class CardinalityState:
         self._group_key = group_key
         self._window_duration = window_duration
         self._max_observations = max_observations
-        
+
         # deque of (timestamp, event_id, cardinality_value)
         self._observations: deque[tuple[Any, Any, Any]] = deque(maxlen=max_observations)
         self._unique_counts: Counter[Any] = Counter()
-        
+
         self._triggered = False
         self._trigger_event_id: Any = None
         self._trigger_count: int = 0
@@ -83,7 +83,7 @@ class CardinalityState:
 
     def _expire_old_observations(self, reference_time: Any) -> None:
         """Remove observations older than the window duration.
-        
+
         Must be called with lock held.
         """
         cutoff = reference_time - self._window_duration

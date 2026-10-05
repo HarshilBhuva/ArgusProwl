@@ -5,15 +5,14 @@ queries them en-masse.  Failure isolation is the key guarantee: one collector
 raising during a bulk operation never prevents the others from proceeding.
 """
 
+import queue
 import threading
 from typing import Any
-import queue
 
 from argusprowl.collectors.base_collector import BaseCollector
 from argusprowl.collectors.registry import CollectorRegistry
 from argusprowl.collectors.state import CollectorState
 from argusprowl.constants.log_names import LogName
-from argusprowl.exceptions.exceptions import CollectorError
 from argusprowl.logging.logger_factory import LoggerFactory
 from argusprowl.metrics.collector import MetricsCollector
 from argusprowl.models.collector_health import CollectorHealth

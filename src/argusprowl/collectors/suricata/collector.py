@@ -21,7 +21,6 @@ from argusprowl.exceptions.exceptions import ParserError
 from argusprowl.metrics.metrics import Counter, Gauge
 
 
-
 class SuricataCollector(BaseCollector):
     """Collects Suricata EVE JSON records from file tailing or replay sources."""
 

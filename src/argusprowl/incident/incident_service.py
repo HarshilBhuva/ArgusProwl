@@ -5,10 +5,10 @@ Manages incident lifecycle: creation, association, retrieval, and listing.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from threading import RLock
-from typing import Sequence
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from argusprowl.constants.severity import Severity
 from argusprowl.models.alert import Alert
@@ -19,7 +19,7 @@ class IncidentServiceError(Exception):
     """Base error for incident service operational failures."""
 
 
-class IncidentNotFound(IncidentServiceError):
+class IncidentNotFoundError(IncidentServiceError):
     """Raised when an incident is not found."""
 
 
@@ -28,7 +28,7 @@ class IncidentService:
 
     Provides deterministic incident creation and alert association.
     State is process-local and bounded.
-    
+
     Authoritative owner of entity-to-incident relationships.
     """
 
@@ -216,9 +216,9 @@ class IncidentService:
         """Internal alert association without lock (caller must hold lock)."""
         incident = self._incidents.get(incident_id)
         if incident is None:
-            raise IncidentNotFound(f"Incident {incident_id} not found")
+            raise IncidentNotFoundError(f"Incident {incident_id} not found")
 
-        updated_alert_ids = incident.alert_ids + (alert.alert_id,)
+        updated_alert_ids = (*incident.alert_ids, alert.alert_id)
         now = datetime.now(UTC)
         updated_incident = Incident(
             title=incident.title,
@@ -253,15 +253,15 @@ class IncidentService:
             Updated incident.
 
         Raises:
-            IncidentNotFound: If incident_id not found.
+            IncidentNotFoundError: If incident_id not found.
         """
         with self._lock:
             incident = self._incidents.get(incident_id)
             if incident is None:
-                raise IncidentNotFound(f"Incident {incident_id} not found")
+                raise IncidentNotFoundError(f"Incident {incident_id} not found")
 
             # Create new incident with updated alert_ids
-            updated_alert_ids = incident.alert_ids + (alert.alert_id,)
+            updated_alert_ids = (*incident.alert_ids, alert.alert_id)
             now = datetime.now(UTC)
             updated_incident = Incident(
                 title=incident.title,
@@ -328,13 +328,13 @@ class IncidentService:
             Updated incident.
 
         Raises:
-            IncidentNotFound: If incident_id not found.
+            IncidentNotFoundError: If incident_id not found.
             ValueError: If the transition is invalid.
         """
         with self._lock:
             incident = self._incidents.get(incident_id)
             if incident is None:
-                raise IncidentNotFound(f"Incident {incident_id} not found")
+                raise IncidentNotFoundError(f"Incident {incident_id} not found")
 
             current = incident.status
             if current == new_status:

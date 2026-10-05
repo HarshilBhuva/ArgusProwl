@@ -5,27 +5,25 @@ rule file therefore supplies configuration, rather than executable code.
 """
 
 from dataclasses import dataclass
-from datetime import timedelta
 from pathlib import Path
-from typing import Any
-import re
+from typing import Any, ClassVar
 
 import yaml
 
-from argusprowl.constants.paths import ProjectPath
 from argusprowl.behavior.entity_behavior_detector import EntityBehaviorDetector
+from argusprowl.constants.paths import ProjectPath
 from argusprowl.detection.cross_detector_correlator import CrossDetectorCorrelator
 from argusprowl.detection.detection_manager import DetectionManager
 from argusprowl.detection.detector_registry import DetectorRegistry
 from argusprowl.detection.detectors.beaconing_detector import BeaconingDetector
 from argusprowl.detection.detectors.cardinality_correlation import CardinalityCorrelationDetector
 from argusprowl.detection.detectors.connection_flood import ConnectionFloodDetector
-from argusprowl.detection.detectors.ordered_sequence_correlation import OrderedSequenceDetector
 from argusprowl.detection.detectors.correlation_detector import CorrelationDetector
 from argusprowl.detection.detectors.event_count_correlation import EventCountCorrelationDetector
 from argusprowl.detection.detectors.failed_connections import FailedConnectionsDetector
 from argusprowl.detection.detectors.horizontal_scan import HorizontalScanDetector
 from argusprowl.detection.detectors.long_connection import LongConnectionDetector
+from argusprowl.detection.detectors.ordered_sequence_correlation import OrderedSequenceDetector
 from argusprowl.detection.detectors.port_scan import PortScanDetector
 from argusprowl.detection.detectors.syn_scan import SynScanDetector
 from argusprowl.detection.detectors.tls_c2_detector import TLSC2Detector
@@ -52,7 +50,7 @@ class RuleDefinition:
 class RuleLoader:
     """Load validated YAML rules and construct configured detectors."""
 
-    DETECTORS: dict[str, type[Detector]] = {
+    DETECTORS: ClassVar[dict[str, type[Detector]]] = {
         "BeaconingDetector": BeaconingDetector,
         "CardinalityCorrelationDetector": CardinalityCorrelationDetector,
         "ConnectionFloodDetector": ConnectionFloodDetector,

@@ -12,14 +12,14 @@ from collections import OrderedDict
 from datetime import timedelta
 from pathlib import Path
 from threading import Lock
-from typing import Any
+from typing import Any, ClassVar
 
+from argusprowl.constants.severity import Severity
 from argusprowl.detection.detectors.event_count_state import EventCountState
 from argusprowl.exceptions.exceptions import DetectionError
 from argusprowl.interfaces.detector import Detector
 from argusprowl.models.detection_result import DetectionResult
 from argusprowl.models.normalized_event import NormalizedEvent
-from argusprowl.constants.severity import Severity
 
 
 class EventCountCorrelationDetector(Detector):
@@ -37,7 +37,7 @@ class EventCountCorrelationDetector(Detector):
     """
 
     # Valid grouping fields that can be extracted from NormalizedEvent
-    VALID_GROUP_BY_FIELDS: set[str] = {
+    VALID_GROUP_BY_FIELDS: ClassVar[set[str]] = {
         "src_ip",
         "dst_ip",
         "hostname",
@@ -46,7 +46,7 @@ class EventCountCorrelationDetector(Detector):
     }
 
     # Valid filter fields
-    VALID_FILTER_FIELDS: set[str] = {
+    VALID_FILTER_FIELDS: ClassVar[set[str]] = {
         "event_type",
         "source_type",
         "src_ip",
@@ -313,7 +313,7 @@ class EventCountCorrelationDetector(Detector):
         # Build group key description
         group_desc = ", ".join(
             f"{field}={value}"
-            for field, value in zip(self._group_by, group_key)
+            for field, value in zip(self._group_by, group_key, strict=False)
         )
 
         description = (

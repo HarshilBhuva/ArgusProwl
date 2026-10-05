@@ -13,8 +13,8 @@ from argusprowl.correlation.correlation_model import (
 from argusprowl.correlation.correlator import EndpointCorrelator
 
 __all__ = [
-    "EndpointCorrelator",
     "CorrelatedActivity",
+    "EndpointCorrelator",
     "NetworkDirection",
     "NetworkObservation",
     "ProcessIdentity",

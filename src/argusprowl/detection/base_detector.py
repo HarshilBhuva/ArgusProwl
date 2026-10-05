@@ -4,7 +4,7 @@ Provides a concrete base class for detectors with common functionality
 like rule loading, configuration management, and metrics tracking.
 """
 
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from typing import Any
 
 from argusprowl.interfaces.detector import Detector
@@ -130,7 +130,7 @@ class BaseDetector(Detector):
 
 # Example query pattern executed by BeaconingDetector against ClickHouse
 BEACONING_FEATURE_QUERY = """
-SELECT 
+SELECT
     source_ip,
     destination_ip,
     count() as connection_count,

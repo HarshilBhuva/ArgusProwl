@@ -200,7 +200,7 @@ class OrderedSequenceState:
 
             # Always check if we should start a new sequence
             started_new = False
-            if 0 < len(step_conditions):
+            if len(step_conditions) > 0:
                 condition = step_conditions[0]
                 if self._matches_condition(event, condition):
                     new_seq = SequenceProgress(

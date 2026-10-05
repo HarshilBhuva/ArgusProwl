@@ -26,8 +26,9 @@ Hard invariants
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from threading import RLock
-from typing import TYPE_CHECKING, Iterable
+from typing import TYPE_CHECKING
 from uuid import UUID
 
 from argusprowl.constants.lifecycle import AlertLifecycleState
@@ -41,18 +42,18 @@ from argusprowl.models.alert import Alert
 if TYPE_CHECKING:
     from argusprowl.correlation.entity_correlation_service import EntityCorrelationService
 
-__all__ = ["AlertQueue", "AlertQueueError", "AlertQueueFull", "AlertNotFound"]
+__all__ = ["AlertNotFoundError", "AlertQueue", "AlertQueueError", "AlertQueueFullError"]
 
 
 class AlertQueueError(Exception):
     """Base error for alert queue operational failures."""
 
 
-class AlertQueueFull(AlertQueueError):
+class AlertQueueFullError(AlertQueueError):
     """Raised when enqueue is rejected because the queue is at capacity."""
 
 
-class AlertNotFound(AlertQueueError):
+class AlertNotFoundError(AlertQueueError):
     """Raised when an operation references an unknown alert_id."""
 
 
@@ -67,7 +68,7 @@ class AlertQueue:
     Args:
         max_size: Maximum number of alerts the queue will hold. Must be a
             positive integer. When the queue is full, new enqueues are
-            rejected with :class:`AlertQueueFull` (reject-newest policy).
+            rejected with :class:`AlertQueueFullError` (reject-newest policy).
     """
 
     def __init__(
@@ -127,14 +128,14 @@ class AlertQueue:
             ``alert_id`` was already present.
 
         Raises:
-            AlertQueueFull: If the queue is at capacity and the alert cannot
+            AlertQueueFullError: If the queue is at capacity and the alert cannot
                 be enqueued.
         """
         with self._lock:
             if alert.alert_id in self._alerts:
                 return False
             if len(self._alerts) >= self._max_size:
-                raise AlertQueueFull(
+                raise AlertQueueFullError(
                     f"Alert queue is at capacity ({self._max_size}); "
                     f"rejecting new alert {alert.alert_id}"
                 )
@@ -313,7 +314,7 @@ class AlertQueue:
             The new immutable alert with ``lifecycle_state=ACKNOWLEDGED``.
 
         Raises:
-            AlertNotFound: If ``alert_id`` is not in the queue.
+            AlertNotFoundError: If ``alert_id`` is not in the queue.
             ValueError: If the transition is invalid (e.g. CLOSED -> ACKNOWLEDGED).
         """
         return self._transition(alert_id, AlertLifecycleState.ACKNOWLEDGED)
@@ -332,7 +333,7 @@ class AlertQueue:
             The new immutable alert with ``lifecycle_state=CLOSED``.
 
         Raises:
-            AlertNotFound: If ``alert_id`` is not in the queue.
+            AlertNotFoundError: If ``alert_id`` is not in the queue.
             ValueError: If the transition is invalid (e.g. CLOSED -> CLOSED).
         """
         return self._transition(alert_id, AlertLifecycleState.CLOSED)
@@ -341,7 +342,7 @@ class AlertQueue:
         with self._lock:
             existing = self._alerts.get(alert_id)
             if existing is None:
-                raise AlertNotFound(f"Alert {alert_id} is not in the queue")
+                raise AlertNotFoundError(f"Alert {alert_id} is not in the queue")
             # Delegate to the existing transition rules. This raises ValueError
             # for invalid transitions (e.g. CLOSED -> OPEN).
             updated = transition_lifecycle(existing, new_state)
@@ -368,7 +369,7 @@ class AlertQueue:
             try:
                 if self.enqueue(alert):
                     accepted.append(alert)
-            except AlertQueueFull:
+            except AlertQueueFullError:
                 # Stop at capacity; remaining alerts are skipped.
                 break
         return accepted

@@ -255,7 +255,7 @@ class TestBoundedValueSetConcurrency:
 
         def check_values(start: int, count: int) -> None:
             try:
-                for i in range(start, start + count):
+                for _i in range(start, start + count):
                     results.append("value50" in bvs)
             except Exception as e:
                 errors.append(e)

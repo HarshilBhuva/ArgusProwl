@@ -5,11 +5,11 @@ by concrete collector modules) and pre-built instance injection (used by
 tests and the DI container) work through the same API.
 """
 
-from typing import Any
 import queue
+from typing import Any
 
 from argusprowl.collectors.base_collector import BaseCollector
-from argusprowl.exceptions.exceptions import CollectorError, CollectorInitializationError
+from argusprowl.exceptions.exceptions import CollectorError
 from argusprowl.models.normalized_event import NormalizedEvent
 
 

@@ -2,16 +2,16 @@
 
 import heapq
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from threading import RLock
-from typing import Callable
 
 from argusprowl.deduplication.cache import DeduplicationCache, InMemoryDeduplicationCache
 from argusprowl.deduplication.fingerprint import AlertFingerprint, FingerprintConfig
 from argusprowl.deduplication.models import DeduplicationState
-from argusprowl.metrics.metrics import Counter, Gauge
 from argusprowl.metrics.collector import MetricsCollector
+from argusprowl.metrics.metrics import Counter, Gauge
 from argusprowl.models.alert import Alert
 
 

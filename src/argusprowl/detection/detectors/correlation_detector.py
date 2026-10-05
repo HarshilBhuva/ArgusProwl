@@ -92,7 +92,6 @@ class CorrelationDetector(Detector):
 
         # Check if we already produced a result for this exact process+destination
         # to avoid duplicate detections for the same correlation
-        check_key = (event.hostname, event.pid, event.dst_ip, event.dst_port)
 
         correlations = self._correlator.get_correlations(
             dst_ip=event.dst_ip,

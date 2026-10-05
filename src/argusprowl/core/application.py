@@ -4,53 +4,50 @@ Only this module wires concrete infrastructure to interfaces.  Use cases and
 future plugins resolve contracts from the container rather than importing an
 adapter directly.
 """
+import contextlib
+import queue
 from datetime import UTC, datetime
 from pathlib import Path
+from threading import Event, Thread
 from typing import Any
 
-from argusprowl.config.config_manager import ConfigManager
-from argusprowl.constants.log_names import LogName
+from argusprowl.alerting.alert_manager import AlertManager
+from argusprowl.alerting.alert_persistence import AlertPersistence
+from argusprowl.attck.enrichment_service import AttckEnrichmentService
+from argusprowl.behavior.analyst_annotation_persistence import AnalystAnnotationPersistence
+from argusprowl.behavior.analyst_annotation_service import AnalystAnnotationService
+from argusprowl.behavior.entity_behavior_persistence import EntityBehaviorPersistence
+from argusprowl.behavior.entity_behavior_service import EntityBehaviorService
 from argusprowl.collectors.manager import CollectorManager
 from argusprowl.collectors.registry import CollectorRegistry
-from argusprowl.dependency_injection.container import ServiceContainer
-from argusprowl.detection.detection_manager import DetectionManager
-from argusprowl.detection.rule_loader import RuleLoader
-from argusprowl.exceptions.exceptions import LifecycleError
-from argusprowl.interfaces.storage import Storage
-from argusprowl.logging.logger_factory import LoggerFactory
-from argusprowl.metrics.collector import MetricsCollector
-from argusprowl.reliability.buffer import BoundedIngestionBuffer
-from argusprowl.deduplication.engine import AlertDeduplicationEngine
-from argusprowl.models.configuration import AppConfiguration
-from argusprowl.models.system_status import SystemStatus
-from argusprowl.services.health_service import HealthService
-from argusprowl.storage.sqlite_storage import SQLiteAdapter
-from argusprowl.decision_engine.decision_engine import DecisionEngine
-from argusprowl.alerting.alert_manager import AlertManager
+from argusprowl.config.config_manager import ConfigManager
+from argusprowl.constants.log_names import LogName
 from argusprowl.correlation.correlator import EndpointCorrelator
 from argusprowl.correlation.entity_correlation_service import EntityCorrelationService
-from argusprowl.incident.incident_service import IncidentService
-from argusprowl.feature_engineering.feature_extractor import FeatureExtractor
-from argusprowl.temporal.engine import TemporalEngine
+from argusprowl.decision_engine.decision_engine import DecisionEngine
+from argusprowl.deduplication.engine import AlertDeduplicationEngine
+from argusprowl.dependency_injection.container import ServiceContainer
+from argusprowl.detection.detection_manager import DetectionManager
 from argusprowl.detection.detectors.beaconing_detector import BeaconingDetector
 from argusprowl.detection.detectors.correlation_detector import CorrelationDetector
-from argusprowl.detection.detectors.event_count_correlation import EventCountCorrelationDetector
+from argusprowl.detection.rule_loader import RuleLoader
+from argusprowl.exceptions.exceptions import LifecycleError
+from argusprowl.feature_engineering.feature_extractor import FeatureExtractor
+from argusprowl.incident.incident_service import IncidentService
 from argusprowl.intelligence.service import ContextualIntelligenceService
+from argusprowl.interfaces.storage import Storage
 from argusprowl.lifecycle.queue import AlertQueue
-from argusprowl.models.normalized_event import NormalizedEvent
+from argusprowl.logging.logger_factory import LoggerFactory
+from argusprowl.metrics.collector import MetricsCollector
+from argusprowl.models.configuration import AppConfiguration
 from argusprowl.models.detection_result import DetectionResult
-from argusprowl.models.alert import Alert
-from argusprowl.models.context import ContextualAssessment
-from argusprowl.behavior.entity_behavior_service import EntityBehaviorService
-from argusprowl.behavior.entity_behavior_persistence import EntityBehaviorPersistence
-from argusprowl.behavior.analyst_annotation_service import AnalystAnnotationService
-from argusprowl.behavior.analyst_annotation_persistence import AnalystAnnotationPersistence
-from argusprowl.alerting.alert_persistence import AlertPersistence
+from argusprowl.models.normalized_event import NormalizedEvent
+from argusprowl.models.system_status import SystemStatus
+from argusprowl.reliability.buffer import BoundedIngestionBuffer
 from argusprowl.services.alert_search_service import AlertSearchService
-from argusprowl.attck.enrichment_service import AttckEnrichmentService
-from threading import Thread, Event
-import queue
-import time
+from argusprowl.services.health_service import HealthService
+from argusprowl.storage.sqlite_storage import SQLiteAdapter
+from argusprowl.temporal.engine import TemporalEngine
 
 
 class Application:
@@ -195,6 +192,7 @@ class Application:
         manually: startup -> signal -> main_loop -> shutdown.
         """
         import asyncio
+
         import uvicorn
 
         try:
@@ -233,6 +231,7 @@ class Application:
         the calling process stays alive until shutdown is requested.
         """
         import asyncio
+
         import uvicorn
 
         if self._api_server is None:
@@ -260,10 +259,8 @@ class Application:
                 if server.started:
                     await server.shutdown()
 
-        try:
+        with contextlib.suppress(KeyboardInterrupt):
             asyncio.run(_serve())
-        except KeyboardInterrupt:
-            pass
 
     def _stop_api_server(self) -> None:
         """Stop the API server if running."""
@@ -524,8 +521,8 @@ class Application:
             self._logger.info("ATT&CK knowledge service and mapping registry enabled")
 
         # Phase 5.3: Register InvestigationContextService
-        from argusprowl.services.investigation_context_service import InvestigationContextService
         from argusprowl.behavior.analyst_behavior_query_service import AnalystBehaviorQueryService
+        from argusprowl.services.investigation_context_service import InvestigationContextService
 
         # Create analyst behavior query service wrapping EntityBehaviorService
         analyst_behavior_service = AnalystBehaviorQueryService(
@@ -617,7 +614,7 @@ class Application:
         try:
             self._logger.debug("Processing event: %s, process_name=%s, pid=%s, dst_ip=%s", event.event_type, event.process_name, event.pid, event.dst_ip)
             feature_extractor = self._container.resolve(FeatureExtractor)
-            entity_behavior_service = self._container.resolve(EntityBehaviorService)
+            self._container.resolve(EntityBehaviorService)
             temporal_engine = self._container.resolve(TemporalEngine)
             endpoint_correlator = self._container.resolve(EndpointCorrelator)
             detection_manager = self._container.resolve(DetectionManager)
@@ -690,25 +687,21 @@ class Application:
                     evidence_service.record_event(event, provenance=PROVENANCE_OBSERVED_CONTEXT)
                     for result in detection_results:
                         if result.matched:
-                            try:
+                            with contextlib.suppress(ValueError):
                                 evidence_service.record_provenance(
                                     event_id=result.event_id,
                                     provenance=PROVENANCE_DETECTION_SOURCE,
                                     detection_result_id=result.result_id,
                                     contributing_event_ids=result.contributing_event_ids,
                                 )
-                            except ValueError:
-                                pass
 
                             for contrib_id in result.contributing_event_ids:
-                                try:
+                                with contextlib.suppress(ValueError):
                                     evidence_service.record_provenance(
                                         event_id=contrib_id,
                                         provenance=PROVENANCE_CONTRIBUTING_EVENT,
                                         detection_result_id=result.result_id,
                                     )
-                                except ValueError:
-                                    pass
             except Exception:
                 # Evidence store must never affect detection pipeline
                 pass

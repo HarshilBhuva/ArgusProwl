@@ -26,11 +26,11 @@ from argusprowl.config.config_manager import ConfigManager
 from argusprowl.constants.lifecycle import AlertLifecycleState
 from argusprowl.constants.priority import AlertPriority
 from argusprowl.constants.severity import Severity
-from argusprowl.dependency_injection.container import ServiceContainer
 from argusprowl.deduplication.engine import AlertDeduplicationEngine
 from argusprowl.deduplication.fingerprint import AlertFingerprint, FingerprintConfig
-from argusprowl.lifecycle.queue import AlertQueue, AlertQueueError, AlertQueueFull, AlertNotFound
-
+from argusprowl.dependency_injection.container import ServiceContainer
+from argusprowl.lifecycle.queue import AlertNotFoundError, AlertQueue, AlertQueueError
+from argusprowl.models.alert import Alert
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -48,12 +48,11 @@ def make_alert(
     source: str | None = None,
     created_at: datetime | None = None,
     alert_id: UUID | None = None,
-) -> "Alert":
+) -> Alert:
     """Helper to create a test alert with sensible defaults.
-    
+
     Note: Uses unique source to avoid deduplication suppression in tests.
     """
-    from argusprowl.models.alert import Alert
     return Alert(
         title=title,
         description=f"Test alert: {title}",
@@ -329,7 +328,7 @@ class TestQueueFullHandling:
     def test_queue_full_handled_explicitly(
         self, deduplication_engine: AlertDeduplicationEngine
     ) -> None:
-        """AlertQueueFull should be caught and not propagate."""
+        """AlertQueueFullError should be caught and not propagate."""
         small_queue = AlertQueue(max_size=1)
         manager = AlertManager(
             deduplication_engine=deduplication_engine,
@@ -340,7 +339,7 @@ class TestQueueFullHandling:
         a1 = make_alert(title="First")
         manager.send_alert(a1)
 
-        # Send another - should not raise AlertQueueFull
+        # Send another - should not raise AlertQueueFullError
         a2 = make_alert(title="Second")
         result = manager.send_alert(a2)  # Should not raise
         assert isinstance(result, dict)
@@ -754,7 +753,7 @@ class TestReplaySemantics:
         prod_dedup = AlertDeduplicationEngine(cooldown=300.0, max_fingerprints=1000)
         replay_dedup = AlertDeduplicationEngine(cooldown=300.0, max_fingerprints=1000)
 
-        prod_manager = AlertManager(
+        AlertManager(
             deduplication_engine=prod_dedup,
             alert_queue=production_queue,
         )
@@ -781,15 +780,15 @@ class TestEdgeCases:
     def test_acknowledge_unknown_alert_raises(
         self, alert_manager_with_queue: AlertManager
     ) -> None:
-        """Acknowledging unknown alert should raise AlertNotFound."""
-        with pytest.raises(AlertNotFound):
+        """Acknowledging unknown alert should raise AlertNotFoundError."""
+        with pytest.raises(AlertNotFoundError):
             alert_manager_with_queue.acknowledge_alert(uuid4())
 
     def test_close_unknown_alert_raises(
         self, alert_manager_with_queue: AlertManager
     ) -> None:
-        """Closing unknown alert should raise AlertNotFound."""
-        with pytest.raises(AlertNotFound):
+        """Closing unknown alert should raise AlertNotFoundError."""
+        with pytest.raises(AlertNotFoundError):
             alert_manager_with_queue.close_alert(uuid4())
 
     def test_list_alerts_empty_queue(self, alert_manager_with_queue: AlertManager) -> None:

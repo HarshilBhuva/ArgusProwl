@@ -11,10 +11,10 @@ from uuid import uuid4
 
 import pytest
 
+from argusprowl.constants.severity import Severity
 from argusprowl.detection.cross_detector_correlator import CrossDetectorCorrelator
 from argusprowl.models.detection_result import DetectionResult
 from argusprowl.models.normalized_event import NormalizedEvent
-from argusprowl.constants.severity import Severity
 
 
 def create_event(
@@ -474,7 +474,7 @@ class TestTimespanAndBounds:
     """Verify maximum timespan and bounded-state contracts."""
 
     def test_max_allowed_timespan_is_30_days(self):
-        assert CrossDetectorCorrelator.MAX_ALLOWED_TIMESPAN == timedelta(days=30)
+        assert timedelta(days=30) == CrossDetectorCorrelator.MAX_ALLOWED_TIMESPAN
 
     def test_timespan_above_30_days_rejected(self):
         with pytest.raises(ValueError):

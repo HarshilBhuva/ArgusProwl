@@ -5,7 +5,6 @@ of NormalizedEvents within a sliding window.
 """
 
 from collections import defaultdict
-from datetime import datetime
 from typing import Any
 
 from argusprowl.models.normalized_event import NormalizedEvent

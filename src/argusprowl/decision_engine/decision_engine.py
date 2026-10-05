@@ -13,7 +13,6 @@ from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 from argusprowl.behavior.baseline_evidence import BaselineEvidence
-from argusprowl.constants.priority import AlertPriority
 from argusprowl.constants.severity import Severity
 from argusprowl.decision_engine.priority import determine_alert_priority
 from argusprowl.deduplication.engine import AlertDeduplicationEngine

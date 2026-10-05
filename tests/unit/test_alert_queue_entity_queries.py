@@ -24,7 +24,6 @@ from argusprowl.incident.incident_service import IncidentService
 from argusprowl.lifecycle import AlertQueue
 from argusprowl.models.alert import Alert
 
-
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------

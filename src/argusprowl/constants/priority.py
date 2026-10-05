@@ -5,10 +5,10 @@ Priority is downstream of severity/contextual assessment and is NOT
 another confidence or risk score.
 """
 
-from enum import Enum
+from enum import StrEnum
 
 
-class AlertPriority(str, Enum):
+class AlertPriority(StrEnum):
     """Operational alert priority for analyst triage ordering.
 
     Ordered from lowest to highest so that comparisons like

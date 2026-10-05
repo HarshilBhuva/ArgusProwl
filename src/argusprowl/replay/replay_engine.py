@@ -5,13 +5,13 @@ Orchestrates log replay through the production detection pipeline.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable
+from typing import TYPE_CHECKING, Any
 
 from argusprowl.decision_engine.decision_engine import DecisionEngine
 from argusprowl.detection.detection_manager import DetectionManager
 from argusprowl.detection.detectors.beaconing_detector import BeaconingDetector
-from argusprowl.detection.detectors.event_count_correlation import EventCountCorrelationDetector
 from argusprowl.detection.rule_loader import RuleLoader
 from argusprowl.feature_engineering.feature_extractor import FeatureExtractor
 from argusprowl.intelligence.service import ContextualIntelligenceService
@@ -247,16 +247,15 @@ class ReplayEngine:
 
             if self._intelligence_service is not None:
                 self._intelligence_service.record_event(event)
-            if self._entity_behavior_service is not None:
-                if event.hostname:
-                    self._entity_behavior_service.record_observation(
-                        "hostname", event.hostname, "process_name",
-                        event.process_name or "unknown", event.timestamp,
-                    )
-                    self._entity_behavior_service.record_observation(
-                        "hostname", event.hostname, "dst_ip",
-                        event.dst_ip or "unknown", event.timestamp,
-                    )
+            if self._entity_behavior_service is not None and event.hostname:
+                self._entity_behavior_service.record_observation(
+                    "hostname", event.hostname, "process_name",
+                    event.process_name or "unknown", event.timestamp,
+                )
+                self._entity_behavior_service.record_observation(
+                    "hostname", event.hostname, "dst_ip",
+                    event.dst_ip or "unknown", event.timestamp,
+                )
 
             detection_results = self._process_replay_event(
                 event,

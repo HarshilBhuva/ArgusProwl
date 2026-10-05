@@ -8,7 +8,7 @@ without adding ML, risk scores, or unbounded state.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime
 from enum import Enum
 from hashlib import sha256
 from typing import Any
@@ -144,7 +144,7 @@ class BaselineEvidence:
         last_seen: datetime | None,
         maturity_min_observations: int,
         maturity_window_seconds: float,
-    ) -> "BaselineEvidence":
+    ) -> BaselineEvidence:
         """Create evidence for BASELINE_UNAVAILABLE classification.
 
         Args:
@@ -194,7 +194,7 @@ class BaselineEvidence:
         maturity_window_seconds: float,
         top_comparison_values: tuple[tuple[str, int], ...] | list[tuple[str, int]] | None = None,
         is_stale: bool = False,
-    ) -> "BaselineEvidence":
+    ) -> BaselineEvidence:
         """Create evidence for BASELINE_WARMING classification.
 
         Args:
@@ -275,7 +275,7 @@ class BaselineEvidence:
         maturity_min_observations: int,
         maturity_window_seconds: float,
         top_comparison_values: tuple[tuple[str, int], ...] | list[tuple[str, int]] | None = None,
-    ) -> "BaselineEvidence":
+    ) -> BaselineEvidence:
         """Create evidence for BASELINE_NEW_VALUE classification.
 
         Args:
@@ -327,7 +327,7 @@ class BaselineEvidence:
         maturity_min_observations: int,
         maturity_window_seconds: float,
         top_comparison_values: tuple[tuple[str, int], ...] | list[tuple[str, int]] | None = None,
-    ) -> "BaselineEvidence":
+    ) -> BaselineEvidence:
         """Create evidence for BASELINE_RARE_VALUE classification.
 
         Args:
@@ -388,7 +388,7 @@ class BaselineEvidence:
         maturity_min_observations: int,
         maturity_window_seconds: float,
         top_comparison_values: tuple[tuple[str, int], ...] | list[tuple[str, int]] | None = None,
-    ) -> "BaselineEvidence":
+    ) -> BaselineEvidence:
         """Create evidence for BASELINE_ESTABLISHED classification.
 
         Args:

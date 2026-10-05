@@ -7,21 +7,21 @@ No state mutation, no external lookups, no correlation engine interaction.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
-from enum import Enum
+from datetime import datetime
+from enum import StrEnum
 from typing import Any
 
 from argusprowl.models.context import PrevalenceResult, ThreatIntelReputation
 
 
-class IocType(str, Enum):
+class IocType(StrEnum):
     """Supported IOC types."""
 
     IP = "ip"
     DOMAIN = "domain"
 
 
-class IocInvestigationStatus(str, Enum):
+class IocInvestigationStatus(StrEnum):
     """Status of an IOC investigation operation."""
 
     AVAILABLE = "AVAILABLE"

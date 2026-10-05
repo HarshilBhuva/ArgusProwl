@@ -4,8 +4,7 @@ Displays alerts to the console with color-coded severity levels.
 """
 
 import sys
-from datetime import UTC, datetime
-from typing import Any
+from typing import Any, ClassVar
 
 from argusprowl.interfaces.alert_provider import AlertProvider
 from argusprowl.models.alert import Alert
@@ -23,7 +22,7 @@ class ConsoleAlertProvider(AlertProvider):
     """
 
     # ANSI color codes
-    COLORS = {
+    COLORS: ClassVar[dict[str, str]] = {
         "CRITICAL": "\033[91m",  # Red
         "HIGH": "\033[93m",      # Yellow
         "MEDIUM": "\033[94m",    # Blue

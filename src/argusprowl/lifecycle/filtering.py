@@ -4,7 +4,7 @@ Pure functions for filtering alert collections based on operational criteria.
 Filtering is read-only and never mutates the input collection or individual alerts.
 """
 
-from typing import Iterable
+from collections.abc import Iterable
 
 from argusprowl.constants.lifecycle import AlertLifecycleState
 from argusprowl.constants.priority import AlertPriority
@@ -103,15 +103,11 @@ def _matches_host(alert: Alert, host: str | None) -> bool:
         if isinstance(entity_context, dict):
             if entity_context.get("host") == host:
                 return True
-        elif hasattr(entity_context, "host"):
-            if entity_context.host == host:
-                return True
+        elif hasattr(entity_context, "host") and entity_context.host == host:
+            return True
     # Fallback to metadata evidence
     evidence = alert.metadata.get("evidence")
-    if isinstance(evidence, dict):
-        if evidence.get("host") == host:
-            return True
-    return False
+    return bool(isinstance(evidence, dict) and evidence.get("host") == host)
 
 
 def _matches_lifecycle(alert: Alert, lifecycle_state: AlertLifecycleState | None) -> bool:

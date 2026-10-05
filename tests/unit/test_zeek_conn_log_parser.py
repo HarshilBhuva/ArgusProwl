@@ -4,9 +4,9 @@ from datetime import datetime
 
 import pytest
 
+from argusprowl.collectors.zeek.parser import ZeekConnLogParser
 from argusprowl.exceptions.exceptions import ParserError
 from argusprowl.models.normalized_event import NormalizedEvent
-from argusprowl.collectors.zeek.parser import ZeekConnLogParser
 
 
 def test_parser_can_parse() -> None:

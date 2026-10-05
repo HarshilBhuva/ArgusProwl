@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
+import socket
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import uuid4
-import socket
-
-import pytest
 
 from argusprowl.correlation.correlation_model import (
     CorrelatedActivity,
@@ -16,9 +14,8 @@ from argusprowl.correlation.correlation_model import (
     ProcessIdentity,
 )
 from argusprowl.correlation.correlator import EndpointCorrelator
-from argusprowl.models.normalized_event import NormalizedEvent
 from argusprowl.models.detection_result import DetectionResult
-
+from argusprowl.models.normalized_event import NormalizedEvent
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -534,7 +531,7 @@ class TestEndpointCorrelator:
         )
         corr.observe(event)
 
-        correlations = corr.get_correlations()
+        corr.get_correlations()
         # Direction is derived from network observation, not correlation
         # This tests that direction is preserved
         stats = corr.get_statistics()
@@ -635,11 +632,11 @@ class TestEndpointCorrelator:
 
     def test_beaconing_detector_receives_temporal_signal(self) -> None:
         """Test that beaconing detector can use correlated process info."""
-        from argusprowl.temporal.engine import TemporalEngine
         from argusprowl.detection.detectors.beaconing_detector import BeaconingDetector
+        from argusprowl.temporal.engine import TemporalEngine
 
         temporal = TemporalEngine(max_keys=100, max_observations_per_key=100)
-        detector = BeaconingDetector(
+        BeaconingDetector(
             temporal_engine=temporal,
             min_observations=3,
             min_duration_seconds=1.0,
@@ -674,8 +671,8 @@ class TestEndpointCorrelator:
 
     def test_beaconing_detection_includes_process_evidence(self) -> None:
         """Test that beaconing detection includes process evidence when available."""
-        from argusprowl.temporal.engine import TemporalEngine
         from argusprowl.detection.detectors.beaconing_detector import BeaconingDetector
+        from argusprowl.temporal.engine import TemporalEngine
 
         temporal = TemporalEngine(max_keys=100, max_observations_per_key=100)
         detector = BeaconingDetector(
@@ -711,8 +708,8 @@ class TestEndpointCorrelator:
 
     def test_beaconing_detection_without_process_evidence(self) -> None:
         """Test that beaconing detection works without process evidence."""
-        from argusprowl.temporal.engine import TemporalEngine
         from argusprowl.detection.detectors.beaconing_detector import BeaconingDetector
+        from argusprowl.temporal.engine import TemporalEngine
 
         temporal = TemporalEngine(max_keys=100, max_observations_per_key=100)
         detector = BeaconingDetector(
@@ -807,9 +804,10 @@ class TestEndpointCorrelator:
 
     def test_live_pipeline_compatibility(self) -> None:
         """Test that correlator integrates with the processing pipeline."""
-        from argusprowl.core.application import Application
-        from pathlib import Path
         import tempfile
+        from pathlib import Path
+
+        from argusprowl.core.application import Application
 
         with tempfile.TemporaryDirectory() as tmpdir:
             cfg = Path(tmpdir) / "config.yaml"
@@ -1307,6 +1305,7 @@ class TestCorrelationDetector:
     def test_concurrent_detection(self) -> None:
         """Detector is thread-safe for concurrent access."""
         import threading
+
         from argusprowl.detection.detectors.correlation_detector import CorrelationDetector
 
         corr = EndpointCorrelator()
@@ -1358,7 +1357,7 @@ class TestCorrelationDetector:
         corr.observe(proc)
 
         # Browser making normal connections
-        for i in range(3):
+        for _i in range(3):
             net = _make_event(
                 dst_ip="142.250.80.46",
                 dst_port=443,

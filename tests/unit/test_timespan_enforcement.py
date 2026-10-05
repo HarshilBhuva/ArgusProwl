@@ -1,11 +1,11 @@
 """Tests for OrderedSequenceDetector timespan enforcement."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
+
 import pytest
 
 from argusprowl.detection.detectors.ordered_sequence_correlation import OrderedSequenceDetector
-from argusprowl.models.normalized_event import NormalizedEvent
-from uuid import uuid4
+
 
 def test_timespan_maximum_enforcement():
     """Test that timespans exceeding MAX_ALLOWED_TIMESPAN are rejected."""

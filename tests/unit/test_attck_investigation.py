@@ -21,23 +21,20 @@ from uuid import uuid4
 import pytest
 
 from argusprowl.attck.models import AttckTechniqueSummary
-from argusprowl.attck.mapping_registry import MappingType
 from argusprowl.constants.severity import Severity
 from argusprowl.lifecycle.queue import AlertQueue
 from argusprowl.models.alert import Alert
 from argusprowl.models.entity_investigation_context import (
     EntityInvestigationContext,
-    SourceStatus,
 )
 from argusprowl.models.incident import Incident, IncidentStatus
 from argusprowl.services.attck_investigation_context_service import (
-    AttckInvestigationContextService,
-    _MAX_TECHNIQUES,
-    _MAX_SOURCES_PER_TECHNIQUE,
     _MAX_EVIDENCE_PER_TECHNIQUE,
+    _MAX_SOURCES_PER_TECHNIQUE,
+    _MAX_TECHNIQUES,
+    AttckInvestigationContextService,
 )
 from argusprowl.services.investigation_context_service import InvestigationContextService
-
 
 # ── Fixtures ──────────────────────────────────────────────────────────────────
 
@@ -100,7 +97,7 @@ def make_alert(
     if observations is not None:
         metadata["attck_observations"] = observations
     return Alert(
-        alert_id=uuid4() if alert_id is None else uuid4(),
+        alert_id=alert_id or uuid4(),
         title=title,
         description="Test description",
         severity=Severity.MEDIUM,

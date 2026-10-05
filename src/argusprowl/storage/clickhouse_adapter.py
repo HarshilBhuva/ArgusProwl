@@ -1,5 +1,6 @@
 """ClickHouse adapter placeholder for high-volume analytical telemetry."""
 from uuid import UUID
+
 from argusprowl.interfaces.storage import Storage
 
 

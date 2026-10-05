@@ -12,16 +12,12 @@ Focused tests covering:
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
 from typing import Any
-from unittest.mock import MagicMock
 from uuid import uuid4
 
-import pytest
-
 from argusprowl.attck.knowledge_service import AttckKnowledgeService, AttckKnowledgeStatus
-from argusprowl.attck.mapping_registry import AttckMappingRegistry, MappingType, AttckMapping
-from argusprowl.attck.models import AttckTechnique, AttckTactic
+from argusprowl.attck.mapping_registry import AttckMapping, MappingType
+from argusprowl.attck.models import AttckTactic, AttckTechnique
 from argusprowl.attck.replay_service import (
     AttckReplayService,
     ReplayMode,
@@ -31,7 +27,6 @@ from argusprowl.attck.replay_service import (
 )
 from argusprowl.constants.severity import Severity
 from argusprowl.models.alert import Alert
-
 
 # ── Fixtures ──────────────────────────────────────────────────────────────────
 
@@ -94,7 +89,7 @@ def make_alert(
     if observations is not None:
         meta["attck_observations"] = observations
     return Alert(
-        alert_id=uuid4() if alert_id is None else uuid4(),
+        alert_id=alert_id or uuid4(),
         title=title,
         description="Test description",
         severity=severity,
@@ -440,7 +435,7 @@ class TestCurrentSemanticReplay:
         )
         original_metadata = dict(original_alert.metadata)
 
-        result = service.replay(original_alert, mode=ReplayMode.CURRENT_SEMANTIC)
+        service.replay(original_alert, mode=ReplayMode.CURRENT_SEMANTIC)
 
         # Original alert must be unchanged
         assert original_alert.metadata == original_metadata
@@ -575,7 +570,6 @@ class TestAlertImmutability:
 
     def test_replay_does_not_mutate_lifecycle(self) -> None:
         """Replay does not change lifecycle_state."""
-        from argusprowl.constants.lifecycle import AlertLifecycleState
 
         knowledge = FakeKnowledgeService()
         registry = FakeMappingRegistry()
@@ -597,7 +591,7 @@ class TestAlertImmutability:
         registry = FakeMappingRegistry()
         service = AttckReplayService(knowledge, registry)
 
-        incident_id = uuid4()
+        uuid4()
         alert = make_alert()
         # Note: Alert is frozen, so we can't modify incident_id after creation
         # This test verifies the replay doesn't attempt to change it
@@ -1032,7 +1026,6 @@ class TestSecurityBoundary:
 
     def test_replay_does_not_change_lifecycle(self) -> None:
         """Replay does not change lifecycle state."""
-        from argusprowl.constants.lifecycle import AlertLifecycleState
 
         knowledge = FakeKnowledgeService()
         registry = FakeMappingRegistry()

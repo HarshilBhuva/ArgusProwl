@@ -3,13 +3,14 @@
 Reads Zeek log files for replay through the detection pipeline.
 """
 
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
 
+from argusprowl.collectors.zeek.parser import ZeekConnLogParser
 from argusprowl.constants.log_names import LogName
 from argusprowl.logging.logger_factory import LoggerFactory
 from argusprowl.models.normalized_event import NormalizedEvent
-from argusprowl.collectors.zeek.parser import ZeekConnLogParser
 
 
 class ReplayReader:
@@ -52,7 +53,7 @@ class ReplayReader:
         self._parse_errors = 0
         self._events_yielded = 0
 
-        with open(self._log_path, "r", encoding="utf-8") as f:
+        with open(self._log_path, encoding="utf-8") as f:
             for line in f:
                 line = line.strip()
                 if not line or line.startswith("#"):

@@ -3,9 +3,7 @@
 Provides plugin-like registration and management of threat detectors.
 """
 
-from typing import Any
 
-from argusprowl.detection.base_detector import BaseDetector
 from argusprowl.detection.detectors.tls_c2_detector import TLSC2Detector
 from argusprowl.interfaces.detector import Detector
 

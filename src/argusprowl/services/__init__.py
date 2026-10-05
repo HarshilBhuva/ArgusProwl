@@ -1,11 +1,15 @@
 """Application services subsystem."""
 
+from argusprowl.services.alert_search_service import (
+    AlertSearchResult,
+    AlertSearchService,
+    AlertSearchStatus,
+)
 from argusprowl.services.health_service import HealthService
-from argusprowl.services.alert_search_service import AlertSearchService, AlertSearchResult, AlertSearchStatus
 
 __all__ = [
-    "HealthService",
-    "AlertSearchService",
     "AlertSearchResult",
+    "AlertSearchService",
     "AlertSearchStatus",
+    "HealthService",
 ]

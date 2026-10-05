@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import os
-import tempfile
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
@@ -12,10 +11,9 @@ from unittest.mock import patch
 import pytest
 
 from argusprowl.attck.knowledge_service import AttckKnowledgeService
-from argusprowl.attck.models import AttckSnapshotMetadata, AttckTechnique, AttckTactic
+from argusprowl.attck.models import AttckSnapshotMetadata, AttckTactic, AttckTechnique
 from argusprowl.constants.attck import AttckKnowledgeStatus
 from argusprowl.exceptions.exceptions import ValidationError
-
 
 # ── Fixtures ─────────────────────────────────────────────────────────
 
@@ -1338,7 +1336,7 @@ class TestReplacementFailure:
         assert svc.get_version() == "13.0"
 
         # Try to import invalid data - should fail without touching current
-        bundle2 = _minimal_bundle(
+        _minimal_bundle(
             techniques=[_technique(technique_id="T1071")],
             version="14.0",
         )

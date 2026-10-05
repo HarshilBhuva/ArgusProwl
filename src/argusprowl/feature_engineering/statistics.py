@@ -4,7 +4,7 @@ Provides common statistical functions for feature engineering.
 """
 
 import math
-from typing import Sequence
+from collections.abc import Sequence
 
 
 def calculate_mean(values: Sequence[float]) -> float:
@@ -70,8 +70,8 @@ def calculate_percentile(values: Sequence[float], percentile: float) -> float:
 
     sorted_values = sorted(values)
     index = (percentile / 100.0) * (len(sorted_values) - 1)
-    lower_index = int(math.floor(index))
-    upper_index = int(math.ceil(index))
+    lower_index = math.floor(index)
+    upper_index = math.ceil(index)
 
     if lower_index == upper_index:
         return sorted_values[lower_index]

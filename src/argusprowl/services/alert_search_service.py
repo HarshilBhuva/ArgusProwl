@@ -13,10 +13,10 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-from dataclasses import asdict, dataclass, fields, replace
-from enum import Enum
-from typing import TYPE_CHECKING, Any, Mapping
-from uuid import UUID
+from collections.abc import Mapping
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import TYPE_CHECKING, Any
 
 from argusprowl.attck.mapping_registry import MappingType
 from argusprowl.constants.lifecycle import AlertLifecycleState
@@ -39,7 +39,7 @@ _OBSERVABLE_MAPPING_TYPES = frozenset({MappingType.DIRECT, MappingType.SUPPORTED
 logger = logging.getLogger(__name__)
 
 
-class AlertSearchStatus(str, Enum):
+class AlertSearchStatus(StrEnum):
     """Status of an alert search operation."""
 
     AVAILABLE = "AVAILABLE"

@@ -7,7 +7,7 @@ Covers:
 - Backward compatibility with legacy alerts
 """
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from uuid import uuid4
 
 import pytest
@@ -15,11 +15,10 @@ import pytest
 from argusprowl.constants.lifecycle import AlertLifecycleState
 from argusprowl.constants.priority import AlertPriority
 from argusprowl.constants.severity import Severity
-from argusprowl.deduplication import AlertDeduplicationEngine, AlertFingerprint, FingerprintConfig
+from argusprowl.deduplication import AlertFingerprint, FingerprintConfig
 from argusprowl.lifecycle import filter_alerts, sort_alerts
 from argusprowl.lifecycle.transition import transition_lifecycle
 from argusprowl.models.alert import Alert
-
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -48,7 +47,6 @@ def base_alert() -> Alert:
 @pytest.fixture
 def alert_collection(base_alert: Alert) -> list[Alert]:
     """Create a collection of alerts with varying properties."""
-    base = base_alert
     return [
         Alert(
             title="Critical Alert",
@@ -519,10 +517,7 @@ class TestSortAlerts:
 def _get_sort_key(alert: Alert) -> tuple:
     """Helper to get the sort key for an alert (for testing)."""
     priority_order = 0
-    if alert.priority is not None:
-        priority_order = alert.priority.order
-    else:
-        priority_order = -1
+    priority_order = alert.priority.order if alert.priority is not None else -1
 
     return (
         -priority_order,

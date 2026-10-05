@@ -7,20 +7,10 @@ and state bounds according to Phase 4.5B specifications.
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
-from uuid import uuid4
 
-import pytest
-
-from argusprowl.core.application import Application
-from argusprowl.decision_engine.decision_engine import DecisionEngine
-from argusprowl.deduplication.engine import AlertDeduplicationEngine
 from argusprowl.detection.detectors.beaconing_detector import BeaconingDetector
-from argusprowl.models.detection_result import DetectionResult
 from argusprowl.models.normalized_event import NormalizedEvent
-from argusprowl.replay.replay_engine import ReplayEngine
 from argusprowl.temporal.engine import TemporalEngine
-from argusprowl.temporal.periodicity import calculate_periodicity_score
 
 
 def _make_event(
@@ -38,7 +28,7 @@ def _make_event(
     attrs = {"direction": "outbound"}
     if attributes:
         attrs.update(attributes)
-    
+
     kwargs = {
         "source_type": "sysmon",
         "event_type": "network_connection",
@@ -55,7 +45,7 @@ def _make_event(
         kwargs["source_record_id"] = source_record_id
     if event_id:
         kwargs["event_id"] = event_id
-        
+
     return NormalizedEvent(**kwargs)
 
 
@@ -299,7 +289,7 @@ class TestPhase45bAcceptance:
     def test_12_host_boundaries_preserved(self) -> None:
         """12. Host A observations do not mix with Host B observations."""
         engine = TemporalEngine()
-        detector = BeaconingDetector(temporal_engine=engine)
+        BeaconingDetector(temporal_engine=engine)
         base = datetime(2026, 8, 31, 12, 0, 0, tzinfo=UTC)
 
         # Host A events every 60s
@@ -337,7 +327,7 @@ class TestPhase45bAcceptance:
 
         # Fetch key from engine's internal bucket directly to check count = 1
         with engine._lock:
-            bucket = list(engine._buckets.values())[0]
+            bucket = next(iter(engine._buckets.values()))
             assert len(bucket) == 1
 
     def test_14_legitimate_distinct_events_counted(self) -> None:
@@ -368,7 +358,7 @@ class TestPhase45bAcceptance:
         engine.observe(_make_event(timestamp=base + timedelta(seconds=500)))
 
         with engine._lock:
-            bucket = list(engine._buckets.values())[0]
+            bucket = next(iter(engine._buckets.values()))
             assert len(bucket) == 1  # 10 old observations evicted from window
 
     def test_16_score_contributions_explainable(self) -> None:

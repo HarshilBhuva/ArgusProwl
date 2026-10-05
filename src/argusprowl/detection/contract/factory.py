@@ -170,6 +170,6 @@ def rule_from_dict(data: dict[str, Any]) -> DetectionRule:
 
 
 __all__: Final[list[str]] = [
-    "rule_from_dict",
     "_parse_conditions",
+    "rule_from_dict",
 ]

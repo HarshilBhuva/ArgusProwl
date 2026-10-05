@@ -49,7 +49,7 @@ class AttckInvestigationContextService:
 
     def aggregate(
         self,
-        alerts: tuple["Alert", ...],
+        alerts: tuple[Alert, ...],
     ) -> tuple[AttckTechniqueSummary, ...]:
         """Aggregate ATT&CK observations from alerts into technique summaries.
 
@@ -97,7 +97,7 @@ class AttckInvestigationContextService:
 
     def _process_alert(
         self,
-        alert: "Alert",
+        alert: Alert,
         aggregated: dict[tuple[str, str, str], dict],
     ) -> None:
         """Process a single alert's ATT&CK observations.

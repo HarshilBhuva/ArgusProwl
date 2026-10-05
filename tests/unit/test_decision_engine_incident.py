@@ -10,7 +10,6 @@ from argusprowl.decision_engine.decision_engine import DecisionEngine
 from argusprowl.incident.incident_service import IncidentService
 from argusprowl.models.context import ContextualAssessment, EntityContext
 from argusprowl.models.detection_result import DetectionResult
-from argusprowl.deduplication.fingerprint import AlertFingerprint, FingerprintConfig
 
 
 @pytest.fixture

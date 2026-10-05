@@ -1,12 +1,14 @@
 """Tests for HealthService and Application."""
-import sys
 import socket
+import sys
 from pathlib import Path
+
 sys.path.append(str(Path(__file__).parent.parent))
 from argusprowl.config.config_manager import ConfigManager
 from argusprowl.core.application import Application
 from argusprowl.models.system_status import HealthStatus
 from argusprowl.services.health_service import HealthService
+
 
 def _free_port() -> int:
     """Return a randomly available TCP port."""

@@ -5,7 +5,6 @@ Covers legacy behaviour preservation, contextual behaviour, critical scenarios,
 and regression guards.
 """
 
-from datetime import UTC, datetime
 from uuid import uuid4
 
 import pytest
@@ -20,7 +19,6 @@ from argusprowl.models.context import (
     FusionEvidence,
 )
 from argusprowl.models.detection_result import DetectionResult
-
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -706,10 +704,10 @@ class TestAlertContract:
             investigation_pivots=("Check DNS logs",),
             entity_context={"host": "ws01", "process_name": "svchost.exe"},
         )
-        
+
         serialized = original.to_dict()
         restored = Alert.from_dict(serialized)
-        
+
         assert restored.alert_id == original.alert_id
         assert restored.title == original.title
         assert restored.severity == original.severity

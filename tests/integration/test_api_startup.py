@@ -16,16 +16,16 @@ import logging
 import tomllib
 from pathlib import Path
 from threading import Event
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from unittest.mock import MagicMock, patch, AsyncMock
 
+from argusprowl.config.config_loader import ConfigLoader
 from argusprowl.core import application as application_mod
 from argusprowl.core.application import Application
 from argusprowl.exceptions.exceptions import LifecycleError
 from argusprowl.models.api_config import ApiConfig
 from argusprowl.models.configuration import AppConfiguration
-from argusprowl.config.config_loader import ConfigLoader
 
 
 def _normalize_dependency_name(name: str) -> str:
@@ -220,10 +220,9 @@ def test_application_api_startup_timeout_not_reported_as_success(temp_dir, caplo
         patch("argusprowl.api.app.create_api_app", return_value=MagicMock()),
         patch("asyncio.run", side_effect=_fake_asyncio_run),
         patch.object(application_mod, "Event", return_value=mock_event),
-        caplog.at_level(logging.INFO),
+        caplog.at_level(logging.INFO),pytest.raises(LifecycleError) as exc_info
     ):
-        with pytest.raises(LifecycleError) as exc_info:
-            app_instance._start_api_server()
+        app_instance._start_api_server()
 
     message = str(exc_info.value).lower()
     assert "timeout" in message or "timed out" in message

@@ -10,6 +10,7 @@ dataclass suitable for serialization or health reporting.
 import time
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from typing import ClassVar
 
 from argusprowl.metrics.metrics import Counter, Gauge, Histogram
 
@@ -64,7 +65,7 @@ class CollectorMetrics:
     """
 
     # Histogram bucket boundaries for collect() call durations (seconds).
-    _DURATION_BUCKETS: list[float] = [
+    _DURATION_BUCKETS: ClassVar[list[float]] = [
         0.0005, 0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 5.0, 10.0,
     ]
 

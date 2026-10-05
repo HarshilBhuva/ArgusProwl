@@ -27,19 +27,14 @@ from __future__ import annotations
 
 import re
 from typing import Any, Final
-from uuid import UUID
 
-from argusprowl.constants.severity import Severity
 from argusprowl.detection.contract.conditions import Condition
 from argusprowl.detection.contract.logical import LogicalExpression, LogicOperator
 from argusprowl.detection.contract.operators import (
-    DEFAULT_MISSING_FIELD_POLICY,
     MissingFieldPolicy,
     Operator,
 )
-from argusprowl.models.detection_result import DetectionResult
 from argusprowl.models.normalized_event import NormalizedEvent
-
 
 # Regex to parse field references like "attributes[\"QueryName\"]" or "fileinfo.filename"
 _FIELD_REF_RE: Final[re.Pattern[str]] = re.compile(
@@ -130,7 +125,7 @@ class ConditionEvaluator:
             evidence = self._build_evidence(condition, field_value, matched)
             return matched, evidence
 
-        except (TypeError, ValueError) as exc:
+        except (TypeError, ValueError):
             # Deterministic failure on type errors or invalid operations
             return False, []
 

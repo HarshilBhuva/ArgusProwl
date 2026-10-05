@@ -16,13 +16,13 @@ from collections import OrderedDict
 from datetime import timedelta
 from pathlib import Path
 from threading import Lock
-from typing import Any
+from typing import Any, ClassVar
 from uuid import UUID
 
+from argusprowl.constants.severity import Severity
 from argusprowl.exceptions.exceptions import DetectionError
 from argusprowl.models.detection_result import DetectionResult
 from argusprowl.models.normalized_event import NormalizedEvent
-from argusprowl.constants.severity import Severity
 
 
 class CrossDetectorCorrelator:
@@ -36,7 +36,7 @@ class CrossDetectorCorrelator:
     """
 
     # Valid grouping fields that can be extracted from NormalizedEvent
-    VALID_GROUP_BY_FIELDS: set[str] = {
+    VALID_GROUP_BY_FIELDS: ClassVar[set[str]] = {
         "src_ip",
         "dst_ip",
         "hostname",
@@ -288,7 +288,7 @@ class CrossDetectorCorrelator:
 
         # Remove matching entries from the state's entry list
         entries = self._state[group_key]
-        original_len = len(entries)
+        len(entries)
         remaining = [e for e in entries if e[2] not in completed_ids]
 
         if remaining:
@@ -311,7 +311,7 @@ class CrossDetectorCorrelator:
             DetectionResult if a correlation completed, None otherwise.
         """
         group_key = self._build_group_key(event)
-        entries = self._state.get(group_key, [])
+        self._state.get(group_key, [])
 
         # Find the most recent DetectionResult that matches the last step
         last_rule_id = self._sequence[-1]
@@ -467,7 +467,7 @@ class CrossDetectorCorrelator:
 
         # Add group fields to evidence
         group_key = self._build_group_key(event)
-        for field_name, field_value in zip(self._group_by, group_key):
+        for field_name, field_value in zip(self._group_by, group_key, strict=False):
             evidence.append(
                 {
                     "field": field_name,

@@ -10,9 +10,9 @@ import sys
 import time
 
 import argusprowl
+from argusprowl.config.config_manager import ConfigManager
 from argusprowl.constants.exit_codes import ExitCode
 from argusprowl.constants.paths import ProjectPath
-from argusprowl.config.config_manager import ConfigManager
 from argusprowl.core.application import Application
 from argusprowl.exceptions.exceptions import ThreatHunterError
 
@@ -172,7 +172,7 @@ def main() -> int:
 
             alerts = replay_engine.run_with_callbacks(on_detection=on_detection)
 
-            print(f"\n[+] Replay complete.")
+            print("\n[+] Replay complete.")
             print(f"[+] Events processed: {replay_engine.events_processed}")
             print(f"[+] Detections found: {replay_engine.alerts_generated}")
             print(f"[+] Alerts generated: {len(alerts)}\n")

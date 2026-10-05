@@ -10,11 +10,9 @@ from __future__ import annotations
 
 from collections import OrderedDict
 from datetime import UTC, datetime, timedelta
-from threading import Lock
-from typing import Any, Iterator
-
 from hashlib import sha256
-from typing import TYPE_CHECKING
+from threading import Lock
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from argusprowl.metrics.collector import MetricsCollector
@@ -29,9 +27,9 @@ from argusprowl.behavior.baseline_evidence import (
     BaselineReasonCode,
 )
 from argusprowl.behavior.bounded_value_set import BoundedValueSet
+from argusprowl.behavior.entity_behavior_persistence import EntityBehaviorPersistence
 from argusprowl.behavior.entity_behavior_profile import EntityBehaviorProfile, ProfileMaturity
 from argusprowl.behavior.entity_behavior_summary import EntityBehaviorSummary
-from argusprowl.behavior.entity_behavior_persistence import EntityBehaviorPersistence
 
 
 class EntityBehaviorService:
@@ -1261,11 +1259,10 @@ class EntityBehaviorService:
             ProfileMaturity.MATURE.value,
             ProfileMaturity.STALE.value,
         }
-        if maturity_filter is not None:
-            if maturity_filter not in valid_maturities:
-                raise ValueError(
-                    f"maturity_filter must be one of: {sorted(valid_maturities)}"
-                )
+        if maturity_filter is not None and maturity_filter not in valid_maturities:
+            raise ValueError(
+                f"maturity_filter must be one of: {sorted(valid_maturities)}"
+            )
 
         results: list[dict] = []
         with self._lock:

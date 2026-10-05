@@ -1,12 +1,15 @@
 """Tests for EntityBehaviorDetector."""
 
 from datetime import UTC, datetime, timedelta
-from uuid import uuid4
 
 import pytest
 
-from argusprowl.behavior.entity_behavior_detector import EntityBehaviorDetector, VALID_DIMENSION_FIELDS, VALID_ENTITY_TYPES
-from argusprowl.behavior.entity_behavior_profile import EntityBehaviorProfile, ProfileMaturity
+from argusprowl.behavior.entity_behavior_detector import (
+    VALID_DIMENSION_FIELDS,
+    VALID_ENTITY_TYPES,
+    EntityBehaviorDetector,
+)
+from argusprowl.behavior.entity_behavior_profile import ProfileMaturity
 from argusprowl.behavior.entity_behavior_service import EntityBehaviorService
 from argusprowl.constants.severity import Severity
 from argusprowl.models.detection_result import DetectionResult
@@ -1639,7 +1642,6 @@ class TestEntityBehaviorDetectorEvidenceContract:
 
     def test_replay_live_parity(self) -> None:
         """Test that replay and live detection produce identical evidence."""
-        from datetime import datetime
 
         service_live = EntityBehaviorService(rare_threshold=3, rare_min_observations=1)
         service_replay = EntityBehaviorService(rare_threshold=3, rare_min_observations=1)
@@ -1676,7 +1678,7 @@ class TestEntityBehaviorDetectorEvidenceContract:
 
             # Evidence structure should match
             assert len(result_live.evidence) == len(result_replay.evidence)
-            for live_e, replay_e in zip(result_live.evidence, result_replay.evidence):
+            for live_e, replay_e in zip(result_live.evidence, result_replay.evidence, strict=False):
                 assert live_e["field"] == replay_e["field"]
                 assert live_e["observed"] == replay_e["observed"]
                 assert live_e["condition"] == replay_e["condition"]
@@ -1700,7 +1702,7 @@ class TestEntityBehaviorDetectorMetrics:
 
         collector = MetricsCollector()
         service = EntityBehaviorService()
-        detector = EntityBehaviorDetector(
+        EntityBehaviorDetector(
             name="metrics_test",
             entity_type="hostname",
             dimension_field="process_name",

@@ -11,7 +11,7 @@ Covers:
 from __future__ import annotations
 
 import os
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -29,7 +29,7 @@ def _sample_health_status() -> SystemStatus:
         status=HealthStatus.HEALTHY,
         version="0.1.0",
         uptime_seconds=123.45,
-        checked_at=datetime.now(timezone.utc),
+        checked_at=datetime.now(UTC),
         components=(
             ComponentHealth(name="config", status=HealthStatus.HEALTHY, message="OK"),
             ComponentHealth(name="logging", status=HealthStatus.HEALTHY, message="OK"),

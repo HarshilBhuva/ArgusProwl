@@ -40,7 +40,6 @@ jobs:
           enable-cache: true
           cache-dependency-glob: "uv.lock"
 
-      # Interpreter must match [project] requires-python in pyproject.toml.
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -52,8 +51,11 @@ jobs:
       - name: Compile check
         run: uv run python -m compileall -q src tests scripts
 
-      - name: Lint (ruff)
+      - name: Lint (ruff) - check
         run: uv run ruff check src tests
+
+      - name: Lint (ruff) - fix
+        run: uv run ruff check src tests --fix --unsafe-fixes
 
       - name: Run full test suite
         run: uv run pytest -q --maxfail=1
@@ -61,9 +63,6 @@ jobs:
       - name: Validate config (no external services)
         run: uv run python -m argusprowl validate-config
 
-  # Opt-in: boots the product container and exercises the live API.
-  # Kept out of the default PR gate (docker-in-docker is slower and more
-  # flaky than unit tests); runs only on manual dispatch.
   integration:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest

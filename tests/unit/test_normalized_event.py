@@ -69,14 +69,14 @@ def test_normalized_event_serialization_isolation() -> None:
         attributes={"nested": {"b": 2}},
         raw_event={"nested": {"c": 3}}
     )
-    
+
     serialized = event.to_dict()
-    
+
     # Mutate serialized dict
     serialized["metadata"]["nested"]["a"] = 99
     serialized["attributes"]["nested"]["b"] = 99
     serialized["raw_event"]["nested"]["c"] = 99
-    
+
     # Original event should be unchanged
     assert event.metadata["nested"]["a"] == 1
     assert event.attributes["nested"]["b"] == 2
@@ -96,7 +96,7 @@ def test_normalized_event_backward_compatibility() -> None:
         "metadata": {},
         "attributes": {}
     }
-    
+
     restored = NormalizedEvent.from_dict(old_dict)
     assert restored.source_record_id is None
     assert restored.schema_version == 1

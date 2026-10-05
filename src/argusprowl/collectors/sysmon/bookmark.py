@@ -1,5 +1,6 @@
 """Atomic persisted record-ID checkpoint for Sysmon collection."""
 
+import contextlib
 import json
 import threading
 from pathlib import Path
@@ -30,8 +31,5 @@ class SysmonBookmarkStore:
             temporary.replace(self._path)
 
     def clear(self) -> None:
-        with self._lock:
-            try:
-                self._path.unlink()
-            except FileNotFoundError:
-                pass
+        with self._lock, contextlib.suppress(FileNotFoundError):
+            self._path.unlink()

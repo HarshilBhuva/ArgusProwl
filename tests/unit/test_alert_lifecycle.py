@@ -21,7 +21,6 @@ from argusprowl.deduplication import AlertDeduplicationEngine, AlertFingerprint,
 from argusprowl.lifecycle.transition import transition_lifecycle
 from argusprowl.models.alert import Alert
 
-
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------

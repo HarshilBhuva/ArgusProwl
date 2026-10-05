@@ -7,7 +7,7 @@ exhibits periodic patterns characteristic of beaconing.
 from __future__ import annotations
 
 import math
-from typing import Sequence
+from collections.abc import Sequence
 
 
 def calculate_mean(values: Sequence[float]) -> float:

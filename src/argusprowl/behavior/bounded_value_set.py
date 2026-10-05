@@ -24,9 +24,9 @@ acceptable because:
 from __future__ import annotations
 
 from collections import OrderedDict
+from collections.abc import Iterator
 from hashlib import sha256
 from threading import Lock
-from typing import Iterator
 
 
 class BoundedValueSet:

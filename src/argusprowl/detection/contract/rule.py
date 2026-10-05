@@ -265,9 +265,9 @@ def validate_rule(rule: DetectionRule) -> list[str]:
 
 
 __all__: Final[list[str]] = [
+    "RULE_ID_PREFIX",
     "DetectionRule",
     "RuleApplicability",
     "TemporalSpec",
     "validate_rule",
-    "RULE_ID_PREFIX",
 ]

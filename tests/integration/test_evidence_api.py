@@ -1,7 +1,7 @@
 """Tests for TelemetryEvidence API (Phase 7.8)."""
 
 import uuid
-from datetime import datetime, UTC
+from datetime import UTC, datetime
 from unittest.mock import MagicMock
 
 import pytest
@@ -12,10 +12,10 @@ from argusprowl.dependency_injection.container import ServiceContainer
 from argusprowl.lifecycle.queue import AlertQueue
 from argusprowl.models.normalized_event import NormalizedEvent
 from argusprowl.services.telemetry_evidence_service import (
-    TelemetryEvidenceService,
+    PROVENANCE_OBSERVED_CONTEXT,
     EvidenceRecord,
     EvidenceSearchResult,
-    PROVENANCE_OBSERVED_CONTEXT,
+    TelemetryEvidenceService,
 )
 
 
@@ -193,9 +193,8 @@ class TestTelemetryEvidenceApi:
         self, api_client: TestClient, evidence_service: MagicMock
     ) -> None:
         """Alert detail includes per-event contributing status."""
-        from argusprowl.models.alert import Alert
         from argusprowl.constants.severity import Severity
-        from argusprowl.constants.lifecycle import AlertLifecycleState
+        from argusprowl.models.alert import Alert
 
         alert = Alert(
             alert_id=uuid.uuid4(),
@@ -221,10 +220,9 @@ class TestTelemetryEvidenceApi:
         self, api_client: TestClient, evidence_service: MagicMock
     ) -> None:
         """Alert detail shows EVICTED status for evicted contributing events."""
-        from argusprowl.models.alert import Alert
         from argusprowl.constants.severity import Severity
-        from argusprowl.constants.lifecycle import AlertLifecycleState
         from argusprowl.lifecycle.queue import AlertQueue
+        from argusprowl.models.alert import Alert
 
         event_id = uuid.uuid4()
         alert = Alert(
@@ -252,10 +250,9 @@ class TestTelemetryEvidenceApi:
         self, api_client: TestClient, evidence_service: MagicMock
     ) -> None:
         """Alert detail shows AVAILABLE status for retained contributing events."""
-        from argusprowl.models.alert import Alert
         from argusprowl.constants.severity import Severity
-        from argusprowl.constants.lifecycle import AlertLifecycleState
         from argusprowl.lifecycle.queue import AlertQueue
+        from argusprowl.models.alert import Alert
 
         event_id = uuid.uuid4()
         alert = Alert(

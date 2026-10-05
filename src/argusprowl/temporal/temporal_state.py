@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections import deque
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from threading import Lock
 from typing import Any
 from uuid import UUID
@@ -112,10 +112,7 @@ class TemporalBucket:
         Assumes caller holds ``self.lock``.
         """
         incoming = observation.identity_keys()
-        for existing in self.observations:
-            if incoming & existing.identity_keys():
-                return True
-        return False
+        return any(incoming & existing.identity_keys() for existing in self.observations)
 
     def _calculate_intervals_unlocked(self) -> list[float]:
         """Calculate intervals between consecutive observations in seconds.

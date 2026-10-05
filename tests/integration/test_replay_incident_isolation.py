@@ -14,17 +14,13 @@ Covers:
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from uuid import uuid4
-
-import pytest
 
 from argusprowl.constants.severity import Severity
 from argusprowl.correlation.entity_correlation_service import EntityCorrelationService
 from argusprowl.decision_engine.decision_engine import DecisionEngine
 from argusprowl.detection.detectors.beaconing_detector import BeaconingDetector
 from argusprowl.incident.incident_service import IncidentService
-from argusprowl.intelligence.fusion import EvidenceFusionEngine
 from argusprowl.intelligence.prevalence import EnvironmentPrevalenceTracker
 from argusprowl.intelligence.service import ContextualIntelligenceService
 from argusprowl.intelligence.threat_intel import (
@@ -36,15 +32,12 @@ from argusprowl.models.alert import Alert
 from argusprowl.models.context import (
     ContextualAssessment,
     EntityContext,
-    EvidenceType,
     FusionEvidence,
-    PrevalenceResult,
 )
 from argusprowl.models.detection_result import DetectionResult
 from argusprowl.models.normalized_event import NormalizedEvent
 from argusprowl.replay.replay_engine import ReplayEngine
 from argusprowl.temporal.engine import TemporalEngine
-
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -235,7 +228,7 @@ class TestReplayCreatesIsolatedIncidents:
         incident_service = IncidentService()
         entity_correlation_service = EntityCorrelationService()
 
-        engine, alerts = _build_replay_pipeline_with_incidents(
+        _engine, alerts = _build_replay_pipeline_with_incidents(
             events,
             incident_service=incident_service,
             entity_correlation_service=entity_correlation_service,
@@ -287,7 +280,7 @@ class TestLiveStateUnaffected:
         """Live IncidentService should remain unchanged after replay."""
         # Create live incident service with known state
         live_incident_service = IncidentService()
-        live_entity_correlation = EntityCorrelationService()
+        EntityCorrelationService()
 
         # Pre-populate live service with an incident
         live_alert = Alert(
@@ -518,7 +511,7 @@ class TestEntityCorrelationDuringReplay:
         incident_service = IncidentService()
         entity_correlation_service = EntityCorrelationService()
 
-        _, alerts = _build_replay_pipeline_with_incidents(
+        _, _alerts = _build_replay_pipeline_with_incidents(
             events,
             incident_service=incident_service,
             entity_correlation_service=entity_correlation_service,
@@ -566,7 +559,7 @@ class TestSemanticReplayEquivalence:
         )
 
         # Compare semantic fields (ignoring nondeterministic IDs)
-        for alert1, alert2 in zip(run1_alerts, run2_alerts):
+        for alert1, alert2 in zip(run1_alerts, run2_alerts, strict=False):
             normalized1 = _normalize_alert_for_comparison(alert1)
             normalized2 = _normalize_alert_for_comparison(alert2)
 
@@ -624,7 +617,7 @@ class TestSemanticReplayEquivalence:
         )
 
         # But semantic fields should match
-        for alert1, alert2 in zip(run1_alerts, run2_alerts):
+        for alert1, alert2 in zip(run1_alerts, run2_alerts, strict=False):
             assert alert1.severity == alert2.severity
             assert alert1.priority == alert2.priority
 
@@ -877,11 +870,11 @@ class TestBackwardCompatibility:
         # This test simply verifies that the existing test_replay.py tests
         # would still pass by running a subset of the same logic
         import tempfile
+
         from argusprowl.detection.detection_manager import DetectionManager
         from argusprowl.detection.detector_registry import DetectorRegistry
         from argusprowl.detection.detectors.port_scan import PortScanDetector
         from argusprowl.feature_engineering.feature_extractor import FeatureExtractor
-        from argusprowl.replay.replay_reader import ReplayReader
 
         # Create sample log
         log_content = """#separator \\x09
@@ -913,7 +906,7 @@ class TestBackwardCompatibility:
                 callback_events.append(("event", event.attributes["uid"]))
 
             engine2 = ReplayEngine(log_path=log_path)
-            alerts2 = engine2.run_with_callbacks(on_event=on_event)
+            engine2.run_with_callbacks(on_event=on_event)
             assert len(callback_events) == 3
             assert all(e[0] == "event" for e in callback_events)
 

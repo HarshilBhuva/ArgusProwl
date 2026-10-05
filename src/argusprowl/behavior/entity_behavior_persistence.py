@@ -13,16 +13,15 @@ Design constraints:
 
 from __future__ import annotations
 
-import json
+import contextlib
 import logging
 import sqlite3
 import threading
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from argusprowl.behavior.entity_behavior_profile import EntityBehaviorProfile, ProfileMaturity
-from argusprowl.behavior.bounded_value_set import BoundedValueSet
 
 logger = logging.getLogger(__name__)
 
@@ -327,14 +326,12 @@ class EntityBehaviorPersistence:
         """Close the database connection."""
         with self._lock:
             if self._connection is not None:
-                try:
+                with contextlib.suppress(sqlite3.Error):
                     self._connection.close()
-                except sqlite3.Error:
-                    pass
                 self._connection = None
                 self._initialized = False
 
-    def __enter__(self) -> "EntityBehaviorPersistence":
+    def __enter__(self) -> EntityBehaviorPersistence:
         self.initialize()
         return self
 

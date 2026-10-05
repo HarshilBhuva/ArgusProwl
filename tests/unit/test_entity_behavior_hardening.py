@@ -3,18 +3,15 @@
 from __future__ import annotations
 
 import threading
-import time
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
-from uuid import UUID
 
 import pytest
 import yaml
 
 from argusprowl.behavior.bounded_value_set import BoundedValueSet
 from argusprowl.behavior.entity_behavior_detector import EntityBehaviorDetector
-from argusprowl.behavior.entity_behavior_service import EntityBehaviorService
 from argusprowl.behavior.entity_behavior_profile import ProfileMaturity
+from argusprowl.behavior.entity_behavior_service import EntityBehaviorService
 from argusprowl.constants.severity import Severity
 from argusprowl.decision_engine.decision_engine import DecisionEngine
 from argusprowl.detection.detection_manager import DetectionManager
@@ -481,7 +478,7 @@ class TestConfigurationValidation:
         (tmp_path / "invalid.yaml").write_text(yaml.dump(rule_data))
         loader = RuleLoader(rules_dir=tmp_path)
         rules = loader.load_rules()
-        with pytest.raises(DetectionError, match="Invalid entity.type"):
+        with pytest.raises(DetectionError, match=r"Invalid entity\.type"):
             loader.create_detector(rules[0])
 
     def test_invalid_dimension_field_rejected(self, tmp_path):
@@ -496,7 +493,7 @@ class TestConfigurationValidation:
         (tmp_path / "invalid.yaml").write_text(yaml.dump(rule_data))
         loader = RuleLoader(rules_dir=tmp_path)
         rules = loader.load_rules()
-        with pytest.raises(DetectionError, match="Invalid dimension.field"):
+        with pytest.raises(DetectionError, match=r"Invalid dimension\.field"):
             loader.create_detector(rules[0])
 
     def test_missing_entity_type_rejected(self, tmp_path):
@@ -511,7 +508,7 @@ class TestConfigurationValidation:
         (tmp_path / "invalid.yaml").write_text(yaml.dump(rule_data))
         loader = RuleLoader(rules_dir=tmp_path)
         rules = loader.load_rules()
-        with pytest.raises(DetectionError, match="entity.type must be a non-empty string"):
+        with pytest.raises(DetectionError, match=r"entity\.type must be a non-empty string"):
             loader.create_detector(rules[0])
 
     def test_missing_dimension_field_rejected(self, tmp_path):
@@ -526,7 +523,7 @@ class TestConfigurationValidation:
         (tmp_path / "invalid.yaml").write_text(yaml.dump(rule_data))
         loader = RuleLoader(rules_dir=tmp_path)
         rules = loader.load_rules()
-        with pytest.raises(DetectionError, match="dimension.field must be a non-empty string"):
+        with pytest.raises(DetectionError, match=r"dimension\.field must be a non-empty string"):
             loader.create_detector(rules[0])
 
     def test_zero_max_profiles_rejected(self):

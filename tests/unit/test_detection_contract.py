@@ -10,7 +10,12 @@ from argusprowl.detection.contract.evidence import EvidenceItem, Explanation
 from argusprowl.detection.contract.factory import rule_from_dict
 from argusprowl.detection.contract.logical import LogicalExpression, LogicOperator
 from argusprowl.detection.contract.operators import MissingFieldPolicy, Operator
-from argusprowl.detection.contract.rule import DetectionRule, RuleApplicability, TemporalSpec, validate_rule
+from argusprowl.detection.contract.rule import (
+    DetectionRule,
+    RuleApplicability,
+    TemporalSpec,
+    validate_rule,
+)
 from argusprowl.exceptions.exceptions import ValidationError
 from argusprowl.models.detection_result import DetectionResult
 

@@ -6,19 +6,14 @@ restored on startup without affecting detection decisions.
 
 from __future__ import annotations
 
-import json
 import sqlite3
 import threading
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
-from unittest.mock import patch
-
-import pytest
 
 from argusprowl.behavior.entity_behavior_persistence import EntityBehaviorPersistence
-from argusprowl.behavior.entity_behavior_service import EntityBehaviorService
 from argusprowl.behavior.entity_behavior_profile import EntityBehaviorProfile, ProfileMaturity
-from argusprowl.behavior.baseline import BaselineClassification
+from argusprowl.behavior.entity_behavior_service import EntityBehaviorService
 
 
 class TestEntityBehaviorPersistence:
@@ -173,7 +168,7 @@ class TestEntityBehaviorPersistence:
 
         persistence.save_all(profiles, value_counts)
 
-        loaded_profiles, loaded_counts = persistence.load_profiles()
+        loaded_profiles, _loaded_counts = persistence.load_profiles()
         assert len(loaded_profiles) == 2
         assert "hostname:server01|dimension:process_name" in loaded_profiles
         assert "hostname:server02|dimension:process_name" in loaded_profiles
@@ -263,7 +258,7 @@ class TestEntityBehaviorServiceWithPersistence:
         service.persist_state()
 
         # Verify persisted
-        loaded_profiles, loaded_counts = persistence.load_profiles()
+        loaded_profiles, _loaded_counts = persistence.load_profiles()
         assert len(loaded_profiles) == 1
 
     def test_persist_state_disabled(self, tmp_path: Path) -> None:
@@ -316,10 +311,11 @@ class TestPersistenceDecisionNeutrality:
 
     def test_severity_unchanged_with_persistence(self, tmp_path: Path) -> None:
         """Severity is unchanged when persistence is enabled."""
+        from uuid import uuid4
+
+        from argusprowl.constants.severity import Severity
         from argusprowl.decision_engine.decision_engine import DecisionEngine
         from argusprowl.models.detection_result import DetectionResult
-        from argusprowl.constants.severity import Severity
-        from uuid import uuid4
 
         db_path = tmp_path / "test.db"
         persistence = EntityBehaviorPersistence(db_path=db_path)
@@ -350,11 +346,12 @@ class TestPersistenceDecisionNeutrality:
 
     def test_priority_unchanged_with_persistence(self, tmp_path: Path) -> None:
         """Priority is unchanged when persistence is enabled."""
+        from uuid import uuid4
+
+        from argusprowl.constants.priority import AlertPriority
+        from argusprowl.constants.severity import Severity
         from argusprowl.decision_engine.decision_engine import DecisionEngine
         from argusprowl.models.detection_result import DetectionResult
-        from argusprowl.constants.severity import Severity
-        from argusprowl.constants.priority import AlertPriority
-        from uuid import uuid4
 
         db_path = tmp_path / "test.db"
         persistence = EntityBehaviorPersistence(db_path=db_path)
@@ -385,10 +382,11 @@ class TestPersistenceDecisionNeutrality:
 
     def test_confidence_unchanged_with_persistence(self, tmp_path: Path) -> None:
         """Confidence is unchanged when persistence is enabled."""
+        from uuid import uuid4
+
+        from argusprowl.constants.severity import Severity
         from argusprowl.decision_engine.decision_engine import DecisionEngine
         from argusprowl.models.detection_result import DetectionResult
-        from argusprowl.constants.severity import Severity
-        from uuid import uuid4
 
         db_path = tmp_path / "test.db"
         persistence = EntityBehaviorPersistence(db_path=db_path)
@@ -419,10 +417,11 @@ class TestPersistenceDecisionNeutrality:
 
     def test_fingerprint_unchanged_with_persistence(self, tmp_path: Path) -> None:
         """Fingerprint is unchanged when persistence is enabled."""
+        from uuid import uuid4
+
+        from argusprowl.constants.severity import Severity
         from argusprowl.decision_engine.decision_engine import DecisionEngine
         from argusprowl.models.detection_result import DetectionResult
-        from argusprowl.constants.severity import Severity
-        from uuid import uuid4
 
         db_path = tmp_path / "test.db"
         persistence = EntityBehaviorPersistence(db_path=db_path)
@@ -544,7 +543,6 @@ class TestPersistenceFailureIsolation:
         persistence.initialize()
 
         # Make persistence fail on save
-        original_save = persistence.save_all
         def failing_save(*args, **kwargs):
             raise sqlite3.OperationalError("disk I/O error")
         persistence.save_all = failing_save
@@ -610,7 +608,7 @@ class TestPersistenceBoundedness:
             persistence.save_profile(profile, {"python.exe": 1})
 
         # Load with limit - should only return 5
-        profiles, counts = persistence.load_profiles(max_profiles=5)
+        profiles, _counts = persistence.load_profiles(max_profiles=5)
         assert len(profiles) <= 5
 
     def test_large_value_counts_handled(self, tmp_path: Path) -> None:

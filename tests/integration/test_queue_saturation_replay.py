@@ -15,16 +15,13 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 from uuid import UUID, uuid4
 
-import pytest
-
 from argusprowl.alerting.alert_manager import AlertManager
-from argusprowl.interfaces.alert_provider import AlertProvider
-from argusprowl.deduplication.engine import AlertDeduplicationEngine
-from argusprowl.lifecycle.queue import AlertQueue, AlertQueueFull
-from argusprowl.models.alert import Alert
-from argusprowl.constants.severity import Severity
-from argusprowl.constants.priority import AlertPriority
 from argusprowl.constants.lifecycle import AlertLifecycleState
+from argusprowl.constants.priority import AlertPriority
+from argusprowl.constants.severity import Severity
+from argusprowl.interfaces.alert_provider import AlertProvider
+from argusprowl.lifecycle.queue import AlertQueue
+from argusprowl.models.alert import Alert
 from argusprowl.replay.replay_engine import ReplayEngine
 
 
@@ -203,7 +200,7 @@ class TestReplayIsolation:
         initial_dropped = manager.get_statistics()["queue_dropped"]
 
         replay_engine = ReplayEngine(log_path=log_file)
-        alerts = replay_engine.run()
+        replay_engine.run()
 
         # Live queue and manager stats must remain untouched by replay
         assert len(live_queue) == initial_queue_size

@@ -6,13 +6,9 @@ telemetry -> normalization -> temporal/beaconing detection -> process/network co
 """
 
 from datetime import UTC, datetime, timedelta
-from uuid import uuid4
-
-import pytest
 
 from argusprowl.constants.severity import Severity
 from argusprowl.detection.detectors.beaconing_detector import BeaconingDetector
-from argusprowl.intelligence.fusion import EvidenceFusionEngine
 from argusprowl.intelligence.prevalence import EnvironmentPrevalenceTracker
 from argusprowl.intelligence.service import ContextualIntelligenceService
 from argusprowl.intelligence.threat_intel import (

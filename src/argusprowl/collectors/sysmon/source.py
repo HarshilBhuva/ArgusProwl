@@ -5,7 +5,12 @@ import subprocess
 from collections.abc import Iterable
 from xml.etree import ElementTree as ET
 
-from argusprowl.collectors.sysmon.events import StaleBookmarkError, SysmonEventSource, SysmonRawRecord, SysmonSourceError
+from argusprowl.collectors.sysmon.events import (
+    StaleBookmarkError,
+    SysmonEventSource,
+    SysmonRawRecord,
+    SysmonSourceError,
+)
 
 _NS = "{http://schemas.microsoft.com/win/2004/08/events/event}"
 

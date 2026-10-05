@@ -12,7 +12,6 @@ Phase 5.1.9 Hardening:
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
 from typing import Any
 
 from argusprowl.behavior.baseline_evidence import BaselineEvidence
@@ -174,9 +173,8 @@ class AnalystBehaviorQueryService:
                 entity_type, "entity_type", self._MAX_ENTITY_TYPE_LENGTH
             )
 
-        if maturity is not None:
-            if not isinstance(maturity, ProfileMaturity):
-                raise ValueError("maturity must be a ProfileMaturity enum value.")
+        if maturity is not None and not isinstance(maturity, ProfileMaturity):
+            raise ValueError("maturity must be a ProfileMaturity enum value.")
 
         limit = self._validate_positive_int(limit, "limit")
         bounded_limit = min(limit, self._MAX_ENTITIES)

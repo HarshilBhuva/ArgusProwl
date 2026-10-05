@@ -1,6 +1,5 @@
 """Tests for EntityBehaviorDetector RuleLoader integration."""
 
-import tempfile
 from pathlib import Path
 
 import pytest
@@ -88,7 +87,7 @@ class TestEntityBehaviorRuleLoader:
         rules = loader.load_rules()
 
         # Error raised when creating detector, not loading rule
-        with pytest.raises(DetectionError, match="Invalid entity.type"):
+        with pytest.raises(DetectionError, match=r"Invalid entity\.type"):
             loader.create_detector(rules[0])
 
     def test_invalid_dimension_field(self, tmp_path: Path) -> None:
@@ -113,7 +112,7 @@ class TestEntityBehaviorRuleLoader:
         rules = loader.load_rules()
 
         # Error raised when creating detector, not loading rule
-        with pytest.raises(DetectionError, match="Invalid dimension.field"):
+        with pytest.raises(DetectionError, match=r"Invalid dimension\.field"):
             loader.create_detector(rules[0])
 
     def test_load_valid_rare_rule(self, tmp_path: Path) -> None:
@@ -213,7 +212,7 @@ class TestEntityBehaviorRuleLoader:
         rules = loader.load_rules()
 
         # Error raised when creating detector, not loading rule
-        with pytest.raises(DetectionError, match="rare.threshold must be a positive integer"):
+        with pytest.raises(DetectionError, match=r"rare\.threshold must be a positive integer"):
             loader.create_detector(rules[0])
 
     def test_invalid_min_observations(self, tmp_path: Path) -> None:
@@ -242,7 +241,7 @@ class TestEntityBehaviorRuleLoader:
         rules = loader.load_rules()
 
         # Error raised when creating detector, not loading rule
-        with pytest.raises(DetectionError, match="rare.min_observations must be a positive integer"):
+        with pytest.raises(DetectionError, match=r"rare\.min_observations must be a positive integer"):
             loader.create_detector(rules[0])
 
     def test_missing_entity_type(self, tmp_path: Path) -> None:

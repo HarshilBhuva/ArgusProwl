@@ -17,7 +17,6 @@ from typing import Any, Final
 from uuid import UUID
 
 
-
 @dataclass(frozen=True, slots=True)
 class EvidenceItem:
     """One atomic piece of evidence.

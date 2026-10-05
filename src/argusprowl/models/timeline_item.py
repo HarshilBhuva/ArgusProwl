@@ -8,11 +8,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime
-from enum import Enum
+from enum import StrEnum
 from typing import Any
 
 
-class TimelineItemType(str, Enum):
+class TimelineItemType(StrEnum):
     """Type of a timeline item, corresponding to its evidence source."""
 
     ALERT = "ALERT"

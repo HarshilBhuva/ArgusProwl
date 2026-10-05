@@ -1,10 +1,8 @@
-from datetime import UTC, datetime, timedelta
-from threading import Event, Thread
-
-import pytest
+from threading import Thread
 
 from argusprowl.reliability import (
-    BoundedIngestionBuffer, OverflowPolicy,
+    BoundedIngestionBuffer,
+    OverflowPolicy,
 )
 
 

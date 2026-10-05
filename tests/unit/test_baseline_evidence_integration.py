@@ -18,16 +18,14 @@ import pytest
 
 from argusprowl.alerting.console_provider import ConsoleAlertProvider
 from argusprowl.alerting.json_provider import JsonAlertProvider
-from argusprowl.behavior.baseline import BaselineClassification, BaselineClassificationResult
-from argusprowl.behavior.baseline_evidence import BaselineEvidence, BaselineReasonCode
+from argusprowl.behavior.baseline import BaselineClassification
+from argusprowl.behavior.baseline_evidence import BaselineReasonCode
 from argusprowl.behavior.entity_behavior_service import EntityBehaviorService
-from argusprowl.constants.priority import AlertPriority
 from argusprowl.constants.severity import Severity
 from argusprowl.decision_engine.decision_engine import DecisionEngine
 from argusprowl.models.alert import Alert
 from argusprowl.models.detection_result import DetectionResult
 from argusprowl.models.normalized_event import NormalizedEvent
-
 
 # ── Fixtures ──────────────────────────────────────────────────────────────────
 
@@ -540,7 +538,7 @@ class TestJsonSerialization:
         json_file = tmp_path / "alerts.jsonl"
         assert json_file.exists()
 
-        with open(json_file, "r") as f:
+        with open(json_file) as f:
             data = json.loads(f.readline())
 
         assert "baseline_evidence" in data["metadata"]
@@ -561,7 +559,7 @@ class TestJsonSerialization:
         json_file = tmp_path / "alerts.jsonl"
         assert json_file.exists()
 
-        with open(json_file, "r") as f:
+        with open(json_file) as f:
             data = json.loads(f.readline())
 
         assert "baseline_evidence" not in data["metadata"]
@@ -576,11 +574,11 @@ class TestJsonSerialization:
         provider.send(sample_alert_with_baseline_evidence)
 
         json_file = tmp_path / "alerts.jsonl"
-        with open(json_file, "r") as f:
+        with open(json_file) as f:
             data1 = json.loads(f.readline())
 
         provider.send(sample_alert_with_baseline_evidence)
-        with open(json_file, "r") as f:
+        with open(json_file) as f:
             lines = f.readlines()
             data2 = json.loads(lines[1])
 
@@ -606,7 +604,7 @@ class TestJsonSerialization:
         provider.send(sample_alert_without_baseline_evidence)
 
         json_file = tmp_path / "alerts.jsonl"
-        with open(json_file, "r") as f:
+        with open(json_file) as f:
             data = json.loads(f.readline())
 
         # Should have all standard fields
@@ -1054,7 +1052,7 @@ class TestMissingEvidenceBackwardCompatibility:
         json_file = tmp_path / "alerts.jsonl"
         assert json_file.exists()
 
-        with open(json_file, "r") as f:
+        with open(json_file) as f:
             data = json.loads(f.readline())
 
         assert "baseline_evidence" not in data["metadata"]
@@ -1297,7 +1295,7 @@ class TestSingleObservationSemantics:
         ts = datetime(2026, 9, 4, 10, 0, 0, tzinfo=UTC)
 
         # Record one observation
-        result, profile_before = service.classify_and_record(
+        _result, profile_before = service.classify_and_record(
             entity_type="hostname",
             entity_id="host1",
             dimension="process_name",
@@ -1860,12 +1858,11 @@ class TestErrorObservability:
             service,
             "generate_evidence_for_classification",
             side_effect=RuntimeError("simulated failure"),
-        ):
-            with patch("argusprowl.decision_engine.decision_engine.logger") as mock_logger:
-                engine.process_detection_result(result)
-                mock_logger.warning.assert_called_once()
-                call_args = mock_logger.warning.call_args
-                assert "simulated failure" in str(call_args)
+        ), patch("argusprowl.decision_engine.decision_engine.logger") as mock_logger:
+            engine.process_detection_result(result)
+            mock_logger.warning.assert_called_once()
+            call_args = mock_logger.warning.call_args
+            assert "simulated failure" in str(call_args)
 
 
 # ── Test: Replay/Live Provenance ──────────────────────────────────────────────
@@ -1968,7 +1965,7 @@ class TestReplayLiveProvenance:
         )
 
         # This observation should cross into established (count goes from 2 to 3, > threshold)
-        result, profile_before = service.classify_and_record(
+        _result, profile_before = service.classify_and_record(
             entity_type="hostname",
             entity_id="host1",
             dimension="process_name",

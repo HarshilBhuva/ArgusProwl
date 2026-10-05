@@ -5,10 +5,10 @@ import time
 from collections import deque
 from enum import StrEnum
 from threading import Condition
-from typing import Generic, TypeVar
+from typing import TypeVar
 
-from argusprowl.metrics.metrics import Counter, Gauge, Histogram
 from argusprowl.metrics.collector import MetricsCollector
+from argusprowl.metrics.metrics import Counter, Gauge, Histogram
 
 T = TypeVar("T")
 
@@ -21,7 +21,7 @@ class OverflowPolicy(StrEnum):
     DROP_OLDEST = "drop_oldest"
 
 
-class BoundedIngestionBuffer(Generic[T]):
+class BoundedIngestionBuffer[T]:
     """Thread-safe FIFO buffer with O(1) enqueue/dequeue and O(capacity) memory.
 
     The default rejects the newest event.  This keeps the existing queued

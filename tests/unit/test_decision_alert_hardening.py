@@ -42,7 +42,6 @@ from argusprowl.models.context import (
 from argusprowl.models.detection_result import DetectionResult
 from argusprowl.replay.replay_engine import ReplayEngine
 
-
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------

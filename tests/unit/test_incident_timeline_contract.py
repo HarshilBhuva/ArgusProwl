@@ -1,14 +1,16 @@
 """Tests for Incident Timeline UUID contract."""
 
+
 import pytest
-from uuid import uuid4
 from fastapi.testclient import TestClient
+
 from argusprowl.api.app import create_api_app
+from argusprowl.constants.severity import Severity
 from argusprowl.dependency_injection.container import ServiceContainer
 from argusprowl.incident.incident_service import IncidentService
 from argusprowl.lifecycle.queue import AlertQueue
 from argusprowl.models.alert import Alert
-from argusprowl.constants.severity import Severity
+
 
 @pytest.fixture
 def container():

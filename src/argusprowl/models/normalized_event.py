@@ -1,11 +1,11 @@
 """Canonical, source-neutral telemetry model for future collectors."""
 
+import copy
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from ipaddress import ip_address
 from typing import Any
 from uuid import UUID, uuid4
-import copy
 
 from argusprowl.constants.severity import Severity
 

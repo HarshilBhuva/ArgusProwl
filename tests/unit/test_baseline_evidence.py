@@ -11,14 +11,11 @@ Comprehensive tests for bounded baseline evidence with reason codes:
 """
 
 from datetime import UTC, datetime, timedelta
-from threading import Thread
 
 import pytest
 
 from argusprowl.behavior.baseline import (
     BaselineClassification,
-    BaselineClassificationResult,
-    BaselineMaturityState,
 )
 from argusprowl.behavior.baseline_evidence import (
     BaselineEvidence,
@@ -470,7 +467,7 @@ class TestEvidenceIntegration:
         )
         ts = datetime(2026, 9, 4, 10, 0, 0, tzinfo=UTC)
 
-        result, profile = service.classify_and_record(
+        result, _profile = service.classify_and_record(
             entity_type="hostname",
             entity_id="host1",
             dimension="process_name",

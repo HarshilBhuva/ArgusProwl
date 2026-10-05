@@ -6,8 +6,6 @@ ThreatIntelReputation) to compute deterministic, explainable ContextualAssessmen
 
 from __future__ import annotations
 
-from typing import Any
-
 from argusprowl.constants.severity import Severity
 from argusprowl.models.context import (
     ContextualAssessment,

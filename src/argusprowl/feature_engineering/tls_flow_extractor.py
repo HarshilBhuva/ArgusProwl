@@ -13,6 +13,7 @@ clickhouse-driver, or a test double).
 
 from __future__ import annotations
 
+import itertools
 import math
 from collections.abc import Iterable, Mapping
 from typing import Any, Protocol
@@ -130,7 +131,7 @@ class TLSFlowFeatureExtractor:
 
         avg_orig = float(orig_bytes.mean())
         avg_resp = float(resp_bytes.mean())
-        
+
         total_orig = float(orig_bytes.sum())
         total_resp = float(resp_bytes.sum())
         byte_ratio = total_orig / max(total_resp, 1.0)
@@ -140,18 +141,18 @@ class TLSFlowFeatureExtractor:
 
         names = group["server_name"].fillna("").astype(str)
         versions = group["version"].fillna("").astype(str)
-        
+
         valid_names = names[names.str.strip().ne("")]
         sni_entropy = 0.0
         if not valid_names.empty:
             sni_entropy = float(valid_names.apply(_shannon_entropy).mean())
-            
+
         ja3_homogeneity = _JA3_HOMOGENEITY_DEFAULT
 
         return {
             "id_orig_h": orig,
             "id_resp_h": resp,
-            "connection_count": int(len(group)),
+            "connection_count": len(group),
             "avg_duration": float(durations.mean()),
             "stddev_duration": float(durations.std(ddof=0)),
             "avg_orig_bytes": avg_orig,
@@ -177,7 +178,7 @@ def _interarrival_stats(timestamps: list[float]) -> tuple[float, float, float]:
     if len(timestamps) < 2:
         return 0.0, 0.0, 0.0
 
-    deltas = [b - a for a, b in zip(timestamps, timestamps[1:])]
+    deltas = [b - a for a, b in itertools.pairwise(timestamps)]
     mean = sum(deltas) / len(deltas)
     variance = sum((d - mean) ** 2 for d in deltas) / len(deltas)
     std = math.sqrt(variance)

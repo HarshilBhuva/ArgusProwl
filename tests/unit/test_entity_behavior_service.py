@@ -4,8 +4,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from argusprowl.behavior.bounded_value_set import BoundedValueSet
-from argusprowl.behavior.entity_behavior_profile import EntityBehaviorProfile, ProfileMaturity
+from argusprowl.behavior.entity_behavior_profile import ProfileMaturity
 from argusprowl.behavior.entity_behavior_service import EntityBehaviorService
 
 

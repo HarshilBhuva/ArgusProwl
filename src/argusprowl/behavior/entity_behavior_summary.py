@@ -49,7 +49,7 @@ class EntityBehaviorSummary:
 
         obs_plural = "s" if self.observation_count != 1 else ""
         val_plural = "s" if self.distinct_value_count != 1 else ""
-        
+
         base = f"Observed {self.observation_count} time{obs_plural} across {self.distinct_value_count} distinct value{val_plural}."
 
         if not self.top_values:

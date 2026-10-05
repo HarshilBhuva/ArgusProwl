@@ -12,22 +12,19 @@ Covers:
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
-from unittest.mock import MagicMock, patch
-from uuid import UUID, uuid4
+from unittest.mock import patch
+from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
 
 from argusprowl.api.app import create_api_app
-from argusprowl.api.response_models import LifecycleActionResponse
 from argusprowl.constants.lifecycle import AlertLifecycleState
 from argusprowl.constants.severity import Severity
 from argusprowl.dependency_injection.container import ServiceContainer
-from argusprowl.lifecycle.queue import AlertQueue, AlertNotFound
+from argusprowl.lifecycle.queue import AlertQueue
 from argusprowl.models.alert import Alert
-
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -143,7 +140,7 @@ class TestAlertDetailEndpoint:
         """Alert detail falls back to persistence when not in queue."""
         # Remove from queue
         from argusprowl.alerting.alert_persistence import AlertPersistence
-        persistence = ServiceContainer.get_instance().resolve(AlertPersistence)
+        ServiceContainer.get_instance().resolve(AlertPersistence)
         # Load from persistence
         response = api_client_with_persistence.get(f"/api/v1/alerts/{sample_alert.alert_id}")
         assert response.status_code == 200
@@ -279,8 +276,8 @@ class TestLifecycleActions:
         assert response.status_code == 200
 
         # Both queue and persistence must reflect ACKNOWLEDGED
-        from argusprowl.lifecycle.queue import AlertQueue
         from argusprowl.alerting.alert_persistence import AlertPersistence
+        from argusprowl.lifecycle.queue import AlertQueue
         queue = ServiceContainer.get_instance().resolve(AlertQueue)
         persistence = ServiceContainer.get_instance().resolve(AlertPersistence)
         assert queue.get(sample_alert.alert_id).lifecycle_state == AlertLifecycleState.ACKNOWLEDGED

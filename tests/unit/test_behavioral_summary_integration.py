@@ -10,14 +10,11 @@ from uuid import uuid4
 import pytest
 
 from argusprowl.behavior.entity_behavior_service import EntityBehaviorService
-from argusprowl.behavior.entity_behavior_summary import EntityBehaviorSummary
 from argusprowl.constants.severity import Severity
 from argusprowl.decision_engine.decision_engine import DecisionEngine
-from argusprowl.models.alert import Alert
 from argusprowl.models.context import ContextualAssessment
 from argusprowl.models.detection_result import DetectionResult
 from argusprowl.models.normalized_event import NormalizedEvent
-
 
 # ── Fixtures ──────────────────────────────────────────────────────────────────
 

@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime, timedelta
-from io import StringIO
 from pathlib import Path
 from uuid import uuid4
 
@@ -46,7 +45,6 @@ from argusprowl.models.context import (
 from argusprowl.models.detection_result import DetectionResult
 from argusprowl.models.normalized_event import NormalizedEvent
 from argusprowl.temporal.engine import TemporalEngine
-
 
 # ---------------------------------------------------------------------------
 # Helpers

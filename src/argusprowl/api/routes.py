@@ -7,49 +7,49 @@ The API layer MUST NOT implement detection, correlation, or security decisions.
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import JSONResponse
 
+from argusprowl.alerting.alert_manager import AlertManager
+from argusprowl.alerting.alert_persistence import AlertPersistence
 from argusprowl.api.response_models import (
     AlertResponse,
     AlertSearchResponse,
     AnnotationCreateRequest,
     AnnotationResponse,
+    AttckMappingResponse,
     EntityDetailResponse,
     EntityItemResponse,
     EntityListResponse,
+    EvidenceDetailResponse,
     EvidenceEventResponse,
     EvidenceRecordResponse,
-    EvidenceDetailResponse,
     EvidenceSearchResponse,
     EvidenceStatsResponse,
     HealthComponent,
     HealthResponse,
-    IncidentResponse,
     IncidentListResponse,
+    IncidentResponse,
     IocInvestigationResponse,
     IocObservationResponse,
     IocTimelineItemResponse,
-    RelatedIocResponse,
+    LifecycleActionResponse,
     MetricItem,
     MetricsResponse,
-    LifecycleActionResponse,
-    TimelineResponse,
+    RelatedIocResponse,
+    RuleDetailResponse,
     RuleItemResponse,
     RuleListResponse,
-    RuleDetailResponse,
-    AttckMappingResponse,
+    TimelineResponse,
 )
 from argusprowl.constants.lifecycle import AlertLifecycleState
 from argusprowl.constants.priority import AlertPriority
 from argusprowl.constants.severity import Severity
-from argusprowl.alerting.alert_manager import AlertManager
 from argusprowl.lifecycle.queue import AlertQueue
-from argusprowl.alerting.alert_persistence import AlertPersistence
 
 logger = logging.getLogger(__name__)
 
@@ -69,7 +69,7 @@ def _build_health_response(status) -> HealthResponse:
             status="unhealthy",
             version="unknown",
             uptime_seconds=0.0,
-            checked_at=datetime.now(timezone.utc),
+            checked_at=datetime.now(UTC),
             components=[],
         )
 
@@ -98,7 +98,7 @@ def _build_metrics_response(snapshot) -> MetricsResponse:
     if not isinstance(snapshot, MetricsSnapshot):
         return MetricsResponse(
             uptime_seconds=0.0,
-            captured_at=datetime.now(timezone.utc),
+            captured_at=datetime.now(UTC),
             metrics=[],
         )
 
@@ -172,8 +172,8 @@ def _resolve_contributing_event_status(
     Returns a mapping from event ID string to 'AVAILABLE' or 'EVICTED'.
     Never fabricates telemetry; only reports what the evidence store knows.
     """
-    from argusprowl.services.telemetry_evidence_service import TelemetryEvidenceService
     from argusprowl.dependency_injection.container import ServiceContainer
+    from argusprowl.services.telemetry_evidence_service import TelemetryEvidenceService
 
     status: dict[str, str] = {}
     if not contributing_event_ids:
@@ -233,11 +233,10 @@ async def list_incidents(
     severity: str | None = Query(None, description="Filter by severity."),
 ) -> IncidentListResponse:
     """List incidents with optional filters."""
-    import uuid
-    from argusprowl.incident.incident_service import IncidentService
-    from argusprowl.models.incident import IncidentStatus
     from argusprowl.constants.severity import Severity
     from argusprowl.dependency_injection.container import ServiceContainer
+    from argusprowl.incident.incident_service import IncidentService
+    from argusprowl.models.incident import IncidentStatus
 
     container = ServiceContainer.get_instance()
     if not container.is_registered(IncidentService):
@@ -279,13 +278,14 @@ async def list_incidents(
 async def get_incident_detail(incident_id: str) -> IncidentResponse:
     """Get detailed information for a single incident."""
     import uuid
-    from argusprowl.incident.incident_service import IncidentService
+
     from argusprowl.dependency_injection.container import ServiceContainer
+    from argusprowl.incident.incident_service import IncidentService
 
     try:
         parsed_id = uuid.UUID(incident_id)
-    except (ValueError, AttributeError):
-        raise HTTPException(status_code=404, detail="Incident not found")
+    except (ValueError, AttributeError) as err:
+        raise HTTPException(status_code=404, detail="Incident not found") from err
 
     container = ServiceContainer.get_instance()
     if not container.is_registered(IncidentService):
@@ -308,14 +308,15 @@ async def get_incident_alerts(incident_id: str) -> dict[str, Any]:
     cannot be fully retrieved.
     """
     import uuid
+
+    from argusprowl.dependency_injection.container import ServiceContainer
     from argusprowl.incident.incident_service import IncidentService
     from argusprowl.services.alert_search_service import AlertSearchService
-    from argusprowl.dependency_injection.container import ServiceContainer
 
     try:
         parsed_id = uuid.UUID(incident_id)
-    except (ValueError, AttributeError):
-        raise HTTPException(status_code=404, detail="Incident not found")
+    except (ValueError, AttributeError) as err:
+        raise HTTPException(status_code=404, detail="Incident not found") from err
 
     container = ServiceContainer.get_instance()
     if not container.is_registered(IncidentService):
@@ -363,14 +364,15 @@ async def get_incident_timeline(
 ) -> dict[str, Any]:
     """Get investigation timeline for an incident by extracting entity keys from constituent alerts."""
     import uuid
+
+    from argusprowl.dependency_injection.container import ServiceContainer
     from argusprowl.incident.incident_service import IncidentService
     from argusprowl.services.investigation_timeline_service import InvestigationTimelineService
-    from argusprowl.dependency_injection.container import ServiceContainer
 
     try:
         parsed_id = uuid.UUID(incident_id)
-    except (ValueError, AttributeError):
-        raise HTTPException(status_code=404, detail="Incident not found")
+    except (ValueError, AttributeError) as err:
+        raise HTTPException(status_code=404, detail="Incident not found") from err
 
     container = ServiceContainer.get_instance()
     if not container.is_registered(IncidentService):
@@ -445,14 +447,15 @@ async def get_incident_timeline(
 async def get_incident_annotations(incident_id: str) -> list[AnnotationResponse]:
     """Get annotations for an incident."""
     import uuid
-    from argusprowl.incident.incident_service import IncidentService
+
     from argusprowl.behavior.analyst_annotation_service import AnalystAnnotationService
     from argusprowl.dependency_injection.container import ServiceContainer
+    from argusprowl.incident.incident_service import IncidentService
 
     try:
         parsed_id = uuid.UUID(incident_id)
-    except (ValueError, AttributeError):
-        raise HTTPException(status_code=404, detail="Incident not found")
+    except (ValueError, AttributeError) as err:
+        raise HTTPException(status_code=404, detail="Incident not found") from err
 
     container = ServiceContainer.get_instance()
     if not container.is_registered(IncidentService):
@@ -468,7 +471,7 @@ async def get_incident_annotations(incident_id: str) -> list[AnnotationResponse]
         return []
 
     ann_service = container.resolve(AnalystAnnotationService)
-    target_key = f"entity:incident:{str(incident.incident_id)}"
+    target_key = f"entity:incident:{incident.incident_id!s}"
 
     try:
         raw_anns = ann_service.get_annotations_by_target(target_key)
@@ -485,7 +488,7 @@ async def get_incident_annotations(incident_id: str) -> list[AnnotationResponse]
         ]
     except Exception as exc:
         logger.warning("Failed to fetch incident annotations: %s", exc)
-        raise HTTPException(status_code=500, detail="Internal server error")
+        raise HTTPException(status_code=500, detail="Internal server error") from exc
 
 
 @router.post("/incidents/{incident_id}/annotations", summary="Create incident annotation")
@@ -495,14 +498,15 @@ async def create_incident_annotation(
 ) -> AnnotationResponse:
     """Create a new annotation for an incident."""
     import uuid
-    from argusprowl.incident.incident_service import IncidentService
+
     from argusprowl.behavior.analyst_annotation_service import AnalystAnnotationService
     from argusprowl.dependency_injection.container import ServiceContainer
+    from argusprowl.incident.incident_service import IncidentService
 
     try:
         parsed_id = uuid.UUID(incident_id)
-    except (ValueError, AttributeError):
-        raise HTTPException(status_code=404, detail="Incident not found")
+    except (ValueError, AttributeError) as err:
+        raise HTTPException(status_code=404, detail="Incident not found") from err
 
     container = ServiceContainer.get_instance()
     if not container.is_registered(IncidentService):
@@ -518,7 +522,7 @@ async def create_incident_annotation(
         raise HTTPException(status_code=503, detail="Annotation service not available")
 
     ann_service = container.resolve(AnalystAnnotationService)
-    target_key = f"entity:incident:{str(incident.incident_id)}"
+    target_key = f"entity:incident:{incident.incident_id!s}"
 
     try:
         created = ann_service.create_annotation(
@@ -534,27 +538,28 @@ async def create_incident_annotation(
             comment=created.comment,
             tombstoned=created.tombstoned,
         )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
-    except RuntimeError as exc:
-        raise HTTPException(status_code=422, detail=str(exc))
-    except Exception as exc:
-        logger.warning("Failed to create incident annotation: %s", exc)
-        raise HTTPException(status_code=500, detail="Internal server error")
+    except ValueError as err:
+        raise HTTPException(status_code=400, detail=str(err)) from err
+    except RuntimeError as err:
+        raise HTTPException(status_code=422, detail=str(err)) from err
+    except Exception as err:
+        logger.warning("Failed to create incident annotation: %s", err)
+        raise HTTPException(status_code=500, detail="Internal server error") from err
 
 
 @router.post("/incidents/{incident_id}/close", summary="Close an incident", response_model=LifecycleActionResponse)
 async def close_incident(incident_id: str) -> LifecycleActionResponse:
     """Close an incident (marks status as CLOSED)."""
     import uuid
+
+    from argusprowl.dependency_injection.container import ServiceContainer
     from argusprowl.incident.incident_service import IncidentService
     from argusprowl.models.incident import IncidentStatus
-    from argusprowl.dependency_injection.container import ServiceContainer
 
     try:
         parsed_id = uuid.UUID(incident_id)
-    except (ValueError, AttributeError):
-        raise HTTPException(status_code=404, detail="Incident not found")
+    except (ValueError, AttributeError) as err:
+        raise HTTPException(status_code=404, detail="Incident not found") from err
 
     container = ServiceContainer.get_instance()
     if not container.is_registered(IncidentService):
@@ -570,10 +575,10 @@ async def close_incident(incident_id: str) -> LifecycleActionResponse:
 
     try:
         updated_incident = service.update_status(parsed_id, IncidentStatus.CLOSED)
-    except Exception as exc:
-        if isinstance(exc, HTTPException):
+    except Exception as err:
+        if isinstance(err, HTTPException):
             raise
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(status_code=400, detail=str(err)) from err
 
     return LifecycleActionResponse(
         alert_id=str(updated_incident.incident_id),
@@ -589,19 +594,20 @@ async def transition_incident(
 ) -> LifecycleActionResponse:
     """Update incident status with authoritative lifecycle validation."""
     import uuid
+
+    from argusprowl.dependency_injection.container import ServiceContainer
     from argusprowl.incident.incident_service import IncidentService
     from argusprowl.models.incident import IncidentStatus
-    from argusprowl.dependency_injection.container import ServiceContainer
 
     try:
         parsed_id = uuid.UUID(incident_id)
-    except (ValueError, AttributeError):
-        raise HTTPException(status_code=404, detail="Incident not found")
+    except (ValueError, AttributeError) as err:
+        raise HTTPException(status_code=404, detail="Incident not found") from err
 
     try:
         target_status = IncidentStatus(status)
-    except ValueError:
-        raise HTTPException(status_code=422, detail=f"Invalid status value: {status}")
+    except ValueError as err:
+        raise HTTPException(status_code=422, detail=f"Invalid status value: {status}") from err
 
     container = ServiceContainer.get_instance()
     if not container.is_registered(IncidentService):
@@ -617,10 +623,10 @@ async def transition_incident(
 
     try:
         updated_incident = service.update_status(parsed_id, target_status)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc))
+    except ValueError as err:
+        raise HTTPException(status_code=400, detail=str(err)) from err
+    except Exception as err:
+        raise HTTPException(status_code=500, detail=str(err)) from err
 
     return LifecycleActionResponse(
         alert_id=str(updated_incident.incident_id),
@@ -638,8 +644,8 @@ async def health_check() -> HealthResponse:
     Returns structured status without leaking internal details.
     """
     try:
-        from argusprowl.services.health_service import HealthService
         from argusprowl.dependency_injection.container import ServiceContainer
+        from argusprowl.services.health_service import HealthService
 
         container = ServiceContainer.get_instance()
         if container.is_registered(HealthService):
@@ -683,8 +689,8 @@ async def operational_health_check() -> JSONResponse:
     Provides operational compatibility endpoint without API version prefix.
     """
     try:
-        from argusprowl.services.health_service import HealthService
         from argusprowl.dependency_injection.container import ServiceContainer
+        from argusprowl.services.health_service import HealthService
 
         container = ServiceContainer.get_instance()
         if container.is_registered(HealthService):
@@ -734,13 +740,14 @@ async def get_alert_detail(alert_id: str) -> AlertResponse:
         alert_id: The alert ID to look up (as string).
     """
     import uuid
+
     from argusprowl.dependency_injection.container import ServiceContainer
 
     # Validate UUID format
     try:
         parsed_alert_id = uuid.UUID(alert_id)
-    except (ValueError, AttributeError):
-        raise HTTPException(status_code=404, detail="Alert not found")
+    except (ValueError, AttributeError) as err:
+        raise HTTPException(status_code=404, detail="Alert not found") from err
 
     container = ServiceContainer.get_instance()
     alert = None
@@ -784,14 +791,14 @@ async def acknowledge_alert(alert_id: str) -> LifecycleActionResponse:
         alert_id: The alert ID to acknowledge.
     """
     import uuid
+
     from argusprowl.dependency_injection.container import ServiceContainer
-    from argusprowl.alerting.alert_manager import AlertManager
 
     # Validate UUID format
     try:
         parsed_alert_id = uuid.UUID(alert_id)
-    except (ValueError, AttributeError):
-        raise HTTPException(status_code=404, detail="Alert not found")
+    except (ValueError, AttributeError) as err:
+        raise HTTPException(status_code=404, detail="Alert not found") from err
 
     container = ServiceContainer.get_instance()
 
@@ -822,7 +829,7 @@ async def acknowledge_alert(alert_id: str) -> LifecycleActionResponse:
         previous_state = existing_alert.lifecycle_state.value
 
         # Dry-run the transition to validate it before touching persistence.
-        # Raises ValueError for invalid transitions (e.g. CLOSED -> ACKNOWLEDGED).
+        # Raises ValueError for invalid transitions (e.g. ACKNOWLEDGED -> ACKNOWLEDGED).
         from argusprowl.lifecycle.transition import transition_lifecycle
         updated_alert = transition_lifecycle(existing_alert, AlertLifecycleState.ACKNOWLEDGED)
 
@@ -837,13 +844,13 @@ async def acknowledge_alert(alert_id: str) -> LifecycleActionResponse:
                 raise HTTPException(
                     status_code=503,
                     detail="Failed to persist lifecycle update",
-                )
+                ) from exc
             if not success:
                 logger.warning("Failed to persist lifecycle update for alert %s", alert_id)
                 raise HTTPException(
                     status_code=503,
                     detail="Failed to persist lifecycle update",
-                )
+                ) from exc
 
         if alert_queue.get(parsed_alert_id) is not None:
             updated_alert = alert_manager.acknowledge_alert(parsed_alert_id)
@@ -857,7 +864,7 @@ async def acknowledge_alert(alert_id: str) -> LifecycleActionResponse:
         if isinstance(exc, HTTPException):
             raise
         logger.warning("Failed to acknowledge alert %s: %s", alert_id, exc)
-        raise HTTPException(status_code=500, detail="Failed to acknowledge alert")
+        raise HTTPException(status_code=500, detail="Failed to acknowledge alert") from exc
 
 
 @router.post("/alerts/{alert_id}/close", summary="Close an alert", response_model=LifecycleActionResponse)
@@ -868,14 +875,14 @@ async def close_alert(alert_id: str) -> LifecycleActionResponse:
         alert_id: The alert ID to close.
     """
     import uuid
+
     from argusprowl.dependency_injection.container import ServiceContainer
-    from argusprowl.alerting.alert_manager import AlertManager
 
     # Validate UUID format
     try:
         parsed_alert_id = uuid.UUID(alert_id)
-    except (ValueError, AttributeError):
-        raise HTTPException(status_code=404, detail="Alert not found")
+    except (ValueError, AttributeError) as err:
+        raise HTTPException(status_code=404, detail="Alert not found") from err
 
     container = ServiceContainer.get_instance()
 
@@ -920,7 +927,7 @@ async def close_alert(alert_id: str) -> LifecycleActionResponse:
                 raise HTTPException(
                     status_code=503,
                     detail="Failed to persist lifecycle update",
-                )
+                ) from exc
             if not success:
                 logger.warning("Failed to persist lifecycle update for alert %s", alert_id)
                 raise HTTPException(
@@ -940,7 +947,7 @@ async def close_alert(alert_id: str) -> LifecycleActionResponse:
         if isinstance(exc, HTTPException):
             raise
         logger.warning("Failed to close alert %s: %s", alert_id, exc)
-        raise HTTPException(status_code=500, detail="Failed to close alert")
+        raise HTTPException(status_code=500, detail="Failed to close alert") from exc
 
 
 # ---------------------------------------------------------------------------
@@ -955,8 +962,8 @@ async def get_metrics() -> MetricsResponse:
     No new metrics engine is created.
     """
     try:
-        from argusprowl.metrics.collector import MetricsCollector
         from argusprowl.dependency_injection.container import ServiceContainer
+        from argusprowl.metrics.collector import MetricsCollector
 
         container = ServiceContainer.get_instance()
         if container.is_registered(MetricsCollector):
@@ -1072,8 +1079,8 @@ async def search_alerts(
             )
 
     try:
-        from argusprowl.services.alert_search_service import AlertSearchService
         from argusprowl.dependency_injection.container import ServiceContainer
+        from argusprowl.services.alert_search_service import AlertSearchService
 
         container = ServiceContainer.get_instance()
         if not container.is_registered(AlertSearchService):
@@ -1172,10 +1179,10 @@ async def list_entities(
             total_count=len(entities),
         )
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         logger.warning("Failed to list entities: %s", exc)
-        raise HTTPException(status_code=500, detail="Internal server error")
+        raise HTTPException(status_code=500, detail="Internal server error") from exc
 
 
 @router.get("/entities/{entity_type}/{entity_id}", summary="Get entity investigation detail", response_model=EntityDetailResponse)
@@ -1187,14 +1194,14 @@ async def get_entity_detail(
     if len(entity_type) > 64 or len(entity_id) > 256:
         raise HTTPException(status_code=400, detail="Entity type or ID parameter exceeds maximum length")
 
-    from argusprowl.behavior.analyst_behavior_query_service import AnalystBehaviorQueryService
+    from argusprowl.alerting.alert_persistence import AlertPersistence
     from argusprowl.behavior.analyst_annotation_service import AnalystAnnotationService
+    from argusprowl.behavior.analyst_behavior_query_service import AnalystBehaviorQueryService
     from argusprowl.correlation.entity_correlation_service import EntityCorrelationService
-    from argusprowl.services.alert_search_service import AlertSearchService
+    from argusprowl.dependency_injection.container import ServiceContainer
     from argusprowl.incident.incident_service import IncidentService
     from argusprowl.lifecycle.queue import AlertQueue
-    from argusprowl.alerting.alert_persistence import AlertPersistence
-    from argusprowl.dependency_injection.container import ServiceContainer
+    from argusprowl.services.alert_search_service import AlertSearchService
 
     container = ServiceContainer.get_instance()
 
@@ -1205,7 +1212,7 @@ async def get_entity_detail(
             b_service = container.resolve(AnalystBehaviorQueryService)
             behavior = b_service.get_entity_behavior(entity_type, entity_id)
         except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc))
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
         except Exception as exc:
             logger.warning("Failed to fetch entity behavior: %s", exc)
 
@@ -1380,7 +1387,7 @@ async def get_entity_annotations(
         ]
     except Exception as exc:
         logger.warning("Failed to fetch annotations: %s", exc)
-        raise HTTPException(status_code=500, detail="Internal server error")
+        raise HTTPException(status_code=500, detail="Internal server error") from exc
 
 
 @router.post("/entities/{entity_type}/{entity_id}/annotations", summary="Create entity annotation", response_model=AnnotationResponse)
@@ -1418,12 +1425,12 @@ async def create_entity_annotation(
             tombstoned=created.tombstoned,
         )
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except RuntimeError as exc:
-        raise HTTPException(status_code=422, detail=str(exc))
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     except Exception as exc:
         logger.warning("Failed to create annotation: %s", exc)
-        raise HTTPException(status_code=500, detail="Internal server error")
+        raise HTTPException(status_code=500, detail="Internal server error") from exc
 
 
 # ---------------------------------------------------------------------------
@@ -1441,8 +1448,8 @@ async def get_entity_timeline(
     Combines evidence from alerts, incidents, annotations, and behavior
     into a single chronological view. Does NOT modify any source state.
     """
-    from argusprowl.services.investigation_timeline_service import InvestigationTimelineService
     from argusprowl.dependency_injection.container import ServiceContainer
+    from argusprowl.services.investigation_timeline_service import InvestigationTimelineService
 
     container = ServiceContainer.get_instance()
 
@@ -1459,10 +1466,10 @@ async def get_entity_timeline(
             correlation_note=result["correlation_note"],
         )
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         logger.warning("Failed to build timeline: %s", exc)
-        raise HTTPException(status_code=500, detail="Internal server error")
+        raise HTTPException(status_code=500, detail="Internal server error") from exc
 
 # ---------------------------------------------------------------------------
 # Detection Rule endpoints (Phase 7.5)
@@ -1471,8 +1478,8 @@ async def get_entity_timeline(
 
 def _sanitize_dict(data: dict) -> dict:
     """Coerce dictionary values to JSON-safe primitives."""
-    from pathlib import Path
     from datetime import timedelta
+    from pathlib import Path
     safe_data = {}
     for k, v in data.items():
         if isinstance(v, dict):
@@ -1546,9 +1553,9 @@ async def get_rule_detail(
     if len(rule_id) > 128:
         raise HTTPException(status_code=400, detail="rule_id parameter exceeds maximum length")
 
+    from argusprowl.attck.mapping_registry import AttckMappingRegistry
     from argusprowl.dependency_injection.container import ServiceContainer
     from argusprowl.detection.detection_manager import DetectionManager
-    from argusprowl.attck.mapping_registry import AttckMappingRegistry
 
     container = ServiceContainer.get_instance()
     if not container.is_registered(DetectionManager):
@@ -1559,8 +1566,8 @@ async def get_rule_detail(
 
     try:
         detector = registry.get(rule_id)
-    except KeyError:
-        raise HTTPException(status_code=404, detail="Rule not found")
+    except KeyError as err:
+        raise HTTPException(status_code=404, detail="Rule not found") from err
 
     # Fetch ATT&CK mappings if available
     attck_mappings = []
@@ -1622,7 +1629,7 @@ async def investigate_ioc(indicator: str) -> IocInvestigationResponse:
     try:
         result = service.investigate(indicator)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     return IocInvestigationResponse(
         indicator=result.indicator,
@@ -1699,8 +1706,9 @@ async def search_evidence(
     """
     import uuid
     from datetime import datetime
-    from argusprowl.services.telemetry_evidence_service import TelemetryEvidenceService
+
     from argusprowl.dependency_injection.container import ServiceContainer
+    from argusprowl.services.telemetry_evidence_service import TelemetryEvidenceService
 
     container = ServiceContainer.get_instance()
     if not container.is_registered(TelemetryEvidenceService):
@@ -1831,8 +1839,8 @@ async def search_evidence(
 @router.get("/evidence/stats", summary="Telemetry evidence store stats")
 async def get_evidence_stats() -> dict[str, Any]:
     """Return telemetry evidence store statistics."""
-    from argusprowl.services.telemetry_evidence_service import TelemetryEvidenceService
     from argusprowl.dependency_injection.container import ServiceContainer
+    from argusprowl.services.telemetry_evidence_service import TelemetryEvidenceService
 
     container = ServiceContainer.get_instance()
     if not container.is_registered(TelemetryEvidenceService):
@@ -1853,13 +1861,14 @@ async def get_evidence_stats() -> dict[str, Any]:
 async def get_evidence_detail(event_id: str) -> dict[str, Any]:
     """Get a single telemetry evidence record by event ID."""
     import uuid
-    from argusprowl.services.telemetry_evidence_service import TelemetryEvidenceService
+
     from argusprowl.dependency_injection.container import ServiceContainer
+    from argusprowl.services.telemetry_evidence_service import TelemetryEvidenceService
 
     try:
         parsed_id = uuid.UUID(event_id)
-    except (ValueError, AttributeError):
-        raise HTTPException(status_code=404, detail="Event not found")
+    except (ValueError, AttributeError) as err:
+        raise HTTPException(status_code=404, detail="Event not found") from err
 
     container = ServiceContainer.get_instance()
     if not container.is_registered(TelemetryEvidenceService):

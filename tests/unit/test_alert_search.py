@@ -34,25 +34,27 @@ Comprehensive tests covering:
 
 from __future__ import annotations
 
-import hashlib
-import threading
 from datetime import UTC, datetime
 from typing import Any
-from unittest.mock import MagicMock, patch
 from uuid import UUID, uuid4
 
 import pytest
 
-from argusprowl.alerting.alert_persistence import AlertPersistence, AlertPersistenceStatus, AlertQueryResult
 from argusprowl.alerting.alert_manager import AlertManager
-from argusprowl.constants.severity import Severity
+from argusprowl.alerting.alert_persistence import (
+    AlertPersistence,
+)
 from argusprowl.constants.lifecycle import AlertLifecycleState
 from argusprowl.constants.priority import AlertPriority
-from argusprowl.lifecycle.queue import AlertQueue, AlertQueueFull
-from argusprowl.models.alert import Alert
+from argusprowl.constants.severity import Severity
 from argusprowl.correlation.entity_correlation_service import EntityCorrelationService
-from argusprowl.services.alert_search_service import AlertSearchService, AlertSearchResult, AlertSearchStatus
-
+from argusprowl.lifecycle.queue import AlertQueue, AlertQueueFullError
+from argusprowl.models.alert import Alert
+from argusprowl.services.alert_search_service import (
+    AlertSearchResult,
+    AlertSearchService,
+    AlertSearchStatus,
+)
 
 # ── Fixtures ──────────────────────────────────────────────────────────────────
 
@@ -408,14 +410,14 @@ class TestQueueAvailability:
         assert result.status == AlertSearchStatus.AVAILABLE
 
     def test_queue_full_propagates(self, search_service: AlertSearchService, alert_queue: AlertQueue):
-        """Queue raises AlertQueueFull → Exception propagates."""
+        """Queue raises AlertQueueFullError → Exception propagates."""
         # Fill queue to capacity
         for i in range(100):
             alert = make_alert(title=f"Alert {i}")
             alert_queue.enqueue(alert)
 
         # Next enqueue should raise
-        with pytest.raises(AlertQueueFull):
+        with pytest.raises(AlertQueueFullError):
             alert_queue.enqueue(make_alert(title="Overflow"))
 
         # Search should still work (queue is operational)
@@ -508,7 +510,7 @@ class TestConflictResolution:
         persistence_before = alert_persistence.list_all().alerts
 
         # Perform search
-        result = search_service.search(limit=10)
+        search_service.search(limit=10)
 
         # Verify sources not mutated
         queue_after = list(alert_queue.values())

@@ -1,7 +1,6 @@
 """Tests for alerting module."""
 
 from pathlib import Path
-from uuid import uuid4
 
 import pytest
 
@@ -177,7 +176,7 @@ class TestJsonAlertProvider:
         assert temp_json_path.exists()
 
         # Verify content
-        with open(temp_json_path, "r") as f:
+        with open(temp_json_path) as f:
             line = f.readline()
             import json
 
@@ -200,7 +199,7 @@ class TestJsonAlertProvider:
         provider.send(alert1)
         provider.send(alert2)
 
-        with open(temp_json_path, "r") as f:
+        with open(temp_json_path) as f:
             lines = f.readlines()
             assert len(lines) == 2
 

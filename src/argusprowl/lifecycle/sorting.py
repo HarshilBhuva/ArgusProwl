@@ -4,10 +4,8 @@ Pure functions for deterministic sorting of alert collections.
 Sorting is read-only and never mutates the input collection or individual alerts.
 """
 
-from datetime import datetime
-from typing import Iterable
+from collections.abc import Iterable
 
-from argusprowl.constants.priority import AlertPriority
 from argusprowl.models.alert import Alert
 
 
@@ -41,12 +39,8 @@ def _sort_key(alert: Alert) -> tuple:
     ascending order (hence the negations for descending fields).
     """
     # Priority descending: negate the order value
-    priority_order = 0
-    if alert.priority is not None:
-        priority_order = alert.priority.order
-    else:
-        # Legacy alerts without priority sort last
-        priority_order = -1
+    # Legacy alerts without priority sort last
+    priority_order = alert.priority.order if alert.priority is not None else -1
 
     # Severity descending: negate the integer value
     severity_value = alert.severity.value

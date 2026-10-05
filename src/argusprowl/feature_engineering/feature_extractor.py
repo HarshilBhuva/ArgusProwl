@@ -4,19 +4,12 @@ Extracts feature vectors from NormalizedEvents using sliding windows
 and aggregation functions.
 """
 
-from datetime import UTC, datetime, timedelta
-from typing import Any
+from datetime import timedelta
 
 from argusprowl.feature_engineering.aggregators import aggregate_connection_features
-from argusprowl.feature_engineering.sliding_window import SlidingWindow
-from argusprowl.feature_engineering.statistics import (
-    calculate_concentration,
-    calculate_mean,
-    calculate_rate,
-    calculate_std_dev,
-)
-from argusprowl.models.normalized_event import NormalizedEvent
 from argusprowl.feature_engineering.feature_vector import FeatureVector
+from argusprowl.feature_engineering.sliding_window import SlidingWindow
+from argusprowl.models.normalized_event import NormalizedEvent
 
 
 class FeatureExtractor:

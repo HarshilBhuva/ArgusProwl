@@ -4,10 +4,10 @@ Represents the workflow state of an alert from creation through triage.
 Lifecycle is independent of severity, priority, and confidence.
 """
 
-from enum import Enum
+from enum import StrEnum
 
 
-class AlertLifecycleState(str, Enum):
+class AlertLifecycleState(StrEnum):
     """Lifecycle states for security alerts.
 
     Ordered to reflect the natural workflow progression:

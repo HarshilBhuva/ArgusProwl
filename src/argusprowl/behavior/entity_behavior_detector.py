@@ -5,17 +5,15 @@ Detects first-seen values for configured entity+dimension combinations.
 
 from __future__ import annotations
 
+import hashlib
 from typing import Any
-from uuid import uuid4
 
 from argusprowl.behavior.entity_behavior_service import EntityBehaviorService
 from argusprowl.constants.severity import Severity
+from argusprowl.interfaces.detector import Detector
 from argusprowl.metrics.collector import MetricsCollector
 from argusprowl.models.detection_result import DetectionResult
 from argusprowl.models.normalized_event import NormalizedEvent
-from argusprowl.interfaces.detector import Detector
-import hashlib
-
 
 # Valid entity types that can be extracted from NormalizedEvent
 VALID_ENTITY_TYPES: set[str] = {

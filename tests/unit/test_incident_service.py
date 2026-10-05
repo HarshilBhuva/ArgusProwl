@@ -5,9 +5,9 @@ from uuid import uuid4
 import pytest
 
 from argusprowl.constants.severity import Severity
-from argusprowl.incident.incident_service import IncidentNotFound, IncidentService
+from argusprowl.incident.incident_service import IncidentNotFoundError, IncidentService
 from argusprowl.models.alert import Alert
-from argusprowl.models.incident import Incident, IncidentStatus
+from argusprowl.models.incident import IncidentStatus
 
 
 @pytest.fixture
@@ -143,7 +143,7 @@ class TestAssociateAlert:
     def test_associate_alert_not_found(self, service: IncidentService) -> None:
         """Test associating alert with non-existent incident."""
         alert = _alert()
-        with pytest.raises(IncidentNotFound):
+        with pytest.raises(IncidentNotFoundError):
             service.associate_alert(uuid4(), alert)
 
     def test_associate_alert_updates_timestamp(self, service: IncidentService) -> None:
@@ -182,8 +182,8 @@ class TestListIncidents:
         """Test listing all incidents."""
         alerts1 = [_alert(host="host1")]
         alerts2 = [_alert(host="host2")]
-        inc1 = service.create_incident(alerts1)
-        inc2 = service.create_incident(alerts2)
+        service.create_incident(alerts1)
+        service.create_incident(alerts2)
 
         incidents = service.list_incidents()
         assert len(incidents) == 2
@@ -192,7 +192,7 @@ class TestListIncidents:
         """Test that incidents are sorted by created_at descending."""
         alerts1 = [_alert(host="host1")]
         alerts2 = [_alert(host="host2")]
-        inc1 = service.create_incident(alerts1)
+        service.create_incident(alerts1)
         inc2 = service.create_incident(alerts2)
 
         incidents = service.list_incidents()
@@ -202,7 +202,7 @@ class TestListIncidents:
     def test_list_incidents_filter_by_status(self, service: IncidentService) -> None:
         """Test filtering incidents by status."""
         alerts = [_alert(host="host1")]
-        incident = service.create_incident(alerts)
+        service.create_incident(alerts)
 
         # Filter by OPEN status
         open_incidents = service.list_incidents(status=IncidentStatus.OPEN)
@@ -217,7 +217,7 @@ class TestListIncidents:
         alerts1 = [_alert(host="host1", severity=Severity.HIGH)]
         alerts2 = [_alert(host="host2", severity=Severity.CRITICAL)]
         inc1 = service.create_incident(alerts1)
-        inc2 = service.create_incident(alerts2)
+        service.create_incident(alerts2)
 
         high_incidents = service.list_incidents(severity=Severity.HIGH)
         assert len(high_incidents) == 1
@@ -339,7 +339,7 @@ class TestEvictionCleanup:
         """Test that evicting an incident also removes its entity mapping."""
         # Use a small service to test eviction
         small_service = IncidentService(max_incidents=2)
-        
+
         # Create two incidents
         alert1 = _alert(host="host1")
         alert2 = _alert(host="host2")
@@ -356,7 +356,7 @@ class TestEvictionCleanup:
         alert3 = _alert(host="host3")
         entity_key3 = "host3:*"
 
-        incident_id3 = small_service.get_or_create_incident_for_entity(entity_key3, [alert3])
+        small_service.get_or_create_incident_for_entity(entity_key3, [alert3])
 
         # Verify that exactly 2 incidents remain after eviction
         remaining = small_service.list_incidents()

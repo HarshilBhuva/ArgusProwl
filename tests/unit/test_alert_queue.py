@@ -18,11 +18,12 @@ import pytest
 from argusprowl.constants.lifecycle import AlertLifecycleState
 from argusprowl.constants.priority import AlertPriority
 from argusprowl.constants.severity import Severity
-from argusprowl.deduplication import AlertDeduplicationEngine, AlertFingerprint, FingerprintConfig
-from argusprowl.lifecycle import AlertQueue, AlertNotFound, AlertQueueFull, filter_alerts, sort_alerts
-from argusprowl.lifecycle.transition import transition_lifecycle
+from argusprowl.deduplication import AlertFingerprint, FingerprintConfig
+from argusprowl.lifecycle import (
+    AlertQueue,
+    AlertQueueFullError,
+)
 from argusprowl.models.alert import Alert
-
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -170,7 +171,7 @@ class TestQueueBasics:
         for i in range(100):
             queue.enqueue(make_alert(title=f"Alert{i}"))
         assert len(queue) == 100
-        with pytest.raises(AlertQueueFull):
+        with pytest.raises(AlertQueueFullError):
             queue.enqueue(make_alert(title="Overflow"))
 
     def test_deterministic_capacity_behavior(self) -> None:
@@ -182,7 +183,7 @@ class TestQueueBasics:
         assert q.enqueue(a1) is True
         assert q.enqueue(a2) is True
         assert len(q) == 2
-        with pytest.raises(AlertQueueFull):
+        with pytest.raises(AlertQueueFullError):
             q.enqueue(a3)
         assert q.get(a1.alert_id) is not None
         assert q.get(a2.alert_id) is not None
@@ -249,7 +250,7 @@ class TestLifecycleWorkflow:
         alert = make_alert(lifecycle_state=AlertLifecycleState.OPEN)
         original_id = alert.alert_id
         queue.enqueue(alert)
-        updated = queue.acknowledge(alert.alert_id)
+        queue.acknowledge(alert.alert_id)
         stored = queue.get(original_id)
         assert stored is not None
         assert stored.alert_id == original_id

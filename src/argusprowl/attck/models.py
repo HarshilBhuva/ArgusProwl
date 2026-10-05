@@ -6,7 +6,7 @@ Immutable, bounded data structures for the ATT&CK knowledge layer.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Any
 
 
@@ -121,7 +121,7 @@ class AttckSnapshotMetadata:
         }
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "AttckSnapshotMetadata":
+    def from_dict(cls, data: dict[str, Any]) -> AttckSnapshotMetadata:
         """Deserialize from a JSON-compatible dictionary."""
         return cls(
             version=str(data["version"]),

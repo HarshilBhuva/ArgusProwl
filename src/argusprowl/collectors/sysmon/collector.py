@@ -8,12 +8,15 @@ from typing import Any
 from argusprowl.collectors.base_collector import BaseCollector
 from argusprowl.collectors.sysmon.bookmark import SysmonBookmarkStore
 from argusprowl.collectors.sysmon.config import SysmonCollectorConfig
-from argusprowl.collectors.sysmon.events import StaleBookmarkError, SysmonEventSource, SysmonRawRecord, SysmonSourceError
+from argusprowl.collectors.sysmon.events import (
+    StaleBookmarkError,
+    SysmonEventSource,
+    SysmonSourceError,
+)
 from argusprowl.collectors.sysmon.parser import SysmonParser
 from argusprowl.collectors.sysmon.source import WindowsEventLogSource
 from argusprowl.exceptions.exceptions import ParserError
 from argusprowl.metrics.metrics import Counter, Gauge
-
 
 
 class SysmonCollector(BaseCollector):

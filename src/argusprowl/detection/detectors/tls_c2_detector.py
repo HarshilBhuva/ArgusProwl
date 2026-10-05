@@ -172,7 +172,7 @@ class TLSC2Detector(BaseDetector):
         # model (or any post-scorer) can reference them; they are not part of
         # the feature vector itself.
         matrix = features[list(FEATURE_COLUMNS)].copy()
-        ip_map = features[["id_orig_h", "id_resp_h"]]
+        features[["id_orig_h", "id_resp_h"]]
         try:
             probabilities = self.model.predict_proba(matrix)[:, 1]
         except Exception:

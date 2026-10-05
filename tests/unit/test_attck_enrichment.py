@@ -1,18 +1,15 @@
 """Tests for Phase 6.3: Post-Decision ATT&CK Alert Enrichment."""
 
-import pytest
-from datetime import UTC, datetime
-from uuid import uuid4
 
 from argusprowl.attck.enrichment_service import AttckEnrichmentService
-from argusprowl.attck.knowledge_service import AttckKnowledgeService, AttckKnowledgeStatus
-from argusprowl.attck.mapping_registry import AttckMappingRegistry, MappingType, AttckMapping
-from argusprowl.attck.models import AttckTechnique, AttckTactic
-from argusprowl.models.alert import Alert
+from argusprowl.attck.knowledge_service import AttckKnowledgeStatus
+from argusprowl.attck.mapping_registry import AttckMapping, MappingType
+from argusprowl.attck.models import AttckTechnique
 from argusprowl.constants.severity import Severity
 from argusprowl.detection.detection_manager import DetectionManager
 from argusprowl.detection.detector_registry import DetectorRegistry
 from argusprowl.detection.detectors.event_count_correlation import EventCountCorrelationDetector
+from argusprowl.models.alert import Alert
 
 
 class MockKnowledgeService:
@@ -74,7 +71,7 @@ def test_enrichment_direct_mapping():
     )
 
     enriched = service.enrich(alert)
-    
+
     assert enriched is not alert
     assert "attck_observations" in enriched.metadata
     obs = enriched.metadata["attck_observations"]
@@ -107,7 +104,7 @@ def test_enrichment_multiple_supported_mappings():
     )
 
     enriched = service.enrich(alert)
-    
+
     obs = enriched.metadata["attck_observations"]
     assert len(obs) == 2
     assert obs[0]["technique_id"] == "T1046"
@@ -129,7 +126,7 @@ def test_enrichment_contextual_mapping():
     )
 
     enriched = service.enrich(alert)
-    
+
     obs = enriched.metadata["attck_observations"]
     assert len(obs) == 1
     assert obs[0]["mapping_type"] == "CONTEXTUAL"
@@ -218,7 +215,7 @@ def test_enrichment_degraded():
 def test_enrichment_conditional_mapping_satisfied():
     knowledge = MockKnowledgeService()
     registry = MockMappingRegistry()
-    
+
     detector_registry = DetectorRegistry()
     detector = EventCountCorrelationDetector(
         name="event_count_correlation",
@@ -227,7 +224,7 @@ def test_enrichment_conditional_mapping_satisfied():
     )
     detector_registry.register(detector)
     detection_manager = DetectionManager(detector_registry)
-    
+
     service = AttckEnrichmentService(knowledge, registry, detection_manager)
 
     alert = Alert(
@@ -248,7 +245,7 @@ def test_enrichment_conditional_mapping_satisfied():
 def test_enrichment_conditional_mapping_not_satisfied():
     knowledge = MockKnowledgeService()
     registry = MockMappingRegistry()
-    
+
     detector_registry = DetectorRegistry()
     detector = EventCountCorrelationDetector(
         name="event_count_correlation",
@@ -257,7 +254,7 @@ def test_enrichment_conditional_mapping_not_satisfied():
     )
     detector_registry.register(detector)
     detection_manager = DetectionManager(detector_registry)
-    
+
     service = AttckEnrichmentService(knowledge, registry, detection_manager)
 
     alert = Alert(

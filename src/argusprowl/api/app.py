@@ -104,7 +104,7 @@ def create_api_app(
         logger.info("CORS disabled (no origins configured)")
 
     # Import and include routes
-    from argusprowl.api.routes import router, operational_router
+    from argusprowl.api.routes import operational_router, router
     app.include_router(router)
     app.include_router(operational_router)
 

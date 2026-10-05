@@ -6,9 +6,10 @@ Provides time-based windowing for event aggregation and feature extraction.
 from __future__ import annotations
 
 from collections import deque
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from threading import Lock
-from typing import Any, Callable, TypeVar
+from typing import Any, TypeVar
 
 from argusprowl.models.normalized_event import NormalizedEvent
 

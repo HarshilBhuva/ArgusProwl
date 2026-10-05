@@ -7,7 +7,10 @@ from typing import Any
 
 from argusprowl.collectors.base_collector import BaseCollector
 from argusprowl.collectors.linux_audit.bookmark import LinuxAuditBookmarkStore
-from argusprowl.collectors.linux_audit.config import SUPPORTED_RECORD_TYPES, LinuxAuditCollectorConfig
+from argusprowl.collectors.linux_audit.config import (
+    SUPPORTED_RECORD_TYPES,
+    LinuxAuditCollectorConfig,
+)
 from argusprowl.collectors.linux_audit.events import (
     AuditRecordAssembler,
     LinuxAuditSource,
@@ -17,7 +20,6 @@ from argusprowl.collectors.linux_audit.parser import LinuxAuditParser
 from argusprowl.collectors.linux_audit.source import AuditLogFileSource
 from argusprowl.exceptions.exceptions import ParserError
 from argusprowl.metrics.metrics import Counter, Gauge
-
 
 
 class LinuxAuditCollector(BaseCollector):
@@ -46,7 +48,7 @@ class LinuxAuditCollector(BaseCollector):
         self._assembler = AuditRecordAssembler(
             self._audit_config.grouping_timeout, self._audit_config.max_pending_groups
         )
-        reliability = config.get("reliability", {})
+        config.get("reliability", {})
 
         self._source = self._source or AuditLogFileSource(self._audit_config.path)
         for name in (

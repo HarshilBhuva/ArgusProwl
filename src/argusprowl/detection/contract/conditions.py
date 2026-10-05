@@ -28,6 +28,7 @@ from argusprowl.detection.contract.operators import (
     MissingFieldPolicy,
     Operator,
 )
+
 # Regex used to validate field references.  Prefixes of the form
 # ``attributes["QueryName"]`` are permitted so source-specific telemetry
 # stays reachable through ``NormalizedEvent.attributes``.

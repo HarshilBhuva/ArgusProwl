@@ -147,7 +147,7 @@ class Alert:
                 incident_id=UUID(str(data["incident_id"])) if data.get("incident_id") else None,
                 detection_source_event_id=(
                     UUID(str(data["detection_source_event_id"]))
-                    if "detection_source_event_id" in data and data["detection_source_event_id"]
+                    if data.get("detection_source_event_id")
                     else None
                 ),
                 contributing_event_ids=tuple(

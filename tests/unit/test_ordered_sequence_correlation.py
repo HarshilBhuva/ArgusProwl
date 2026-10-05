@@ -1,16 +1,17 @@
 """Tests for OrderedSequenceDetector and OrderedSequenceState."""
 
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
 
-from pathlib import Path
-
 from argusprowl.detection.detectors.ordered_sequence_correlation import OrderedSequenceDetector
-from argusprowl.detection.detectors.ordered_sequence_state import OrderedSequenceState, SequenceProgress
-from argusprowl.models.normalized_event import NormalizedEvent
+from argusprowl.detection.detectors.ordered_sequence_state import (
+    OrderedSequenceState,
+)
 from argusprowl.exceptions.exceptions import DetectionError
+from argusprowl.models.normalized_event import NormalizedEvent
 
 
 def create_event(
@@ -206,7 +207,7 @@ class TestOrderedSequenceState:
 
     def test_different_groups_isolated(self):
         """Test that different groups have isolated sequences."""
-        state = OrderedSequenceState(
+        OrderedSequenceState(
             group_key=("192.168.1.1",),
             window_duration=timedelta(minutes=5),
             total_steps=2,
@@ -233,7 +234,7 @@ class TestOrderedSequenceState:
         event2 = create_event(t0, src_ip="192.168.1.2", event_type="login")
         state2.try_advance(event2, [{"event_type": "login"}, {"event_type": "data_access"}])
         event3 = create_event(t0 + timedelta(seconds=1), src_ip="192.168.1.2", event_type="data_access")
-        advanced, completed = state2.try_advance(event3, [{"event_type": "login"}, {"event_type": "data_access"}])
+        _advanced, completed = state2.try_advance(event3, [{"event_type": "login"}, {"event_type": "data_access"}])
 
         assert completed is not None
         assert len(completed.steps) == 2
@@ -587,9 +588,10 @@ class TestOrderedSequenceRuleLoader:
 
     def test_parse_valid_sequence_rule(self):
         """Test parsing a valid sequence rule."""
-        from argusprowl.detection.rule_loader import RuleLoader
-        import tempfile
         import os
+        import tempfile
+
+        from argusprowl.detection.rule_loader import RuleLoader
 
         rule_yaml = """
 rule_id: test_sequence
@@ -627,9 +629,10 @@ parameters:
 
     def test_parse_invalid_sequence_no_steps(self):
         """Test that missing steps raises an error."""
-        from argusprowl.detection.rule_loader import RuleLoader
-        import tempfile
         import os
+        import tempfile
+
+        from argusprowl.detection.rule_loader import RuleLoader
 
         rule_yaml = """
 rule_id: test_sequence
@@ -659,9 +662,10 @@ parameters:
 
     def test_parse_invalid_sequence_single_step(self):
         """Test that single step raises an error."""
-        from argusprowl.detection.rule_loader import RuleLoader
-        import tempfile
         import os
+        import tempfile
+
+        from argusprowl.detection.rule_loader import RuleLoader
 
         rule_yaml = """
 rule_id: test_sequence
@@ -692,9 +696,10 @@ parameters:
 
     def test_parse_invalid_timespan(self):
         """Test that invalid timespan raises an error."""
-        from argusprowl.detection.rule_loader import RuleLoader
-        import tempfile
         import os
+        import tempfile
+
+        from argusprowl.detection.rule_loader import RuleLoader
 
         rule_yaml = """
 rule_id: test_sequence
@@ -726,9 +731,10 @@ parameters:
 
     def test_parse_invalid_group_by(self):
         """Test that invalid group_by raises an error."""
-        from argusprowl.detection.rule_loader import RuleLoader
-        import tempfile
         import os
+        import tempfile
+
+        from argusprowl.detection.rule_loader import RuleLoader
 
         rule_yaml = """
 rule_id: test_sequence
@@ -760,9 +766,10 @@ parameters:
 
     def test_parse_invalid_step_field(self):
         """Test that invalid step field raises an error."""
-        from argusprowl.detection.rule_loader import RuleLoader
-        import tempfile
         import os
+        import tempfile
+
+        from argusprowl.detection.rule_loader import RuleLoader
 
         rule_yaml = """
 rule_id: test_sequence
@@ -798,8 +805,8 @@ class TestOrderedSequenceReplay:
 
     def test_semantic_replay_sequence(self) -> None:
         """Test semantic replay sequence with OrderedSequenceDetector."""
-        from argusprowl.replay.replay_engine import ReplayEngine
         from argusprowl.detection.detection_manager import DetectionManager
+        from argusprowl.replay.replay_engine import ReplayEngine
 
         log_path = Path("/tmp/test_sequence_replay.log")
         base_time = datetime.now(UTC)

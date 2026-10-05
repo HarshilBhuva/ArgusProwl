@@ -140,10 +140,7 @@ class EnvironmentPrevalenceTracker:
             return
 
         ts = timestamp or datetime.now(UTC)
-        if ts.tzinfo is None:
-            ts = ts.replace(tzinfo=UTC)
-        else:
-            ts = ts.astimezone(UTC)
+        ts = ts.replace(tzinfo=UTC) if ts.tzinfo is None else ts.astimezone(UTC)
 
         eid_str = str(event_id) if event_id is not None else None
         srec_str = str(source_record_id) if source_record_id is not None else None
@@ -243,9 +240,8 @@ class EnvironmentPrevalenceTracker:
             if obs.source_record_id and existing.source_record_id:
                 if obs.source_record_id == existing.source_record_id:
                     return True
-            if obs.event_id and existing.event_id:
-                if obs.event_id == existing.event_id:
-                    return True
+            if obs.event_id and existing.event_id and obs.event_id == existing.event_id:
+                return True
         return False
 
     def get_prevalence(
@@ -270,10 +266,7 @@ class EnvironmentPrevalenceTracker:
             is_rare_destination, and is_environment_wide flags.
         """
         now = timestamp or datetime.now(UTC)
-        if now.tzinfo is None:
-            now = now.replace(tzinfo=UTC)
-        else:
-            now = now.astimezone(UTC)
+        now = now.replace(tzinfo=UTC) if now.tzinfo is None else now.astimezone(UTC)
         cutoff = now - self._window_duration
 
         keys_to_query: list[str] = []

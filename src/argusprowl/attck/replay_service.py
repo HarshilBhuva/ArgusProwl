@@ -26,8 +26,8 @@ Degraded/fallback behavior:
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, field
-from enum import Enum
+from dataclasses import dataclass
+from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 
 from argusprowl.attck.knowledge_service import AttckKnowledgeService, AttckKnowledgeStatus
@@ -39,14 +39,14 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-class ReplayMode(str, Enum):
+class ReplayMode(StrEnum):
     """Explicit replay mode."""
 
     HISTORICAL = "historical"
     CURRENT_SEMANTIC = "current_semantic"
 
 
-class ReplayStatus(str, Enum):
+class ReplayStatus(StrEnum):
     """Status of a replay operation."""
 
     # Successful replay
@@ -164,7 +164,7 @@ class AttckReplayService:
 
     def replay(
         self,
-        alert: "Alert",
+        alert: Alert,
         mode: ReplayMode = ReplayMode.HISTORICAL,
     ) -> ReplayResult:
         """Replay ATT&CK observations for an alert.
@@ -185,7 +185,7 @@ class AttckReplayService:
 
     def replay_batch(
         self,
-        alerts: tuple["Alert", ...],
+        alerts: tuple[Alert, ...],
         mode: ReplayMode = ReplayMode.HISTORICAL,
     ) -> ReplayReport:
         """Replay ATT&CK observations for multiple alerts.
@@ -200,7 +200,7 @@ class AttckReplayService:
         results = tuple(self.replay(alert, mode) for alert in alerts)
         return ReplayReport(results=results, mode=mode)
 
-    def _replay_historical(self, alert: "Alert") -> ReplayResult:
+    def _replay_historical(self, alert: Alert) -> ReplayResult:
         """Replay using the ATT&CK version recorded with the alert.
 
         Uses the version from the alert's stored attck_observations.
@@ -275,7 +275,7 @@ class AttckReplayService:
             original_alert_id=str(alert.alert_id),
         )
 
-    def _replay_current_semantic(self, alert: "Alert") -> ReplayResult:
+    def _replay_current_semantic(self, alert: Alert) -> ReplayResult:
         """Replay using the currently active ATT&CK snapshot.
 
         Explicitly identifies this as current-semantic replay.
@@ -359,7 +359,7 @@ class AttckReplayService:
 
     def _re_enrich_with_current(
         self,
-        alert: "Alert",
+        alert: Alert,
         version: str,
     ) -> list[dict[str, Any]]:
         """Re-enrich an alert using the current ATT&CK snapshot.

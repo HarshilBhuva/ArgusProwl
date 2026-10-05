@@ -3,25 +3,28 @@
 Orchestrates alert dispatch to registered alert providers.
 """
 
+import time
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
-import time
 
-from argusprowl.interfaces.alert_provider import AlertProvider
-from argusprowl.lifecycle.queue import AlertQueue, AlertQueueError, AlertQueueFull, AlertNotFound
-from argusprowl.models.alert import Alert
-from argusprowl.deduplication.engine import AlertDeduplicationEngine
-from argusprowl.logging.logger_factory import LoggerFactory
 from argusprowl.constants.log_names import LogName
+from argusprowl.deduplication.engine import AlertDeduplicationEngine
+from argusprowl.interfaces.alert_provider import AlertProvider
+from argusprowl.lifecycle.queue import AlertQueue, AlertQueueError, AlertQueueFullError
+from argusprowl.logging.logger_factory import LoggerFactory
+from argusprowl.models.alert import Alert
 
 if TYPE_CHECKING:
     from argusprowl.alerting.alert_persistence import AlertPersistence
+    from argusprowl.attck.enrichment_service import AttckEnrichmentService
+    from argusprowl.attck.mapping_registry import MappingType
     from argusprowl.constants.lifecycle import AlertLifecycleState
     from argusprowl.constants.priority import AlertPriority
     from argusprowl.constants.severity import Severity
-    from argusprowl.services.alert_search_service import AlertSearchResult
-    from argusprowl.attck.enrichment_service import AttckEnrichmentService
-    from argusprowl.attck.mapping_registry import MappingType
+    from argusprowl.services.alert_search_service import (
+        AlertSearchResult,
+        AlertSearchService,
+    )
 
 
 class AlertManager:
@@ -72,7 +75,7 @@ class AlertManager:
         if self._alert_queue is not None:
             try:
                 self._alert_queue.enqueue(alert)
-            except AlertQueueFull:
+            except AlertQueueFullError:
                 self._queue_dropped += 1
                 now = time.time()
                 if now - self._last_queue_full_log_time > 60:
@@ -219,7 +222,11 @@ class AlertManager:
 
         # Existing queue-only fallback remains compatible; ATT&CK filtering is
         # still applied locally without enriching or mutating the alert.
-        from argusprowl.services.alert_search_service import AlertSearchResult, AlertSearchService, AlertSearchStatus
+        from argusprowl.services.alert_search_service import (
+            AlertSearchResult,
+            AlertSearchService,
+            AlertSearchStatus,
+        )
         alerts = self.list_alerts(
             min_priority=min_priority,
             min_severity=min_severity,

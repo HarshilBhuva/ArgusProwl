@@ -1,8 +1,7 @@
 
-import pytest
-from argusprowl.detection.detectors.event_count_correlation import EventCountCorrelationDetector
 from argusprowl.behavior.entity_behavior_detector import EntityBehaviorDetector
-from argusprowl.interfaces.detector import Detector
+from argusprowl.detection.detectors.event_count_correlation import EventCountCorrelationDetector
+
 
 def test_detectors_expose_required_api_attributes():
     """Verify detectors expose attributes required by the Rules API to prevent 500 errors."""

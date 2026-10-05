@@ -225,7 +225,7 @@ class Histogram(Metric):
                 "count": self._count,
                 "sum": self._sum,
                 "mean": self._sum / self._count if self._count > 0 else 0.0,
-                "buckets": dict(zip(self._buckets, self._counts)),
+                "buckets": dict(zip(self._buckets, self._counts, strict=False)),
             }
 
     def reset(self) -> None:

@@ -6,7 +6,6 @@ from uuid import uuid4
 import pytest
 
 from argusprowl.intelligence.prevalence import EnvironmentPrevalenceTracker
-from argusprowl.models.context import PrevalenceResult
 from argusprowl.models.normalized_event import NormalizedEvent
 
 

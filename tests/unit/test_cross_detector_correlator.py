@@ -5,13 +5,11 @@ from uuid import uuid4
 
 import pytest
 
-from pathlib import Path
-
+from argusprowl.constants.severity import Severity
 from argusprowl.detection.cross_detector_correlator import CrossDetectorCorrelator
+from argusprowl.exceptions.exceptions import DetectionError
 from argusprowl.models.detection_result import DetectionResult
 from argusprowl.models.normalized_event import NormalizedEvent
-from argusprowl.constants.severity import Severity
-from argusprowl.exceptions.exceptions import DetectionError
 
 
 def create_event(
@@ -435,7 +433,7 @@ class TestCrossDetectorCorrelator:
 
         event2 = create_event(t0 + timedelta(seconds=1), src_ip="192.168.1.1")
         result_b = create_detection_result("rule_b", event2.event_id)
-        results = correlator.process(event2, [result_b])
+        correlator.process(event2, [result_b])
 
         assert correlator.detections_count == 1
 

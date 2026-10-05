@@ -59,7 +59,7 @@ def main() -> int:
     print(separator)
     print("  ArgusProwl Telemetry Pipeline Verification")
     print(f"  ClickHouse: {args.host}:{args.port}  database={DATABASE}")
-    print(f"  Timestamp:  {datetime.datetime.now(datetime.timezone.utc).isoformat()}")
+    print(f"  Timestamp:  {datetime.datetime.now(datetime.UTC).isoformat()}")
     print(separator)
 
     # --- Reachability / DB check ------------------------------------------------

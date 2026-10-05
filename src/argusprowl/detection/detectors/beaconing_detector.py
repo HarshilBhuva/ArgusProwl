@@ -6,8 +6,6 @@ network connections to the same destination.
 
 from __future__ import annotations
 
-from typing import Any
-
 from argusprowl.interfaces.detector import Detector
 from argusprowl.models.detection_result import DetectionResult
 from argusprowl.models.normalized_event import NormalizedEvent
@@ -104,19 +102,19 @@ class BeaconingDetector(Detector):
         # Calculate behavioral confidence score using bounded evidence components:
         # 1. Base periodicity contribution (up to 0.55)
         confidence = analysis["periodicity_score"] * 0.55
-        
+
         # 2. Observation count contribution (up to 0.15 for 30+ observations)
         count_score = min(analysis["count"] / 30.0, 1.0) * 0.15
         confidence += count_score
-        
+
         # 3. Endpoint / Process correlation context (up to 0.15)
         if analysis.get("process_name"):
             confidence += 0.15
-            
+
         # 4. Network context / Direction (up to 0.10)
         if analysis.get("direction") == "outbound":
             confidence += 0.10
-            
+
         # 5. Negative evidence / Benign service context discount
         dst_port = analysis["key"][1]
         if dst_port == 123:
@@ -125,10 +123,10 @@ class BeaconingDetector(Detector):
         elif dst_port in (80, 443):
             # Web traffic is frequently periodic polling/updating
             confidence -= 0.41
-            
+
         # Ensure confidence is within [0.0, 1.0]
         confidence = max(0.0, min(1.0, confidence))
-        
+
         if confidence < self._confidence_threshold:
             return self._no_match(event)
 
@@ -175,24 +173,24 @@ class BeaconingDetector(Detector):
             explanation_parts.append(f"{process_ctx} repeatedly communicated with {dest}")
         else:
             explanation_parts.append(f"Repeated communication with {dest} was observed")
-        
+
         explanation_parts.append(f"over the observation window with {analysis['periodicity_classification']} timing.")
-        explanation_parts.append(f"\n\nSupporting evidence:")
+        explanation_parts.append("\n\nSupporting evidence:")
         explanation_parts.append(f"- {analysis['count']} observations")
         explanation_parts.append(f"- mean interval: {analysis['mean_interval']:.2f} seconds")
         explanation_parts.append(f"- periodicity score: {analysis['periodicity_score']:.3f} ({analysis['periodicity_classification']})")
-        explanation_parts.append(f"- destination remained stable")
+        explanation_parts.append("- destination remained stable")
         if analysis.get("process_name"):
-            explanation_parts.append(f"- process-network correlation present")
-        
+            explanation_parts.append("- process-network correlation present")
+
         limiting_evidence = []
         if dst_port in (80, 443):
             limiting_evidence.append("destination port is commonly used for benign periodic polling (HTTP/HTTPS)")
         elif dst_port == 123:
             limiting_evidence.append("destination port is used for NTP, which is highly periodic and benign")
-        
+
         if limiting_evidence:
-            explanation_parts.append(f"\n\nLimiting evidence:")
+            explanation_parts.append("\n\nLimiting evidence:")
             for item in limiting_evidence:
                 explanation_parts.append(f"- {item}")
 

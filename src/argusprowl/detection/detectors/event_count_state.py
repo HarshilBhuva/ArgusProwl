@@ -6,7 +6,7 @@ grouped by configurable fields. Used by EventCountCorrelationDetector.
 
 from __future__ import annotations
 
-from collections import OrderedDict, deque
+from collections import deque
 from datetime import timedelta
 from threading import Lock
 from typing import Any

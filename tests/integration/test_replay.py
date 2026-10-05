@@ -1,7 +1,6 @@
 """Tests for replay module."""
 
 from pathlib import Path
-from uuid import uuid4
 
 import pytest
 
@@ -17,7 +16,7 @@ from argusprowl.replay.replay_reader import ReplayReader
 def sample_log_file(tmp_path: Path) -> Path:
     """Create a sample Zeek log file for testing."""
     log_file = tmp_path / "sample_conn.log"
-    
+
     # Write a minimal Zeek conn.log format
     # Header line starting with #
     # Separator line
@@ -34,7 +33,7 @@ def sample_log_file(tmp_path: Path) -> Path:
 1550000001.000000	C2	192.168.1.100	12346	10.0.0.2	443	tcp	https	2.0	2048	4096	SF	ShADadfF	15	12
 1550000002.000000	C3	192.168.1.100	12347	10.0.0.3	22	tcp	ssh	0.5	512	256	SF	ShADadfF	5	3
 """
-    
+
     log_file.write_text(log_content)
     return log_file
 
@@ -80,13 +79,13 @@ class TestReplayEngine:
     def test_run_with_callbacks(self, sample_log_file: Path) -> None:
         """Test replay with callbacks."""
         engine = ReplayEngine(log_path=sample_log_file)
-        
+
         callback_events = []
-        
+
         def on_event(event):
             callback_events.append(("event", event.attributes["uid"]))
 
-        alerts = engine.run_with_callbacks(on_event=on_event)
+        engine.run_with_callbacks(on_event=on_event)
 
         # Should have called callback for each event
         assert len(callback_events) == 3

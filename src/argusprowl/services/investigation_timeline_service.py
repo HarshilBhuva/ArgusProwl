@@ -18,18 +18,18 @@ from __future__ import annotations
 
 import logging
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 from argusprowl.models.timeline_item import TimelineItem, TimelineItemType
 
 if TYPE_CHECKING:
-    from argusprowl.alerting.alert_persistence import AlertPersistence
     from argusprowl.alerting.alert_manager import AlertManager
-    from argusprowl.correlation.entity_correlation_service import EntityCorrelationService
-    from argusprowl.incident.incident_service import IncidentService
+    from argusprowl.alerting.alert_persistence import AlertPersistence
     from argusprowl.behavior.analyst_annotation_service import AnalystAnnotationService
     from argusprowl.behavior.analyst_behavior_query_service import AnalystBehaviorQueryService
+    from argusprowl.correlation.entity_correlation_service import EntityCorrelationService
+    from argusprowl.incident.incident_service import IncidentService
     from argusprowl.services.alert_search_service import AlertSearchService
 
 logger = logging.getLogger(__name__)
@@ -166,7 +166,7 @@ class InvestigationTimelineService:
 
                         ts = alert.created_at
                         if ts.tzinfo is None:
-                            ts = ts.replace(tzinfo=timezone.utc)
+                            ts = ts.replace(tzinfo=UTC)
 
                         items.append(TimelineItem(
                             timeline_item_id=item_id,
@@ -220,7 +220,7 @@ class InvestigationTimelineService:
 
                     ts = incident.created_at
                     if ts.tzinfo is None:
-                        ts = ts.replace(tzinfo=timezone.utc)
+                        ts = ts.replace(tzinfo=UTC)
 
                     items.append(TimelineItem(
                         timeline_item_id=item_id,
@@ -261,7 +261,7 @@ class InvestigationTimelineService:
 
                 ts = ann.created_at
                 if ts.tzinfo is None:
-                    ts = ts.replace(tzinfo=timezone.utc)
+                    ts = ts.replace(tzinfo=UTC)
 
                 items.append(TimelineItem(
                     timeline_item_id=item_id,
@@ -312,7 +312,7 @@ class InvestigationTimelineService:
                     continue
 
                 if ts.tzinfo is None:
-                    ts = ts.replace(tzinfo=timezone.utc)
+                    ts = ts.replace(tzinfo=UTC)
 
                 dim = profile.get("dimension", "unknown")
                 item_id = f"behavior:{entity_type}:{entity_id}:{dim}"

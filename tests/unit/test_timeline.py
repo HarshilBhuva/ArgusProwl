@@ -50,10 +50,12 @@ from argusprowl.incident.incident_service import IncidentService
 from argusprowl.lifecycle.queue import AlertQueue
 from argusprowl.models.alert import Alert
 from argusprowl.models.incident import Incident, IncidentStatus
-from argusprowl.models.timeline_item import TimelineItem, TimelineItemType
-from argusprowl.services.alert_search_service import AlertSearchService, AlertSearchResult, AlertSearchStatus
+from argusprowl.services.alert_search_service import (
+    AlertSearchResult,
+    AlertSearchService,
+    AlertSearchStatus,
+)
 from argusprowl.services.investigation_timeline_service import InvestigationTimelineService
-
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -471,7 +473,7 @@ class TestInvestigationTimelineService:
         )
         timeline_service._annotation_service.get_annotations = MagicMock(return_value=[ann])
 
-        result = timeline_service.get_timeline("hostname", "workstation01")
+        timeline_service.get_timeline("hostname", "workstation01")
         # Verify the annotation was fetched with correct target key
         timeline_service._annotation_service.get_annotations.assert_called_once_with("entity:hostname:workstation01", limit=50)
 

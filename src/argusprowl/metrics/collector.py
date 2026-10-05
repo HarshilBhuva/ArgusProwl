@@ -3,8 +3,8 @@
 Provides centralized collection and reporting of application metrics.
 """
 
-import time
 import threading
+import time
 from collections.abc import Callable
 from typing import Any
 
