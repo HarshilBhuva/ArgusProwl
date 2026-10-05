@@ -72,6 +72,7 @@ USER user
 EXPOSE 8080
 
 ENV PATH="/app/.venv/bin:$PATH"
+ENV PYTHONPATH="/app/src:$PYTHONPATH"
 
 HEALTHCHECK --interval=15s --timeout=3s --start-period=10s \
   CMD ["/app/.venv/bin/python", "-c", \
