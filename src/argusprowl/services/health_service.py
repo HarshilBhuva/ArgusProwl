@@ -45,7 +45,7 @@ class HealthService:
         components.append(self._check_processing_queue())
         components.append(self._check_disk())
 
-        # Collector health is optional – silently skipped when no manager is wired.
+        # Collector health is optional - silently skipped when no manager is wired.
         collector_components = self._check_collectors()
         components.extend(collector_components)
 

@@ -154,35 +154,6 @@ class TestEvidenceFactoryMethods:
 
     def test_for_warming(self) -> None:
         """Verify warming evidence creation."""
-
-class TestEvidenceFactoryMethods:
-    """Tests for evidence factory methods."""
-
-    def test_for_unavailable(self) -> None:
-        """Verify unavailable evidence creation."""
-        ts = datetime(2026, 9, 4, 10, 0, 0, tzinfo=UTC)
-        evidence = BaselineEvidence.for_unavailable(
-            entity_id="host1",
-            field="process_name",
-            value="notepad.exe",
-            observation_count=1,
-            first_seen=ts,
-            last_seen=ts,
-            maturity_min_observations=20,
-            maturity_window_seconds=3600.0,
-        )
-
-        assert evidence.reason_code == BaselineReasonCode.NO_PROFILE
-        assert evidence.classification == "baseline_unavailable"
-        assert evidence.profile_maturity == "warming"
-        assert evidence.value_count == 0
-        assert evidence.rare_threshold == 0
-        assert evidence.observation_count == 1
-        assert "No baseline profile exists" in evidence.explanation
-        assert "host1" in evidence.explanation
-
-    def test_for_warming(self) -> None:
-        """Verify warming evidence creation."""
         ts = datetime(2026, 9, 4, 10, 0, 0, tzinfo=UTC)
         evidence = BaselineEvidence.for_warming(
             entity_id="host1",

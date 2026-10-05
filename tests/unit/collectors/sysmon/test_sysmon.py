@@ -89,5 +89,6 @@ def test_collector_replays_parses_dead_letters_and_checkpoints(tmp_path: Path) -
         with contextlib.suppress(StopIteration):
             next(iterator)
     thread = threading.Thread(target=advance, daemon=True)
-    thread.start(); thread.join(.05)
+    thread.start()
+    thread.join(.05)
     collector.stop()

@@ -1641,7 +1641,7 @@ class TestPhase541StatusPropagation:
 
         # Insert malformed rows
         conn = sqlite3.connect(str(db_path))
-        for i in range(2):
+        for _ in range(2):
             conn.execute(
                 "INSERT INTO alerts (alert_id, payload, lifecycle_state, created_at, entity_key) VALUES (?, ?, ?, ?, ?)",
                 (str(uuid4()), "not valid json", "OPEN", datetime.now(UTC).isoformat(), "testhost:*"),

@@ -29,6 +29,7 @@ from argusprowl.constants.severity import Severity
 from argusprowl.deduplication.engine import AlertDeduplicationEngine
 from argusprowl.deduplication.fingerprint import AlertFingerprint, FingerprintConfig
 from argusprowl.dependency_injection.container import ServiceContainer
+from argusprowl.exceptions.exceptions import ValidationError
 from argusprowl.lifecycle.queue import AlertNotFoundError, AlertQueue, AlertQueueError
 from argusprowl.models.alert import Alert
 
@@ -699,7 +700,7 @@ class TestConfigurationValidation:
         ServiceContainer.reset_instance()
         try:
             config_manager = ConfigManager()
-            with pytest.raises(Exception):  # ValidationError
+            with pytest.raises(ValidationError):
                 config_manager.load(cfg_file)
         finally:
             ConfigManager.reset_instance()
@@ -718,7 +719,7 @@ class TestConfigurationValidation:
         ServiceContainer.reset_instance()
         try:
             config_manager = ConfigManager()
-            with pytest.raises(Exception):  # ValidationError
+            with pytest.raises(ValidationError):
                 config_manager.load(cfg_file)
         finally:
             ConfigManager.reset_instance()

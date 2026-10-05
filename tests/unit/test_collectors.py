@@ -37,7 +37,7 @@ from argusprowl.models.system_status import HealthStatus
 from argusprowl.services.health_service import HealthService
 
 # ---------------------------------------------------------------------------
-# Helpers – stub collectors defined locally (not exported)
+# Helpers - stub collectors defined locally (not exported)
 # ---------------------------------------------------------------------------
 
 
@@ -744,7 +744,7 @@ class TestCollectorManager:
 
 
 # ===========================================================================
-# 9. PauseAwareCollector – template method hooks
+# 9. PauseAwareCollector - template method hooks
 # ===========================================================================
 
 

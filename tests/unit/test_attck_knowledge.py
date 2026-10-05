@@ -1483,9 +1483,11 @@ class TestReplacementFailure:
                 raise OSError("simulated filesystem failure: temp→current rename failed")
             original_replace(src, dst)
 
-        with patch("argusprowl.attck.knowledge_service.os.replace", side_effect=patched_replace):
-            with pytest.raises(OSError, match="simulated filesystem failure"):
-                svc.import_snapshot(new_bytes)
+        with (
+            patch("argusprowl.attck.knowledge_service.os.replace", side_effect=patched_replace),
+            pytest.raises(OSError, match="simulated filesystem failure"),
+        ):
+            svc.import_snapshot(new_bytes)
 
         # 4. In-memory knowledge is unchanged — old data still serves correctly.
         assert svc.get_status() == AttckKnowledgeStatus.AVAILABLE

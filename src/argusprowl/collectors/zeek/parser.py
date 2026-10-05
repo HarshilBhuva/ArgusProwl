@@ -37,7 +37,7 @@ DEFAULT_ZEEK_CONN_FIELDS: list[str] = [
 class ZeekConnLogParser(Parser):
     """Parser implementation for Zeek connection logs (conn.log).
 
-    Converts tab‑separated values into populated :class:`NormalizedEvent` objects.
+    Converts tab-separated values into populated :class:`NormalizedEvent` objects.
     """
 
     def __init__(self, fields: list[str] | None = None) -> None:
@@ -54,13 +54,13 @@ class ZeekConnLogParser(Parser):
         self._fields = fields
 
     def can_parse(self, raw_data: str) -> bool:
-        """Check whether the given raw line appears to be a valid tab‑separated Zeek record.
+        """Check whether the given raw line appears to be a valid tab-separated Zeek record.
 
         Args:
             raw_data: Unparsed log line.
 
         Returns:
-            True if line is non‑empty, not a comment, and contains tabs.
+            True if line is non-empty, not a comment, and contains tabs.
         """
         line = raw_data.strip()
         if not line or line.startswith("#"):

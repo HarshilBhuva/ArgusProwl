@@ -237,9 +237,8 @@ class EnvironmentPrevalenceTracker:
 
     def _is_duplicate_unlocked(self, bucket: deque[PrevalenceObservation], obs: PrevalenceObservation) -> bool:
         for existing in bucket:
-            if obs.source_record_id and existing.source_record_id:
-                if obs.source_record_id == existing.source_record_id:
-                    return True
+            if obs.source_record_id and obs.source_record_id == existing.source_record_id:
+                return True
             if obs.event_id and existing.event_id and obs.event_id == existing.event_id:
                 return True
         return False

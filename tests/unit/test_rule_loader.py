@@ -94,7 +94,7 @@ def test_event_count_rule_invalid_count(tmp_path: Path) -> None:
         "    count: 0\n"
         "    timespan: 1h\n"
     )
-    with pytest.raises(DetectionError, match="correlation.count must be a positive integer"):
+    with pytest.raises(DetectionError, match=r"correlation\.count must be a positive integer"):
         RuleLoader(tmp_path).build_detection_manager()
 
 

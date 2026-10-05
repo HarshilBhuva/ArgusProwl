@@ -115,14 +115,14 @@ class Application:
                 collector_manager = self._container.resolve(CollectorManager)
                 collector_manager.stop_all()
             except Exception:
-                pass  # Manager not registered yet or already down – proceed.
+                pass  # Manager not registered yet or already down - proceed.
             # Persist behavior state before shutdown
             try:
                 behavior_service = self._container.resolve(EntityBehaviorService)
                 if hasattr(behavior_service, 'persist_state'):
                     behavior_service.persist_state()
             except Exception:
-                pass  # Persistence not available or already down – proceed.
+                pass  # Persistence not available or already down - proceed.
             # Close alert persistence if enabled
             try:
                 alert_persistence = self._container.resolve(AlertPersistence)
@@ -305,7 +305,7 @@ class Application:
                 event_queue=self._event_queue,
             ),
         )
-        # Phase 2.1: Collector framework – registered after health so the
+        # Phase 2.1: Collector framework - registered after health so the
         # HealthService can optionally query it via the container.
         registry = CollectorRegistry()
         self._container.register_singleton(

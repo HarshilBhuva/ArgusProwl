@@ -369,18 +369,20 @@ class RuleLoader:
                     "rare must be a mapping.",
                     details={"path": str(rule_path)},
                 )
-            if "threshold" in rare:
-                if not isinstance(rare["threshold"], int) or rare["threshold"] <= 0:
-                    raise DetectionError(
-                        "rare.threshold must be a positive integer.",
-                        details={"path": str(rule_path)},
-                    )
-            if "min_observations" in rare:
-                if not isinstance(rare["min_observations"], int) or rare["min_observations"] <= 0:
-                    raise DetectionError(
-                        "rare.min_observations must be a positive integer.",
-                        details={"path": str(rule_path)},
-                    )
+            threshold = rare.get("threshold")
+            if threshold is not None and (not isinstance(threshold, int) or threshold <= 0):
+                raise DetectionError(
+                    "rare.threshold must be a positive integer.",
+                    details={"path": str(rule_path)},
+                )
+            min_observations = rare.get("min_observations")
+            if min_observations is not None and (
+                not isinstance(min_observations, int) or min_observations <= 0
+            ):
+                raise DetectionError(
+                    "rare.min_observations must be a positive integer.",
+                    details={"path": str(rule_path)},
+                )
 
         return {
             "entity_type": entity_type,

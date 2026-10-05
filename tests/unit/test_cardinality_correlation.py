@@ -159,7 +159,7 @@ class TestCardinalityState:
         event2 = create_event(t0 + timedelta(seconds=1), dst_port=81)
         state.add(event2, 81)
 
-        triggered, count, _ = state.check_threshold(2, event2)
+        triggered, _count, _ = state.check_threshold(2, event2)
         assert triggered
 
         # event3 is 6 minutes after event1, so event1 expires.
@@ -167,7 +167,7 @@ class TestCardinalityState:
         event3 = create_event(t0 + timedelta(minutes=6), dst_port=80)
         state.add(event3, 80)
 
-        triggered, count, _ = state.check_threshold(2, event3)
+        triggered, _count, _ = state.check_threshold(2, event3)
         # Let's trace:
         # t0: 80
         # t0+1s: 81 -> triggers (count 2)

@@ -850,7 +850,7 @@ async def acknowledge_alert(alert_id: str) -> LifecycleActionResponse:
                 raise HTTPException(
                     status_code=503,
                     detail="Failed to persist lifecycle update",
-                ) from exc
+                )
 
         if alert_queue.get(parsed_alert_id) is not None:
             updated_alert = alert_manager.acknowledge_alert(parsed_alert_id)
@@ -1283,10 +1283,9 @@ async def get_entity_detail(
         elif entity_type == "dst_ip":
             if ctx.get("dst_ip") == entity_id:
                 matches = True
-        elif entity_type == "process":
+        elif entity_type == "process" and ctx.get("process_name") == entity_id and ctx.get("host"):
             # Host context required for valid process correlation
-            if ctx.get("process_name") == entity_id and ctx.get("host"):
-                matches = True
+            matches = True
 
         if matches:
             key = ecs.compute_entity_key(a)

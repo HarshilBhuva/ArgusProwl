@@ -21,7 +21,7 @@ from argusprowl.constants.priority import AlertPriority
 from argusprowl.constants.severity import Severity
 from argusprowl.correlation.entity_correlation_service import EntityCorrelationService
 from argusprowl.incident.incident_service import IncidentService
-from argusprowl.lifecycle import AlertQueue
+from argusprowl.lifecycle import AlertQueue, AlertQueueFullError
 from argusprowl.models.alert import Alert
 
 # ---------------------------------------------------------------------------
@@ -811,7 +811,7 @@ class TestBoundedQueueBehavior:
 
         q.enqueue(alert1)
         q.enqueue(alert2)
-        with pytest.raises(Exception):  # AlertQueueFull
+        with pytest.raises(AlertQueueFullError):
             q.enqueue(alert3)
 
         result = q.list_by_entity("host1:*")

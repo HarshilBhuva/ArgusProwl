@@ -266,7 +266,7 @@ class TestEntityBehaviorRuleLoader:
         rules = loader.load_rules()
 
         # Error raised when creating detector, not loading rule
-        with pytest.raises(DetectionError, match="entity.type must be a non-empty string"):
+        with pytest.raises(DetectionError, match=r"entity\.type must be a non-empty string"):
             loader.create_detector(rules[0])
 
     def test_missing_dimension_field(self, tmp_path: Path) -> None:
@@ -291,7 +291,7 @@ class TestEntityBehaviorRuleLoader:
         rules = loader.load_rules()
 
         # Error raised when creating detector, not loading rule
-        with pytest.raises(DetectionError, match="dimension.field must be a non-empty string"):
+        with pytest.raises(DetectionError, match=r"dimension\.field must be a non-empty string"):
             loader.create_detector(rules[0])
 
     def test_disabled_behavior_rule(self, tmp_path: Path) -> None:

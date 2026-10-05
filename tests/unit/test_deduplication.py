@@ -12,7 +12,8 @@ def _alert(src_ip: str = "10.0.0.1") -> Alert:
 
 def test_fingerprint_is_deterministic_versioned_and_normalized() -> None:
     fingerprint = AlertFingerprint(FingerprintConfig(("detector", "source", "src_ip"), version=2))
-    one = _alert(); two = _alert()
+    one = _alert()
+    two = _alert()
     assert fingerprint.create(one) == fingerprint.create(two)
     assert fingerprint.create(one).startswith("v2:")
 
@@ -44,8 +45,10 @@ def test_deduplication_check_update_is_atomic_across_threads() -> None:
     engine = AlertDeduplicationEngine(cooldown=60)
     results = []
     threads = [Thread(target=lambda: results.append(engine.process(_alert()))) for _ in range(20)]
-    for thread in threads: thread.start()
-    for thread in threads: thread.join()
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
     assert sum(result.emit for result in results) == 1
     assert max(result.state.occurrence_count for result in results) == 20
 

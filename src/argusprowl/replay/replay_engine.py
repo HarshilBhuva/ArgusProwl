@@ -196,17 +196,16 @@ class ReplayEngine:
             self._events_processed += 1
             if self._intelligence_service is not None:
                 self._intelligence_service.record_event(event)
-            if self._entity_behavior_service is not None:
+            if self._entity_behavior_service is not None and event.hostname:
                 # Record event for behavioral profiling
-                if event.hostname:
-                    self._entity_behavior_service.record_observation(
-                        "hostname", event.hostname, "process_name",
-                        event.process_name or "unknown", event.timestamp,
-                    )
-                    self._entity_behavior_service.record_observation(
-                        "hostname", event.hostname, "dst_ip",
-                        event.dst_ip or "unknown", event.timestamp,
-                    )
+                self._entity_behavior_service.record_observation(
+                    "hostname", event.hostname, "process_name",
+                    event.process_name or "unknown", event.timestamp,
+                )
+                self._entity_behavior_service.record_observation(
+                    "hostname", event.hostname, "dst_ip",
+                    event.dst_ip or "unknown", event.timestamp,
+                )
             detection_results = self._process_replay_event(event)
             alerts.extend(self._decide_alerts(event, detection_results))
 

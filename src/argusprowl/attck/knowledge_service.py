@@ -272,12 +272,11 @@ class AttckKnowledgeService:
 
             # Rotate: current → previous, temp → current
             # Never delete previous before new is safely installed.
-            if self._snapshot_path.is_file():
+            if self._snapshot_path.is_file() and not self._previous_snapshot_path.exists():
                 # Preserve existing previous (don't overwrite it)
-                if not self._previous_snapshot_path.exists():
-                    # Safe to move current → previous
-                    os.replace(str(self._snapshot_path), str(self._previous_snapshot_path))
-                # else: keep the existing previous, current will be overwritten
+                # Safe to move current → previous
+                os.replace(str(self._snapshot_path), str(self._previous_snapshot_path))
+            # else: keep the existing previous, current will be overwritten
 
             os.replace(str(tmp_path), str(self._snapshot_path))
         except BaseException:

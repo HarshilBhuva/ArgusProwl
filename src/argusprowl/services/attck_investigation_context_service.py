@@ -165,9 +165,11 @@ class AttckInvestigationContextService:
                     entry["tactic"] = tactic
 
             # Add source alert ID (bounded)
-            if alert_id_str not in entry["source_alert_ids"]:
-                if len(entry["source_alert_ids"]) < _MAX_SOURCES_PER_TECHNIQUE:
-                    entry["source_alert_ids"].append(alert_id_str)
+            if (
+                alert_id_str not in entry["source_alert_ids"]
+                and len(entry["source_alert_ids"]) < _MAX_SOURCES_PER_TECHNIQUE
+            ):
+                entry["source_alert_ids"].append(alert_id_str)
 
             # Add evidence references (bounded)
             evidence = obs.get("evidence")

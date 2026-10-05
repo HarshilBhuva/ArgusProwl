@@ -387,7 +387,7 @@ class CrossDetectorCorrelator:
 
         # Find indices of all occurrences of each step
         step_indices: dict[int, list[int]] = {i: [] for i in range(seq_len)}
-        for i, (_, rule_id, result_id) in enumerate(entries):
+        for i, (_, rule_id, _result_id) in enumerate(entries):
             for step_idx, expected_rule_id in enumerate(self._sequence):
                 if rule_id == expected_rule_id:
                     step_indices[step_idx].append(i)

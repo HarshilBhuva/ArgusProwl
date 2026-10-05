@@ -30,7 +30,10 @@ def test_buffer_is_safe_for_concurrent_producer_consumer() -> None:
     consumed: list[int] = []
     producer = Thread(target=lambda: [buffer.put(value, timeout=1) for value in range(20)])
     consumer = Thread(target=lambda: [consumed.append(buffer.get(timeout=1)) for _ in range(20)])
-    consumer.start(); producer.start(); producer.join(); consumer.join()
+    consumer.start()
+    producer.start()
+    producer.join()
+    consumer.join()
     assert consumed == list(range(20))
 
 

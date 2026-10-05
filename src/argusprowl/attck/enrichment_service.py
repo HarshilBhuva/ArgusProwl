@@ -112,12 +112,11 @@ class AttckEnrichmentService:
             if detector is None:
                 return False
 
-            if type(detector).__name__ == "EventCountCorrelationDetector":
-                if hasattr(detector, "get_config"):
-                    correlation = detector.get_config("correlation", {})
-                    filter_config = correlation.get("filter", {})
-                    event_type = filter_config.get("event_type", "")
-                    if isinstance(event_type, str) and event_type == "authentication_failed":
-                        return True
+            if type(detector).__name__ == "EventCountCorrelationDetector" and hasattr(detector, "get_config"):
+                correlation = detector.get_config("correlation", {})
+                filter_config = correlation.get("filter", {})
+                event_type = filter_config.get("event_type", "")
+                if isinstance(event_type, str) and event_type == "authentication_failed":
+                    return True
 
         return False
