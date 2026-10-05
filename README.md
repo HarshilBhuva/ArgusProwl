@@ -113,7 +113,7 @@ A `Dockerfile` and `docker-compose.yml` are included at the repository root.
 docker compose up --build
 
 # Run health check inside the container
-docker compose exec argusprowl uv run argusprowl health
+docker compose exec argusprowl python -m argusprowl health
 ```
 
 The compose file starts the application container on port **8080** by default.

@@ -1,11 +1,10 @@
 # syntax=docker/dockerfile:1
 # argusprowl product image: compiled React frontend + FastAPI backend,
 # single process, non-root, deterministic builds.
-
-ARG UV_VERSION=0.7.13
-
-# --- Stage 0: UV binary stage (workaround for variable expansion in --from) ---
-FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv-builder
+#
+# The virtualenv is installed at build time; at runtime the app is executed
+# directly with the venv interpreter. uv is NOT present in the final image,
+# and no Node/npm tooling remains in the runtime stage.
 
 # --- Stage 1: Frontend build (Node 22 LTS, pinned package-lock) ---
 FROM node:22-alpine AS frontend-builder
@@ -18,11 +17,28 @@ RUN npm ci
 COPY frontend/ ./
 RUN npm run build
 
-# --- Stage 2: Runtime (Python 3.13, non-root) ---
-FROM python:3.13-slim AS runtime
+# --- Stage 2: Python dependency install (build-time only) ---
+# python:3.13-slim provides the full runtime and /bin/sh.
+# uv is installed via pip into /app/.venv; the venv (with uv as a tool) is
+# then copied to the runtime stage, where uv is available only during the
+# `uv sync` step. The final image retains the venv but uv is not on PATH.
+FROM python:3.13-slim AS dep-builder
 
-# Copy uv binary from the intermediate stage (avoids variable expansion in --from)
-COPY --from=uv-builder /uv /usr/local/bin/
+ARG UV_VERSION=0.7.13
+
+WORKDIR /app
+
+COPY pyproject.toml uv.lock ./
+
+# Create the virtualenv, install uv into it, then use uv to sync deps.
+# uv is a build-time tool; it ends up in /app/.venv/bin/ but the runtime
+# stage resets PATH so it is not discoverable at runtime.
+RUN python -m venv /app/.venv \
+ && /app/.venv/bin/pip install --no-cache-dir uv==${UV_VERSION} \
+ && /app/.venv/bin/uv sync --frozen --no-dev --no-install-project --python /app/.venv/bin/python
+
+# --- Stage 3: Runtime (Python 3.13, non-root, no uv, no Node) ---
+FROM python:3.13-slim AS runtime
 
 WORKDIR /app
 
@@ -31,31 +47,31 @@ COPY src/ ./src/
 COPY config/ ./config/
 COPY pyproject.toml uv.lock ./
 
-# Runtime dependencies from the committed lockfile (no dev group).
-RUN uv sync --frozen --no-dev --no-install-project
+# Prebuilt virtualenv with all runtime dependencies (no dev group).
+COPY --from=dep-builder /app/.venv /app/.venv
 
 # Compiled frontend assets -> /app/static (resolved by api/app._static_dir()).
 COPY --from=frontend-builder /build/dist/ ./static/
 
 # Runtime state directories (SQLite storage, logs).
-RUN mkdir -p /app/data /app/logs
-VOLUME ["/app/data", "/app/logs"]
-
-# Non-root user
-RUN useradd -m -u 1000 user \
+# Ownership is baked into the image layer so named-volume first-attach
+# populates the volumes pre-owned by `user` — no runtime privilege
+# escalation needed.
+RUN mkdir -p /app/data /app/logs \
  && chown -R user:user /app/src /app/static /app/data /app/logs /app/.venv \
- && apt-get update \
- && apt-get install -y --no-install-recommends gosu \
- && apt-get clean \
- && rm -rf /var/lib/apt/lists/* \
- && gosu user true
+ # Remove the uv binary from the venv so it is not discoverable at runtime.
+ # The venv interpreter and all Python packages remain intact.
+ && rm -f /app/.venv/bin/uv /app/.venv/bin/uvx
+
 USER user
 
 # Product API port (matches config/default.yaml api.port).
 EXPOSE 8080
 
+ENV PATH="/app/.venv/bin:$PATH"
+
 HEALTHCHECK --interval=15s --timeout=3s --start-period=10s \
-  CMD ["/usr/local/bin/uv", "run", "python", "-c", \
+  CMD ["/app/.venv/bin/python", "-c", \
        "import urllib.request,sys;\nr=urllib.request.urlopen('http://127.0.0.1:8080/health',timeout=3);sys.exit(0 if r.status==200 else 1)"]
 
-CMD ["/usr/local/bin/uv", "run", "python", "-m", "argusprowl", "server"]
+CMD ["/app/.venv/bin/python", "-m", "argusprowl", "server"]

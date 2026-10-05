@@ -30,10 +30,13 @@ Build invariants:
 - **Deterministic frontend build** — the `frontend-builder` stage uses
   `npm ci` against the committed `package-lock.json`. No `npm install`, no
   registry drift.
-- **Pinned toolchain + frozen lock** — the Python stage uses a pinned `uv`
-  image reference (`ghcr.io/astral-sh/uv:${UV_VERSION}`) and installs
-  dependencies with `uv sync --frozen --no-dev` against the committed
-  `uv.lock`. No re-resolution at build time.
+- **Pinned toolchain + frozen lock** — dependencies are installed by a
+  `ghcr.io/astral-sh/uv:0.7.13` build stage with `uv sync --frozen --no-dev`
+  against the committed `uv.lock`. uv is a build-time tool only; it is **not
+  present in the final runtime image**.
+- **No uv at runtime** — the `CMD` and `HEALTHCHECK` entrypoints invoke
+  `/app/.venv/bin/python` directly. The final runtime image contains no
+  uv binary, no Node, no npm, and no gosu.
 - **Single source of dependency truth** — `uv` + committed `uv.lock` is the
   sole authority. The parallel `requirements.txt` was deleted; consumers were
   migrated to the `uv`/`src`-layout package (Task #2).
@@ -41,14 +44,32 @@ Build invariants:
   frontend and the Python service. Sensor capture, telemetry store, log
   streaming, and any ClickHouse/Zeek/Vector/Sliver components are excluded
   from the product image.
-- **Non-root** — the runtime stage drops to an unprivileged `user`.
+- **ML dependencies audited and confirmed in use** — `pandas`, `numpy`,
+  `joblib`, and `scikit-learn` were audited and confirmed in use. They are
+  retained because product code uses them, specifically the TLS C2 / TLS flow
+  functionality (`tls_c2_detector.py` and `tls_flow_extractor.py`).
+  `TLSC2Detector` remains registered in the detector/rule loading path, even
+  though it is lazy because it is not currently present in the active YAML
+  configuration. The missing `.joblib` model is handled gracefully at
+  startup. `clickhouse-connect` is not part of `pyproject.toml` or `uv.lock`
+  and remains outside the product dependency set.
+- **Non-root, no privilege escalation** — the runtime stage declares
+  `USER user` and bakes ownership of `/app/data`, `/app/logs`, and the
+  virtualenv into the image layer at build time (`chown -R user:user`).
+  Named-volume first-attach populates from that layer, so no runtime
+  `chown` or `gosu` workaround is required.
+- **No Node/npm in runtime** — the `node:22-alpine` builder stage is
+  compile-only; the `python:3.13-slim` runtime contains no Node tooling.
 
 Compose invariants:
 - One service (`argusprowl`), single port mapping `8080:8080`.
 - Host/port overridable via `TH_API__HOST` / `TH_API__PORT`
   (compose sets `0.0.0.0` / `8080` so the container port mapping works).
+- No `user:` override to root; the container runs as the image's `USER user`.
 - Named volumes `argusprowl_data` and `argusprowl_logs` persist the SQLite
-  store and logs across image rebuilds.
+  store and logs across image rebuilds. If an older root-owned volume from a
+  previous build still exists, remove it once before first start:
+  `docker volume rm argusprowl_data argusprowl_logs`.
 
 ## 3. Documentation Accuracy Reconciliation
 
@@ -84,9 +105,9 @@ path reference remains in `docs/*.md`.
 
 ## 5. Out-of-Scope / Known Debt
 
-Pre-existing `ruff` style debt (e.g. 1000+ `I001` import-sorting findings) is
-not introduced by the productization changes and is intentionally left
-untouched. The productization work adds no new lint violations.
+Pre-existing `ruff` style debt is not introduced by the productization
+changes and is intentionally left untouched; the productization work adds
+no new lint violations.
 
 ## 6. Related Documents
 

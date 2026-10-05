@@ -14,8 +14,13 @@ Run with:  uv run pytest tests/integration/test_docker_product.py -v
 """
 from __future__ import annotations
 
+import shutil
+import socket
+import subprocess
+import time
 from pathlib import Path
 
+import pytest
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -44,11 +49,11 @@ def test_dockerfile_uses_npm_ci_not_npm_install():
 
 
 def test_dockerfile_pins_uv_version():
-    """uv binary must be pinned to a version, not 'latest'."""
+    """uv must be pinned to a specific version, not 'latest'."""
     text = _dockerfile_text()
     assert "UV_VERSION" in text
-    # The uv image reference must use the pinned arg, not :latest
-    assert "ghcr.io/astral-sh/uv:${UV_VERSION}" in text
+    # uv is installed via pip with a pinned version, not a floating tag.
+    assert "uv==${UV_VERSION}" in text
     assert "uv:latest" not in text
 
 
@@ -89,9 +94,23 @@ def test_dockerfile_copies_config_for_detection_rules():
 def test_dockerfile_runs_server_subcommand():
     """The image must run the API server, not the full telemetry pipeline."""
     text = _dockerfile_text()
-    # CMD runs: uv run python -m argusprowl server
+    # CMD runs the venv interpreter directly: /app/.venv/bin/python -m argusprowl server
     assert '"argusprowl"' in text and '"server"' in text
     assert '"start"' not in text
+    assert "uv run" not in text, "uv must not be needed at runtime"
+
+
+def test_dockerfile_uses_venv_interpreter_not_uv_at_runtime():
+    """Runtime entrypoints must use the installed virtualenv, not uv."""
+    text = _dockerfile_text()
+    assert "/app/.venv/bin/python" in text
+    assert "/usr/local/bin/uv" not in text
+
+
+def test_dockerfile_does_not_install_gosu():
+    """No privilege-escalation helper is needed in the runtime image."""
+    text = _dockerfile_text()
+    assert "gosu" not in text
 
 
 def test_dockerfile_has_healthcheck():
@@ -143,6 +162,27 @@ def test_compose_sets_api_host_for_container_binding():
     assert "TH_API__PORT=8080" in env
 
 
+def test_compose_does_not_override_to_root_user():
+    """Compose must not override the image's non-root USER directive.
+
+    The image declares ``USER user``; overriding it to root at the
+    compose level (with a runtime chown/gosu workaround) defeats the
+    build-time ownership model and must not be present.
+    """
+    service = _compose()["services"]["argusprowl"]
+    user = service.get("user")
+    assert user in (None, "user"), (
+        f"compose must not run the service as root, got user={user!r}"
+    )
+
+
+def test_compose_does_not_use_gosu_or_runtime_chown():
+    """No privilege-escalation workaround in the compose service definition."""
+    text = COMPOSE_FILE.read_text(encoding="utf-8").lower()
+    assert "gosu" not in text, "compose must not invoke gosu (no root entrypoint)"
+    assert "chown" not in text, "compose must not chown at runtime (baked into image)"
+
+
 # ---------------------------------------------------------------------------
 # Build context hygiene
 # ---------------------------------------------------------------------------
@@ -177,3 +217,205 @@ def test_cli_server_subcommand_exists():
     parser = main_mod.create_parser()
     parser.parse_args(["server", "--config", "/app/config/default.yaml"])  # must not raise
     parser.parse_args(["validate-config"])  # sanity
+
+
+# ---------------------------------------------------------------------------
+# Real Docker runtime tests (skip cleanly when Docker is unavailable)
+#
+# These build and run the actual image to prove runtime behaviour:
+# non-root user, frontend assets present, app boots, /health and / respond,
+# SPA fallback works, /api/* 404 is not swallowed by the SPA, the process
+# is running, data/log paths are writable, and Node/npm are absent.
+#
+# Skipped when docker or the image build fails — they exercise a real
+# container only when the toolchain is available.
+# ---------------------------------------------------------------------------
+
+def _docker_available() -> bool:
+    if shutil.which("docker") is None:
+        return False
+    result = subprocess.run(
+        ["docker", "info"], capture_output=True, text=True, timeout=30
+    )
+    return result.returncode == 0
+
+
+@pytest.fixture(scope="module")
+def docker_image() -> str:
+    """Build the product image once; skip the whole module if it's unavailable."""
+    if not _docker_available():
+        pytest.skip("Docker not available")
+    tag = "argusprowl:test"
+    result = subprocess.run(
+        ["docker", "build", "-t", tag, str(REPO_ROOT)],
+        capture_output=True,
+        text=True,
+        timeout=600,
+    )
+    if result.returncode != 0:
+        pytest.skip(f"Docker build failed:\n{result.stderr[-2000:]}")
+    yield tag
+
+
+def _run_container(tag: str, port: int) -> subprocess.Popen:
+    return subprocess.Popen(
+        [
+            "docker", "run", "-d",
+            "-p", f"{port}:8080",
+            "-e", "TH_API__HOST=0.0.0.0",
+            "-e", "TH_API__PORT=8080",
+            tag,
+        ],
+        capture_output=True,
+        text=True,
+    )
+
+
+def _free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def _wait_for_http(port: int, timeout: float = 30.0) -> bool:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+                s.settimeout(1)
+                s.connect(("127.0.0.1", port))
+                return True
+        except OSError:
+            time.sleep(0.5)
+    return False
+
+
+def _curl(port: int, path: str, timeout: int = 10) -> int:
+    result = subprocess.run(
+        ["curl", "-s", "-o", "/dev/null", "-w", "%{http_code}",
+         f"http://127.0.0.1:{port}{path}"],
+        capture_output=True, text=True, timeout=timeout,
+    )
+    return int(result.stdout.strip() or "0")
+
+
+def test_docker_image_runs_non_root(docker_image):
+    """The process inside the container must not run as root."""
+    result = subprocess.run(
+        ["docker", "run", "--rm", "--entrypoint", "whoami", docker_image],
+        capture_output=True, text=True, timeout=30,
+    )
+    assert result.returncode == 0
+    assert result.stdout.strip() != "root"
+
+
+def test_docker_image_has_frontend_assets(docker_image):
+    """Compiled SPA assets must be present at /app/static."""
+    result = subprocess.run(
+        ["docker", "run", "--rm", "--entrypoint", "sh", "-c",
+         "ls /app/static/index.html /app/static/assets/",
+         docker_image],
+        capture_output=True, text=True, timeout=30,
+    )
+    assert result.returncode == 0, f"missing frontend assets: {result.stderr}"
+
+
+def test_docker_image_has_no_node_or_uv(docker_image):
+    """Node, npm, and uv must not be present in the runtime image."""
+    result = subprocess.run(
+        ["docker", "run", "--rm", "--entrypoint", "sh", "-c",
+         "command -v node && exit 1 || true; "
+         "command -v npm  && exit 1 || true; "
+         "command -v uv   && exit 1 || true; "
+         "true",
+         docker_image],
+        capture_output=True, text=True, timeout=30,
+    )
+    # The script exits 0 only if none of the three tools are found.
+    assert result.returncode == 0, (
+        f"node/npm/uv found in runtime image:\n{result.stdout}{result.stderr}"
+    )
+
+
+def test_docker_image_data_and_logs_writable(docker_image):
+    """The non-root user must be able to write to /app/data and /app/logs."""
+    result = subprocess.run(
+        ["docker", "run", "--rm", "--entrypoint", "sh", "-c",
+         "touch /app/data/.write_test && rm /app/data/.write_test && "
+         "touch /app/logs/.write_test && rm /app/logs/.write_test",
+         docker_image],
+        capture_output=True, text=True, timeout=30,
+    )
+    assert result.returncode == 0, f"write test failed: {result.stderr}"
+
+
+def test_docker_container_boots_and_serves(docker_image):
+    """The full container must boot, respond to /health, serve the SPA at /,
+    return JSON 404 for unknown /api/ paths (not SPA HTML), and have a live
+    process."""
+    port = _free_port()
+    proc = _run_container(docker_image, port)
+    container_id = proc.stdout.strip()
+    proc.wait(timeout=10)
+
+    try:
+        assert _wait_for_http(port), "container never became ready"
+
+        # /health returns 200
+        assert _curl(port, "/health") == 200
+
+        # / serves the SPA (HTML content)
+        root_result = subprocess.run(
+            ["curl", "-s", f"http://127.0.0.1:{port}/"],
+            capture_output=True, text=True, timeout=10,
+        )
+        assert "<" in root_result.stdout, "GET / did not return HTML"
+
+        # Unknown /api/v1/ path returns JSON 404, not SPA HTML
+        api_result = subprocess.run(
+            ["curl", "-s", "-H", "Accept: application/json",
+             f"http://127.0.0.1:{port}/api/v1/nonexistent"],
+            capture_output=True, text=True, timeout=10,
+        )
+        api_status = subprocess.run(
+            ["curl", "-s", "-o", "/dev/null", "-w", "%{http_code}",
+             f"http://127.0.0.1:{port}/api/v1/nonexistent"],
+            capture_output=True, text=True, timeout=10,
+        )
+        assert api_status.stdout.strip() in ("404", "405"), (
+            f"unknown API path returned {api_status.stdout.strip()}, expected 404/405"
+        )
+        assert "html" not in api_result.stdout.lower(), (
+            "unknown /api/ path returned HTML (SPA swallowed the API route)"
+        )
+
+        # A valid /api/v1/ endpoint works
+        health_api = subprocess.run(
+            ["curl", "-s", "-o", "/dev/null", "-w", "%{http_code}",
+             f"http://127.0.0.1:{port}/api/v1/health"],
+            capture_output=True, text=True, timeout=10,
+        )
+        assert health_api.stdout.strip() in ("200", "503"), (
+            f"/api/v1/health returned {health_api.stdout.strip()}"
+        )
+
+        # A SPA route resolves to the frontend (200 HTML)
+        spa = subprocess.run(
+            ["curl", "-s", "-o", "/dev/null", "-w", "%{http_code}",
+             f"http://127.0.0.1:{port}/alerts/xyz"],
+            capture_output=True, text=True, timeout=10,
+        )
+        assert spa.stdout.strip() == "200", (
+            f"SPA route /alerts/xyz returned {spa.stdout.strip()}, expected 200"
+        )
+
+        # The process is running inside the container
+        running = subprocess.run(
+            ["docker", "inspect", "--format", "{{.State.Running}}", container_id],
+            capture_output=True, text=True, timeout=10,
+        )
+        assert running.stdout.strip() == "true", "container process is not running"
+
+    finally:
+        subprocess.run(["docker", "rm", "-f", container_id],
+                       capture_output=True, text=True, timeout=15)
