@@ -29,9 +29,10 @@ vi.mock('./hooks/useQueries', () => ({
   useEntityTimeline: vi.fn(),
   useRules: vi.fn(),
   useRuleDetail: vi.fn(),
+  useEvidence: vi.fn(),
 }));
 
-import { useHealth, useMetrics, useAlerts, useEntities, useEntityDetail, useEntityTimeline, useRules, useRuleDetail } from './hooks/useQueries';
+import { useHealth, useMetrics, useAlerts, useEntities, useEntityDetail, useEntityTimeline, useRules, useRuleDetail, useEvidence } from './hooks/useQueries';
 import App from './App';
 
 const mockUseHealth = useHealth as ReturnType<typeof vi.fn>;
@@ -42,6 +43,7 @@ const mockUseEntityDetail = useEntityDetail as ReturnType<typeof vi.fn>;
 const mockUseEntityTimeline = useEntityTimeline as ReturnType<typeof vi.fn>;
 const mockUseRules = useRules as ReturnType<typeof vi.fn>;
 const mockUseRuleDetail = useRuleDetail as ReturnType<typeof vi.fn>;
+const mockUseEvidence = useEvidence as ReturnType<typeof vi.fn>;
 
 describe('Threat Hunter Frontend', () => {
   beforeEach(() => {
@@ -50,6 +52,7 @@ describe('Threat Hunter Frontend', () => {
     mockUseEntities.mockReturnValue({ data: null, isLoading: false, error: null, refetch: vi.fn() });
     mockUseEntityDetail.mockReturnValue({ data: null, isLoading: false, error: null, refetch: vi.fn() });
     mockUseEntityTimeline.mockReturnValue({ data: null, isLoading: false, error: null, refetch: vi.fn() });
+    mockUseEvidence.mockReturnValue({ data: null, isLoading: false, error: null, refetch: vi.fn() });
   });
 
   it('renders the application shell', () => {

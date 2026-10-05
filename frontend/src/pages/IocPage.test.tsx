@@ -21,12 +21,14 @@ vi.mock('../lib/api', () => ({
 
 vi.mock('../hooks/useQueries', () => ({
   useIocLookup: vi.fn(),
+  useEvidence: vi.fn(),
 }));
 
-import { useIocLookup } from '../hooks/useQueries';
+import { useIocLookup, useEvidence } from '../hooks/useQueries';
 import { IocPage, IocDetailPage } from './IocPage';
 
 const mockUseIocLookup = useIocLookup as ReturnType<typeof vi.fn>;
+const mockUseEvidence = useEvidence as ReturnType<typeof vi.fn>;
 const mockApi = vi.mocked(await import('../lib/api')).api;
 
 const mockObservations = [
@@ -132,6 +134,11 @@ const mockSampleResult = {
 describe('IocPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockUseEvidence.mockReturnValue({
+      data: null,
+      isLoading: false,
+      error: null,
+    });
   });
 
   it('renders the lookup form', () => {
@@ -207,6 +214,11 @@ describe('IocDetailPage', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mockUseEvidence.mockReturnValue({
+      data: null,
+      isLoading: false,
+      error: null,
+    });
   });
 
   it('renders loading state', () => {

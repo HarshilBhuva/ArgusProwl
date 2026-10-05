@@ -26,20 +26,28 @@ vi.mock('../hooks/useQueries', () => ({
   useEntities: vi.fn(),
   useEntityDetail: vi.fn(),
   useEntityTimeline: vi.fn(),
+  useEvidence: vi.fn(),
 }));
 
-import { useEntities, useEntityDetail, useEntityTimeline } from '../hooks/useQueries';
+import { useEntities, useEntityDetail, useEntityTimeline, useEvidence } from '../hooks/useQueries';
 import { EntitiesPage, EntityDetailPage } from './EntitiesPage';
 
 const mockUseEntities = useEntities as ReturnType<typeof vi.fn>;
 const mockUseEntityDetail = useEntityDetail as ReturnType<typeof vi.fn>;
 const mockUseEntityTimeline = useEntityTimeline as ReturnType<typeof vi.fn>;
+const mockUseEvidence = useEvidence as ReturnType<typeof vi.fn>;
 const mockApi = vi.mocked(await import('../lib/api')).api;
 
 describe('EntitiesPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockUseEntityTimeline.mockReturnValue({
+      data: null,
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    mockUseEvidence.mockReturnValue({
       data: null,
       isLoading: false,
       error: null,
@@ -180,6 +188,12 @@ describe('EntityDetailPage', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mockUseEvidence.mockReturnValue({
+      data: null,
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
   });
 
   it('renders loading state', () => {
