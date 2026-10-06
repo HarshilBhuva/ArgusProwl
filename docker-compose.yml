@@ -36,4 +36,6 @@ services:
 
 volumes:
   argusprowl_data:
+    name: argusprowl_data
   argusprowl_logs:
+    name: argusprowl_logs

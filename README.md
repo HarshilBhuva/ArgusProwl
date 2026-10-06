@@ -107,6 +107,8 @@ This mechanism is useful for containerized deployments without touching YAML.
 ## Docker
 
 A `Dockerfile` and `docker-compose.yml` are included at the repository root.
+Data (`data/`) and logs (`logs/`) are stored in named Docker volumes so they
+survive image rebuilds.
 
 ```bash
 # Build and run locally
@@ -117,6 +119,14 @@ docker compose exec argusprowl python -m argusprowl health
 ```
 
 The compose file starts the application container on port **8080** by default.
+
+### Makefile shortcuts
+
+```bash
+make deploy    # start (or restart) the container
+make clean     # stop the container and remove all data/logs volumes
+make clean && make deploy  # full reset to factory defaults
+```
 
 ---
 

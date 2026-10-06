@@ -11,6 +11,10 @@ deploy:
 	@echo "Starting ArgusProwl product container..."
 	docker compose up -d
 
+clean:
+	@echo "Stopping container and removing all data/logs volumes..."
+	docker compose down -v
+
 run-sweep:
 	@echo "Executing N=40 Boundary Sweep..."
 	.venv/bin/python scripts/evaluate_jitter_boundary.py --count 40 --baseline-runs 5
