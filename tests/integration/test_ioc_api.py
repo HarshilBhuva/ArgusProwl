@@ -10,15 +10,13 @@ import pytest
 from fastapi.testclient import TestClient
 
 from argusprowl.api.app import create_api_app
-from argusprowl.behavior.analyst_behavior_query_service import AnalystBehaviorQueryService
 from argusprowl.behavior.analyst_annotation_service import AnalystAnnotationService
-from argusprowl.behavior.entity_behavior_service import EntityBehaviorService
+from argusprowl.behavior.analyst_behavior_query_service import AnalystBehaviorQueryService
 from argusprowl.correlation.entity_correlation_service import EntityCorrelationService
 from argusprowl.dependency_injection.container import ServiceContainer
 from argusprowl.incident.incident_service import IncidentService
-from argusprowl.services.ioc_investigation_service import IocInvestigationService
-from argusprowl.lifecycle.queue import AlertQueue
 from argusprowl.services.alert_search_service import AlertSearchService
+from argusprowl.services.ioc_investigation_service import IocInvestigationService
 
 
 @pytest.fixture
@@ -47,7 +45,9 @@ def api_client(ioc_service: IocInvestigationService) -> TestClient:
 
 
 class TestIocLookup:
-    def test_lookup_domain(self, api_client: TestClient, ioc_service: IocInvestigationService) -> None:
+    def test_lookup_domain(
+        self, api_client: TestClient, ioc_service: IocInvestigationService
+    ) -> None:
         """Test that IOC lookup returns 200 with expected fields."""
         mock_result = MagicMock()
         mock_result.indicator = "example.com"
@@ -108,7 +108,9 @@ class TestIocLookup:
         assert data["indicator"] == "192.168.1.1"
         assert "observations" in data
 
-    def test_lookup_fqdn(self, api_client: TestClient, ioc_service: IocInvestigationService) -> None:
+    def test_lookup_fqdn(
+        self, api_client: TestClient, ioc_service: IocInvestigationService
+    ) -> None:
         """Test that FQDN lookup returns 200 with expected indicator."""
         mock_result = MagicMock()
         mock_result.indicator = "sub.example.com"

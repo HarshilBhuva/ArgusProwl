@@ -12,6 +12,7 @@ import { NotFoundPage } from './pages/NotFoundPage';
 import { IocDetailPage, IocPage } from './pages/IocPage';
 import { RuleDetailPage, RulesPage } from './pages/RulesPage';
 import { EvidenceDetailPage } from './pages/EvidenceDetailPage';
+import { EvidencePage } from './pages/EvidencePage';
 
 function AlertDetailRoute() {
   const { id } = useParams<{ id: string }>();
@@ -61,6 +62,7 @@ function AppRoutes() {
       <Route path="/rules/:ruleId" element={<RuleDetailRoute />} />
       <Route path="/iocs" element={<IocPage />} />
       <Route path="/iocs/:indicator" element={<IocDetailPage />} />
+      <Route path="/evidence" element={<EvidencePage />} />
       <Route path="/evidence/:id" element={<EvidenceDetailPage />} />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>

@@ -291,6 +291,31 @@ export interface EvidenceStatsResponse {
   capacity_used_pct: number;
 }
 
+export interface AttckTechniqueSummary {
+  technique_id: string;
+  mapping_type: string;
+  technique_name: string | null;
+  tactic: string | null;
+  version: string;
+  source_alert_ids: string[];
+  evidence_refs: Record<string, any>[];
+  rationale: string | null;
+}
+
+export interface AttckOverviewResponse {
+  knowledge_status: string;
+  attck_version: string | null;
+  total_techniques: number;
+  total_tactics: number;
+  mapping_count: number;
+  mapped_technique_ids: string[];
+}
+
+export interface AttckInvestigationResponse {
+  alert_count: number;
+  techniques: AttckTechniqueSummary[];
+}
+
 export interface EvidenceSearchParams {
   limit?: number;
   event_id?: string;

@@ -71,9 +71,7 @@ def api_client(sample_alert: Alert) -> TestClient:
             behavior_query_service=mock_behavior,
             entity_correlation_service=ecs,
         )
-        container.register_singleton(
-            InvestigationTimelineService, lambda: timeline_service
-        )
+        container.register_singleton(InvestigationTimelineService, lambda: timeline_service)
         app = create_api_app()
         yield TestClient(app)
 

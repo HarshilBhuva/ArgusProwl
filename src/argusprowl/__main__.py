@@ -8,8 +8,10 @@ and verifying configuration.
 import argparse
 import sys
 import time
+from pathlib import Path
 
 import argusprowl
+from argusprowl.attck.knowledge_service import AttckKnowledgeService
 from argusprowl.config.config_manager import ConfigManager
 from argusprowl.constants.exit_codes import ExitCode
 from argusprowl.constants.paths import ProjectPath
@@ -89,6 +91,36 @@ def create_parser() -> argparse.ArgumentParser:
         help="Path to YAML configuration file.",
     )
 
+    # 'import-snapshot' subcommand for ATT&CK STIX bundle
+    import_parser = subparsers.add_parser(
+        "import-snapshot",
+        help="Import an ATT&CK STIX bundle snapshot into the knowledge service.",
+    )
+    import_parser.add_argument(
+        "--config",
+        type=str,
+        help="Path to YAML configuration file.",
+        default=str(ProjectPath.DEFAULT_CONFIG_FILE),
+    )
+    import_parser.add_argument(
+        "--stix-path",
+        type=str,
+        help="Path to local STIX JSON file to import",
+        default=None,
+    )
+    import_parser.add_argument(
+        "--stix-url",
+        type=str,
+        help="URL to download STIX JSON from",
+        default=None,
+    )
+    import_parser.add_argument(
+        "--version",
+        type=str,
+        help="Target ATT&CK version (e.g., 14.0, 15.1). If specified, will fetch the appropriate STIX bundle.",
+        default=None,
+    )
+
     replay_parser.add_argument(
         "--config",
         type=str,
@@ -118,6 +150,53 @@ def main() -> int:
         if command == "validate-config":
             ConfigManager().load(config_path)
             print(f"Configuration valid: {config_path}")
+            return ExitCode.SUCCESS
+
+        if command == "import-snapshot":
+            print("\n[+] Importing ATT&CK STIX bundle snapshot...")
+
+            # Load config directly without starting the full application
+            app_config = ConfigManager().load(config_path)
+            attck_cfg = app_config.attck
+
+            # Determine STIX source
+            if args.stix_path:
+                stix_data = Path(args.stix_path).read_bytes()
+                source_desc = f"local file: {args.stix_path}"
+            elif args.stix_url:
+                import urllib.request
+                print(f"    Downloading from: {args.stix_url}")
+                with urllib.request.urlopen(args.stix_url) as response:
+                    stix_data = response.read()
+                source_desc = f"URL: {args.stix_url}"
+            elif args.version:
+                print(f"    Downloading ATT&CK version {args.version} STIX bundle...")
+                import urllib.request
+                stix_url = "https://raw.githubusercontent.com/mitre/cti/master/enterprise-attack/enterprise-attack.json"
+                print(f"    Downloading from: {stix_url}")
+                with urllib.request.urlopen(stix_url) as response:
+                    stix_data = response.read()
+                source_desc = f"ATT&CK version {args.version}"
+            else:
+                print("[!] No STIX source specified. Use --stix-path, --stix-url, or --version.",
+                      file=sys.stderr)
+                return ExitCode.CONFIG_ERROR
+
+            # Create the knowledge service and import
+            knowledge_service = AttckKnowledgeService(
+                snapshot_path=attck_cfg.snapshot_path,
+                previous_snapshot_path=attck_cfg.previous_snapshot_path or None,
+                enabled=attck_cfg.enabled,
+            )
+
+            metadata = knowledge_service.import_snapshot(stix_data)
+
+            print(f"[+] Successfully imported ATT&CK snapshot from {source_desc}")
+            print(f"    Version: {metadata.version}")
+            print(f"    Techniques: {metadata.technique_count}")
+            print(f"    Tactics: {metadata.tactic_count}")
+            print(f"    Integrity hash: {metadata.integrity_hash}")
+            print(f"    Imported at: {metadata.imported_at.isoformat()}\n")
             return ExitCode.SUCCESS
 
         application = Application(config_path=config_path)

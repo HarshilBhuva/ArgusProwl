@@ -21,7 +21,10 @@ from argusprowl.api.response_models import (
     AlertSearchResponse,
     AnnotationCreateRequest,
     AnnotationResponse,
+    AttckInvestigationResponse,
     AttckMappingResponse,
+    AttckOverviewResponse,
+    AttckTechniqueSummaryResponse,
     EntityDetailResponse,
     EntityItemResponse,
     EntityListResponse,
@@ -2022,3 +2025,126 @@ async def get_evidence_detail(event_id: str) -> dict[str, Any]:
         event=event_response,
         record=record_response,
     ).model_dump()
+
+
+# ---------------------------------------------------------------------------
+# ATT&CK Investigation (Phase 6.5)
+# ---------------------------------------------------------------------------
+
+
+@router.get(
+    "/attck/overview",
+    summary="ATT&CK knowledge status and technique coverage",
+    response_model=AttckOverviewResponse,
+)
+async def get_attck_overview() -> AttckOverviewResponse:
+    """Return global ATT&CK knowledge status and mapping coverage summary."""
+    from argusprowl.attck.knowledge_service import AttckKnowledgeService
+    from argusprowl.attck.mapping_registry import AttckMappingRegistry
+    from argusprowl.dependency_injection.container import ServiceContainer
+
+    container = ServiceContainer.get_instance()
+    if not container.is_registered(AttckKnowledgeService):
+        raise HTTPException(status_code=503, detail="ATT&CK knowledge service not available")
+
+    knowledge = container.resolve(AttckKnowledgeService)
+    status = knowledge.get_status()
+
+    mapping_count = 0
+    mapped_technique_ids: set[str] = set()
+    if container.is_registered(AttckMappingRegistry):
+        registry = container.resolve(AttckMappingRegistry)
+        mappings = registry.get_all()
+        mapping_count = len(mappings)
+        mapped_technique_ids = {m.technique_id for m in mappings}
+
+    return AttckOverviewResponse(
+        knowledge_status=status.value,
+        attck_version=knowledge.get_version(),
+        total_techniques=knowledge.get_metadata().technique_count
+        if knowledge.get_metadata()
+        else 0,
+        total_tactics=knowledge.get_metadata().tactic_count if knowledge.get_metadata() else 0,
+        mapping_count=mapping_count,
+        mapped_technique_ids=sorted(mapped_technique_ids),
+    )
+
+
+@router.get(
+    "/attck/investigation",
+    summary="ATT&CK investigation for a set of alerts",
+    response_model=AttckInvestigationResponse,
+)
+async def get_attck_investigation(
+    alert_ids: str = Query(
+        ...,
+        description="Comma-separated alert IDs to investigate for ATT&CK observations.",
+        max_length=4096,
+    ),
+) -> AttckInvestigationResponse:
+    """Aggregate ATT&CK technique summaries for a set of alert IDs."""
+    from argusprowl.dependency_injection.container import ServiceContainer
+    from argusprowl.services.attck_investigation_context_service import (
+        AttckInvestigationContextService,
+    )
+
+    container = ServiceContainer.get_instance()
+
+    ids = [a.strip() for a in alert_ids.split(",") if a.strip()]
+    if not ids:
+        raise HTTPException(status_code=400, detail="No alert IDs provided.")
+    if len(ids) > 256:
+        raise HTTPException(status_code=400, detail="Maximum 256 alert IDs per request.")
+
+    import uuid
+
+    alerts = []
+    not_found = []
+    for aid in ids:
+        parsed = None
+        try:
+            parsed = uuid.UUID(aid)
+        except (ValueError, AttributeError):
+            not_found.append(aid)
+            continue
+
+        alert = None
+        if container.is_registered(AlertQueue):
+            try:
+                alert = container.resolve(AlertQueue).get(parsed)
+            except Exception:
+                pass
+        if alert is None and container.is_registered(AlertPersistence):
+            try:
+                alert = container.resolve(AlertPersistence).load_alert(parsed)
+            except Exception:
+                pass
+        if alert is not None:
+            alerts.append(alert)
+        else:
+            not_found.append(aid)
+
+    if not alerts and not_found:
+        raise HTTPException(status_code=404, detail="No matching alerts found.")
+
+    context_service = AttckInvestigationContextService()
+    summaries = context_service.aggregate(tuple(alerts))
+
+    technique_responses = [
+        AttckTechniqueSummaryResponse(
+            technique_id=s.technique_id,
+            mapping_type=s.mapping_type,
+            technique_name=s.technique_name,
+            tactic=s.tactic,
+            version=s.version,
+            source_alert_ids=list(s.source_alert_ids),
+            evidence_refs=list(s.evidence_refs),
+            rationale=s.rationale,
+        )
+        for s in summaries
+    ]
+
+    return AttckInvestigationResponse(
+        alert_count=len(alerts),
+        techniques=technique_responses,
+    )

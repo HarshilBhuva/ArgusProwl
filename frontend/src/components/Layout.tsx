@@ -8,6 +8,7 @@ const NAV_ITEMS = [
   { to: '/entities', label: 'Entities', end: false },
   { to: '/rules', label: 'Rules', end: false },
   { to: '/iocs', label: 'IOCs', end: false },
+  { to: '/attck', label: 'ATT&CK', end: false },
 ];
 
 function NavItems({ className }: { className?: string }) {

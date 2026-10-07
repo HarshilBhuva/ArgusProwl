@@ -267,7 +267,7 @@ class AttckMappingResponse(BaseModel):
     technique_id: str = Field(..., description="MITRE ATT&CK technique ID.")
     mapping_type: str = Field(..., description="Type of mapping (e.g. DIRECT, SUPPORTED).")
     subtechnique_id: str | None = Field(default=None, description="Optional subtechnique ID.")
-    rationale: str = Field(default="", description="Why this mapping applies.")
+    rationale: str | None = Field(default=None, description="Why this mapping applies.")
 
 
 class RuleDetailResponse(BaseModel):
@@ -455,4 +455,52 @@ class EvidenceStatsResponse(BaseModel):
     eviction_count: int = Field(..., description="Total events evicted since startup.")
     capacity_used_pct: float = Field(
         ..., description="Percentage of store capacity currently used."
+    )
+
+
+# ---------------------------------------------------------------------------
+# ATT&CK Investigation (Phase 6.5)
+# ---------------------------------------------------------------------------
+
+
+class AttckTechniqueSummaryResponse(BaseModel):
+    """Aggregated ATT&CK technique summary for an investigation context."""
+
+    technique_id: str = Field(..., description="MITRE ATT&CK technique ID.")
+    mapping_type: str = Field(..., description="Mapping type: DIRECT, SUPPORTED, CONTEXTUAL.")
+    technique_name: str | None = Field(default=None, description="Human-readable technique name.")
+    tactic: str | None = Field(default=None, description="ATT&CK tactic/category.")
+    version: str = Field(
+        ..., description="ATT&CK knowledge version this observation was recorded against."
+    )
+    source_alert_ids: list[str] = Field(
+        default_factory=list, description="Alert IDs that triggered this technique."
+    )
+    evidence_refs: list[dict[str, Any]] = Field(
+        default_factory=list, description="Evidence references from observations."
+    )
+    rationale: str | None = Field(default=None, description="Why this mapping applies.")
+
+
+class AttckOverviewResponse(BaseModel):
+    """Global ATT&CK knowledge status and technique counts."""
+
+    knowledge_status: str = Field(
+        ..., description="Knowledge status: AVAILABLE, DEGRADED, EMPTY, UNAVAILABLE."
+    )
+    attck_version: str | None = Field(default=None, description="ATT&CK knowledge version.")
+    total_techniques: int = Field(..., description="Number of techniques in the knowledge service.")
+    total_tactics: int = Field(..., description="Number of tactics in the knowledge service.")
+    mapping_count: int = Field(..., description="Total authorized mapping entries.")
+    mapped_technique_ids: list[str] = Field(
+        default_factory=list, description="Distinct technique IDs covered by mappings."
+    )
+
+
+class AttckInvestigationResponse(BaseModel):
+    """ATT&CK investigation result for a set of alert IDs."""
+
+    alert_count: int = Field(..., description="Number of alerts processed.")
+    techniques: list[AttckTechniqueSummaryResponse] = Field(
+        default_factory=list, description="Aggregated ATT&CK technique summaries."
     )

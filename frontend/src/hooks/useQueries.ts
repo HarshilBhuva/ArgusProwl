@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api';
-import type { AlertSearchParams, EvidenceSearchParams, IocInvestigationResponse } from '../types/api';
+import type { AlertSearchParams, AttckInvestigationResponse, EvidenceSearchParams, IocInvestigationResponse } from '../types/api';
 
 export const queryKeys = {
   health: ['health'] as const,
@@ -21,6 +21,8 @@ export const queryKeys = {
   evidence: (params: EvidenceSearchParams = {}) => ['evidence', params] as const,
   evidenceDetail: (eventId: string) => ['evidence', eventId] as const,
   evidenceStats: ['evidence', 'stats'] as const,
+  attckOverview: ['attck', 'overview'] as const,
+  attckInvestigation: (alertIds: string[]) => ['attck', 'investigation', alertIds] as const,
 };
 
 export function useHealth() {
@@ -192,5 +194,24 @@ export function useEvidenceStats() {
     queryFn: () => api.evidenceStats(),
     retry: 1,
     staleTime: 30_000,
+  });
+}
+
+export function useAttckOverview() {
+  return useQuery({
+    queryKey: queryKeys.attckOverview,
+    queryFn: () => api.attckOverview(),
+    retry: 1,
+    staleTime: 60_000,
+  });
+}
+
+export function useAttckInvestigation(alertIds: string[]) {
+  return useQuery({
+    queryKey: queryKeys.attckInvestigation(alertIds),
+    queryFn: () => api.attckInvestigation(alertIds),
+    enabled: alertIds.length > 0,
+    retry: 1,
+    staleTime: 15_000,
   });
 }

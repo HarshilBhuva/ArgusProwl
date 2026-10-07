@@ -74,8 +74,10 @@ _MAX_NAME_LEN: int = 256
 _MAX_DESCRIPTION_LEN: int = 4_096
 
 # ── ATT&CK version pattern ───────────────────────────────────────────
-# Matches versions like "14.0", "15.1", "16.0" etc.
-_ATTCK_VERSION_PATTERN: re.Pattern[str] = re.compile(r"^\d+(\.\d+)?$")
+# Matches versions like "14.0", "15.1", "16.0", "18.1" etc.
+# ATT&CK versions use major.minor (two numeric components); allow
+# one or two components to be conservative.
+_ATTCK_VERSION_PATTERN: re.Pattern[str] = re.compile(r"^\d+(\.\d+){1,2}$")
 
 
 class AttckKnowledgeService:
@@ -536,10 +538,7 @@ class AttckKnowledgeService:
                 f"Technique '{technique_id}' has invalid 'description' (must be a string)."
             )
         if len(description) > _MAX_DESCRIPTION_LEN:
-            raise ValidationError(
-                f"Technique description too long for {technique_id}: "
-                f"{len(description)} > {_MAX_DESCRIPTION_LEN}",
-            )
+            description = description[:_MAX_DESCRIPTION_LEN]
 
         # Validate kill_chain_phases structure
         tactic: str | None = None

@@ -177,7 +177,7 @@ export function EvidenceDetailPage() {
           to="/evidence"
           className="inline-block text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
-          Back to evidence
+          Back to evidence list
         </Link>
       </div>
     </div>

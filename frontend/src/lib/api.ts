@@ -5,6 +5,8 @@ import type {
   AnnotationCreateRequest,
   AnnotationResponse,
   ApiError,
+  AttckInvestigationResponse,
+  AttckOverviewResponse,
   EvidenceSearchParams,
   EvidenceSearchResponse,
   EvidenceDetailResponse,
@@ -238,4 +240,9 @@ export const api = {
   evidenceDetail: (eventId: string) =>
     request<EvidenceDetailResponse>(`/api/v1/evidence/${encodeURIComponent(eventId)}`),
   evidenceStats: () => request<EvidenceStatsResponse>('/api/v1/evidence/stats'),
+  attckOverview: () => request<AttckOverviewResponse>('/api/v1/attck/overview'),
+  attckInvestigation: (alertIds: string[]) => {
+    const query = alertIds.map(encodeURIComponent).join(',');
+    return request<AttckInvestigationResponse>(`/api/v1/attck/investigation?alert_ids=${query}`);
+  },
 };
