@@ -61,7 +61,7 @@ _MAX_ENTITY_TYPE_LENGTH: int = 64
 _MAX_ENTITY_ID_LENGTH: int = 256
 
 # Valid entity type pattern (alphanumeric, underscores, hyphens, dots)
-_ENTITY_TYPE_PATTERN = re.compile(r'^[a-zA-Z0-9_\-\.]+$')
+_ENTITY_TYPE_PATTERN = re.compile(r"^[a-zA-Z0-9_\-\.]+$")
 
 # Supported entity types for alert/incident correlation
 # Only 'host' produces valid correlation keys via EntityCorrelationService.
@@ -187,15 +187,11 @@ class InvestigationContextService:
         source_status.append(("alerts", alerts_status))
 
         # Behavior: uses (entity_type, entity_id) directly
-        behavior, behavior_status = self._get_behavior_for_entity(
-            entity_type, entity_id
-        )
+        behavior, behavior_status = self._get_behavior_for_entity(entity_type, entity_id)
         source_status.append(("behavior", behavior_status))
 
         # Annotations: use annotation key via annotation service
-        annotations, annotations_status = self._get_annotations_for_entity(
-            annotation_key
-        )
+        annotations, annotations_status = self._get_annotations_for_entity(annotation_key)
         source_status.append(("annotations", annotations_status))
 
         # Incident: only query if entity type supports incident lookup
@@ -276,9 +272,7 @@ class InvestigationContextService:
         if not entity_type:
             raise ValueError("entity_type must not be empty.")
         if len(entity_type) > _MAX_ENTITY_TYPE_LENGTH:
-            raise ValueError(
-                f"entity_type exceeds maximum length of {_MAX_ENTITY_TYPE_LENGTH}."
-            )
+            raise ValueError(f"entity_type exceeds maximum length of {_MAX_ENTITY_TYPE_LENGTH}.")
         # Validate against pattern
         if not _ENTITY_TYPE_PATTERN.match(entity_type):
             raise ValueError(
@@ -304,9 +298,7 @@ class InvestigationContextService:
         if not entity_id:
             raise ValueError("entity_id must not be empty.")
         if len(entity_id) > _MAX_ENTITY_ID_LENGTH:
-            raise ValueError(
-                f"entity_id exceeds maximum length of {_MAX_ENTITY_ID_LENGTH}."
-            )
+            raise ValueError(f"entity_id exceeds maximum length of {_MAX_ENTITY_ID_LENGTH}.")
         return entity_id
 
     # ------------------------------------------------------------------
@@ -354,6 +346,7 @@ class InvestigationContextService:
                 persistence_alerts = list(result.alerts)
                 # Map persistence status to SourceStatus
                 from argusprowl.alerting.alert_persistence import AlertPersistenceStatus
+
                 if result.status == AlertPersistenceStatus.UNAVAILABLE:
                     persistence_status = SourceStatus.UNAVAILABLE
                 elif result.status == AlertPersistenceStatus.DEGRADED:

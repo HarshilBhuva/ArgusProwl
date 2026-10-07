@@ -43,8 +43,8 @@ _MAX_SUMMARY_LENGTH = 1024
 _MAX_LIMIT = 100
 
 # Entity type validation
-_ENTITY_TYPE_PATTERN = re.compile(r'^[a-zA-Z0-9_\-\.]+$')
-_ENTITY_ID_PATTERN = re.compile(r'^[a-zA-Z0-9_\-\.]+$')
+_ENTITY_TYPE_PATTERN = re.compile(r"^[a-zA-Z0-9_\-\.]+$")
+_ENTITY_ID_PATTERN = re.compile(r"^[a-zA-Z0-9_\-\.]+$")
 
 
 class InvestigationTimelineService:
@@ -168,21 +168,27 @@ class InvestigationTimelineService:
                         if ts.tzinfo is None:
                             ts = ts.replace(tzinfo=UTC)
 
-                        items.append(TimelineItem(
-                            timeline_item_id=item_id,
-                            timestamp=ts,
-                            item_type=TimelineItemType.ALERT,
-                            title=alert.title,
-                            summary=alert.description[:_MAX_SUMMARY_LENGTH],
-                            entity_type=entity_type,
-                            entity_id=entity_id,
-                            source_id=item_id,
-                            severity_or_priority=alert.severity.name if hasattr(alert.severity, 'name') else str(alert.severity),
-                            metadata={
-                                "source": alert.source,
-                                "rule_id": alert.metadata.get("rule_id", "")[:_MAX_METADATA_VALUE_LENGTH],
-                            },
-                        ))
+                        items.append(
+                            TimelineItem(
+                                timeline_item_id=item_id,
+                                timestamp=ts,
+                                item_type=TimelineItemType.ALERT,
+                                title=alert.title,
+                                summary=alert.description[:_MAX_SUMMARY_LENGTH],
+                                entity_type=entity_type,
+                                entity_id=entity_id,
+                                source_id=item_id,
+                                severity_or_priority=alert.severity.name
+                                if hasattr(alert.severity, "name")
+                                else str(alert.severity),
+                                metadata={
+                                    "source": alert.source,
+                                    "rule_id": alert.metadata.get("rule_id", "")[
+                                        :_MAX_METADATA_VALUE_LENGTH
+                                    ],
+                                },
+                            )
+                        )
                 except Exception as e:
                     logger.debug("Failed to search alerts for key %s: %s", key, e)
         except Exception as e:
@@ -222,18 +228,22 @@ class InvestigationTimelineService:
                     if ts.tzinfo is None:
                         ts = ts.replace(tzinfo=UTC)
 
-                    items.append(TimelineItem(
-                        timeline_item_id=item_id,
-                        timestamp=ts,
-                        item_type=TimelineItemType.INCIDENT,
-                        title=incident.title,
-                        summary=incident.description[:_MAX_SUMMARY_LENGTH],
-                        entity_type=entity_type,
-                        entity_id=entity_id,
-                        source_id=item_id,
-                        severity_or_priority=incident.severity.name if hasattr(incident.severity, 'name') else str(incident.severity),
-                        metadata={},
-                    ))
+                    items.append(
+                        TimelineItem(
+                            timeline_item_id=item_id,
+                            timestamp=ts,
+                            item_type=TimelineItemType.INCIDENT,
+                            title=incident.title,
+                            summary=incident.description[:_MAX_SUMMARY_LENGTH],
+                            entity_type=entity_type,
+                            entity_id=entity_id,
+                            source_id=item_id,
+                            severity_or_priority=incident.severity.name
+                            if hasattr(incident.severity, "name")
+                            else str(incident.severity),
+                            metadata={},
+                        )
+                    )
                 except Exception as e:
                     logger.debug("Failed to get incident for key %s: %s", key, e)
         except Exception as e:
@@ -263,21 +273,23 @@ class InvestigationTimelineService:
                 if ts.tzinfo is None:
                     ts = ts.replace(tzinfo=UTC)
 
-                items.append(TimelineItem(
-                    timeline_item_id=item_id,
-                    timestamp=ts,
-                    item_type=TimelineItemType.ANNOTATION,
-                    title=f"Annotation by {ann.author}",
-                    summary=ann.comment[:_MAX_SUMMARY_LENGTH],
-                    entity_type=entity_type,
-                    entity_id=entity_id,
-                    source_id=item_id,
-                    severity_or_priority=None,
-                    metadata={
-                        "author": ann.author[:_MAX_METADATA_VALUE_LENGTH],
-                        "tombstoned": str(ann.tombstoned),
-                    },
-                ))
+                items.append(
+                    TimelineItem(
+                        timeline_item_id=item_id,
+                        timestamp=ts,
+                        item_type=TimelineItemType.ANNOTATION,
+                        title=f"Annotation by {ann.author}",
+                        summary=ann.comment[:_MAX_SUMMARY_LENGTH],
+                        entity_type=entity_type,
+                        entity_id=entity_id,
+                        source_id=item_id,
+                        severity_or_priority=None,
+                        metadata={
+                            "author": ann.author[:_MAX_METADATA_VALUE_LENGTH],
+                            "tombstoned": str(ann.tombstoned),
+                        },
+                    )
+                )
         except Exception as e:
             logger.debug("Failed to collect annotation items: %s", e)
 
@@ -320,20 +332,22 @@ class InvestigationTimelineService:
                     continue
                 seen_ids.add(item_id)
 
-                items.append(TimelineItem(
-                    timeline_item_id=item_id,
-                    timestamp=ts,
-                    item_type=TimelineItemType.BEHAVIOR,
-                    title=f"Behavior: {dim}",
-                    summary=f"Observations: {profile.get('observation_count', 0)}, "
-                            f"Distinct values: {profile.get('distinct_value_count', 0)}, "
-                            f"Maturity: {profile.get('maturity', 'unknown')}",
-                    entity_type=entity_type,
-                    entity_id=entity_id,
-                    source_id=item_id,
-                    severity_or_priority=None,
-                    metadata={},
-                ))
+                items.append(
+                    TimelineItem(
+                        timeline_item_id=item_id,
+                        timestamp=ts,
+                        item_type=TimelineItemType.BEHAVIOR,
+                        title=f"Behavior: {dim}",
+                        summary=f"Observations: {profile.get('observation_count', 0)}, "
+                        f"Distinct values: {profile.get('distinct_value_count', 0)}, "
+                        f"Maturity: {profile.get('maturity', 'unknown')}",
+                        entity_type=entity_type,
+                        entity_id=entity_id,
+                        source_id=item_id,
+                        severity_or_priority=None,
+                        metadata={},
+                    )
+                )
         except Exception as e:
             logger.debug("Failed to collect behavior items: %s", e)
 
@@ -368,9 +382,9 @@ class InvestigationTimelineService:
         """Deterministic sort key: timestamp DESC, then stable tie-breakers."""
         return (
             -item.timestamp.timestamp(),  # DESC by timestamp
-            item.item_type.value,         # Then by type
-            item.source_id or "",         # Then by source
-            item.timeline_item_id,        # Then by item ID
+            item.item_type.value,  # Then by type
+            item.source_id or "",  # Then by source
+            item.timeline_item_id,  # Then by item ID
         )
 
     def _validate_entity_type(self, entity_type: str) -> str:

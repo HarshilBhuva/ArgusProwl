@@ -62,11 +62,9 @@ class AnalystAnnotationService:
     """
 
     # Target key patterns (strict validation)
-    _TARGET_ENTITY_PATTERN: re.Pattern[str] = re.compile(
-        r'^entity:[a-zA-Z0-9_]+:[a-zA-Z0-9_.\-]+$'
-    )
+    _TARGET_ENTITY_PATTERN: re.Pattern[str] = re.compile(r"^entity:[a-zA-Z0-9_]+:[a-zA-Z0-9_.\-]+$")
     _TARGET_BEHAVIOR_PATTERN: re.Pattern[str] = re.compile(
-        r'^behavior:[a-zA-Z0-9_]+:[a-zA-Z0-9_.\-]+\|dimension:[a-zA-Z0-9_]+\|value:[a-zA-Z0-9_.\-]+$'
+        r"^behavior:[a-zA-Z0-9_]+:[a-zA-Z0-9_.\-]+\|dimension:[a-zA-Z0-9_]+\|value:[a-zA-Z0-9_.\-]+$"
     )
 
     def __init__(
@@ -86,15 +84,13 @@ class AnalystAnnotationService:
         self._max_annotations_per_target = min(
             max_annotations_per_target, _MAX_ANNOTATIONS_PER_TARGET
         )
-        self._max_total_annotations = min(
-            max_total_annotations, _MAX_TOTAL_ANNOTATIONS
-        )
+        self._max_total_annotations = min(max_total_annotations, _MAX_TOTAL_ANNOTATIONS)
 
         # In-memory store for when persistence is unavailable
         # target_key -> list of AnalystAnnotation (ordered by created_at desc)
         self._annotations: dict[str, list[AnalystAnnotation]] = {}
         self._all_annotations: list[AnalystAnnotation] = []
-        self._lock = __import__('threading').RLock()
+        self._lock = __import__("threading").RLock()
 
         # Load persisted state if available
         if persistence is not None:
@@ -120,13 +116,9 @@ class AnalystAnnotationService:
                     self._annotations[target].append(annotation)
                     self._all_annotations.append(annotation)
                 # Sort by created_at descending
-                self._all_annotations.sort(
-                    key=lambda a: a.created_at, reverse=True
-                )
+                self._all_annotations.sort(key=lambda a: a.created_at, reverse=True)
                 for target in self._annotations:
-                    self._annotations[target].sort(
-                        key=lambda a: a.created_at, reverse=True
-                    )
+                    self._annotations[target].sort(key=lambda a: a.created_at, reverse=True)
             logger.info("Loaded %d annotations from persistence", len(annotations))
         except Exception as exc:
             logger.warning("Failed to load persisted annotations: %s", exc)
@@ -148,12 +140,12 @@ class AnalystAnnotationService:
         if not target_key:
             raise ValueError("target_key must not be empty.")
         if len(target_key) > _MAX_TARGET_KEY_LENGTH:
-            raise ValueError(
-                f"target_key exceeds maximum length of {_MAX_TARGET_KEY_LENGTH}."
-            )
+            raise ValueError(f"target_key exceeds maximum length of {_MAX_TARGET_KEY_LENGTH}.")
 
         # Validate against known patterns
-        if not self._TARGET_ENTITY_PATTERN.match(target_key) and not self._TARGET_BEHAVIOR_PATTERN.match(target_key):
+        if not self._TARGET_ENTITY_PATTERN.match(
+            target_key
+        ) and not self._TARGET_BEHAVIOR_PATTERN.match(target_key):
             raise ValueError(
                 "target_key must match 'entity:type:id' or "
                 "'behavior:type:id|dimension:dim|value:val' pattern."
@@ -178,14 +170,11 @@ class AnalystAnnotationService:
         if not author:
             raise ValueError("author must not be empty.")
         if len(author) > _MAX_AUTHOR_LENGTH:
-            raise ValueError(
-                f"author exceeds maximum length of {_MAX_AUTHOR_LENGTH}."
-            )
+            raise ValueError(f"author exceeds maximum length of {_MAX_AUTHOR_LENGTH}.")
         # Allow alphanumeric, underscores, dots, hyphens
-        if not re.match(r'^[a-zA-Z0-9_.\-]+$', author):
+        if not re.match(r"^[a-zA-Z0-9_.\-]+$", author):
             raise ValueError(
-                "author must contain only alphanumeric characters, "
-                "underscores, dots, and hyphens."
+                "author must contain only alphanumeric characters, underscores, dots, and hyphens."
             )
         return author
 
@@ -206,11 +195,9 @@ class AnalystAnnotationService:
         if not comment.strip():
             raise ValueError("comment must not be empty.")
         if len(comment) > _MAX_COMMENT_LENGTH:
-            raise ValueError(
-                f"comment exceeds maximum length of {_MAX_COMMENT_LENGTH}."
-            )
+            raise ValueError(f"comment exceeds maximum length of {_MAX_COMMENT_LENGTH}.")
         # Strip control characters except newline and tab
-        cleaned = re.sub(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]', '', comment)
+        cleaned = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", comment)
         return cleaned
 
     def create_annotation(
@@ -276,9 +263,7 @@ class AnalystAnnotationService:
 
             # Sort by created_at descending
             self._all_annotations.sort(key=lambda a: a.created_at, reverse=True)
-            self._annotations[target_key].sort(
-                key=lambda a: a.created_at, reverse=True
-            )
+            self._annotations[target_key].sort(key=lambda a: a.created_at, reverse=True)
 
         # Persist if available
         if self._persistence is not None:
@@ -302,6 +287,7 @@ class AnalystAnnotationService:
             The annotation if found, None otherwise.
         """
         from uuid import UUID
+
         if annotation_id is None:
             return None
         if isinstance(annotation_id, UUID):
@@ -424,8 +410,9 @@ class AnalystAnnotationService:
             except (ValueError, TypeError):
                 return False
         else:
-    """
+        """
         from uuid import UUID
+
         if not isinstance(annotation_id, UUID):
             try:
                 annotation_id = UUID(annotation_id)
@@ -480,10 +467,7 @@ class AnalystAnnotationService:
         """
         with self._lock:
             if target_key is not None:
-                return len([
-                    a for a in self._annotations.get(target_key, [])
-                    if not a.tombstoned
-                ])
+                return len([a for a in self._annotations.get(target_key, []) if not a.tombstoned])
             return len([a for a in self._all_annotations if not a.tombstoned])
 
     def get_annotation_count(self) -> int:

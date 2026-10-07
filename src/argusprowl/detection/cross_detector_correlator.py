@@ -238,11 +238,13 @@ class CrossDetectorCorrelator:
                 self._state.popitem(last=False)
             self._state[group_key] = []
 
-        self._state[group_key].append((
-            event.timestamp,
-            result.rule_id,
-            result.result_id,
-        ))
+        self._state[group_key].append(
+            (
+                event.timestamp,
+                result.rule_id,
+                result.result_id,
+            )
+        )
         self._state.move_to_end(group_key)
 
     def _expire_old_entries(self, group_key: tuple[str, ...], reference_time: Any) -> None:
@@ -394,8 +396,7 @@ class CrossDetectorCorrelator:
 
         # The last step must include last_result_id
         last_result_indices = [
-            i for i in step_indices[seq_len - 1]
-            if entries[i][2] == last_result_id
+            i for i in step_indices[seq_len - 1] if entries[i][2] == last_result_id
         ]
         if not last_result_indices:
             return None
@@ -452,9 +453,7 @@ class CrossDetectorCorrelator:
             New DetectionResult for the correlation.
         """
         # Extract contributing event IDs from entries
-        contributing_ids = tuple(
-            result_id for _, _, result_id in entries
-        )
+        contributing_ids = tuple(result_id for _, _, result_id in entries)
 
         # Build evidence
         evidence = [
@@ -488,7 +487,9 @@ class CrossDetectorCorrelator:
             )
 
         metadata = {
-            "timespan_seconds": (entries[-1][0] - entries[0][0]).total_seconds() if len(entries) >= 2 else 0.0,
+            "timespan_seconds": (entries[-1][0] - entries[0][0]).total_seconds()
+            if len(entries) >= 2
+            else 0.0,
             "step_count": len(self._sequence),
             "group_by": self._group_by,
             "sequence": self._sequence,

@@ -129,9 +129,7 @@ class AnalystBehaviorQueryService:
         entity_type = self._validate_string_input(
             entity_type, "entity_type", self._MAX_ENTITY_TYPE_LENGTH
         )
-        entity_id = self._validate_string_input(
-            entity_id, "entity_id", self._MAX_ENTITY_ID_LENGTH
-        )
+        entity_id = self._validate_string_input(entity_id, "entity_id", self._MAX_ENTITY_ID_LENGTH)
         max_values = self._validate_positive_int(max_values, "max_values")
         bounded_max = min(max_values, self._MAX_VALUES)
 
@@ -140,7 +138,7 @@ class AnalystBehaviorQueryService:
 
         # Apply our bounds
         bounded_results = []
-        for result in results[:self._MAX_DIMENSIONS_PER_ENTITY]:
+        for result in results[: self._MAX_DIMENSIONS_PER_ENTITY]:
             bounded_result = result.copy()
             bounded_result["top_values"] = result["top_values"][:bounded_max]
             bounded_results.append(bounded_result)
@@ -214,12 +212,8 @@ class AnalystBehaviorQueryService:
         entity_type = self._validate_string_input(
             entity_type, "entity_type", self._MAX_ENTITY_TYPE_LENGTH
         )
-        entity_id = self._validate_string_input(
-            entity_id, "entity_id", self._MAX_ENTITY_ID_LENGTH
-        )
-        dimension = self._validate_string_input(
-            dimension, "dimension", self._MAX_DIMENSION_LENGTH
-        )
+        entity_id = self._validate_string_input(entity_id, "entity_id", self._MAX_ENTITY_ID_LENGTH)
+        dimension = self._validate_string_input(dimension, "dimension", self._MAX_DIMENSION_LENGTH)
         max_values = self._validate_positive_int(max_values, "max_values")
         bounded_max = min(max_values, self._MAX_VALUES)
 
@@ -260,12 +254,8 @@ class AnalystBehaviorQueryService:
         entity_type = self._validate_string_input(
             entity_type, "entity_type", self._MAX_ENTITY_TYPE_LENGTH
         )
-        entity_id = self._validate_string_input(
-            entity_id, "entity_id", self._MAX_ENTITY_ID_LENGTH
-        )
-        dimension = self._validate_string_input(
-            dimension, "dimension", self._MAX_DIMENSION_LENGTH
-        )
+        entity_id = self._validate_string_input(entity_id, "entity_id", self._MAX_ENTITY_ID_LENGTH)
+        dimension = self._validate_string_input(dimension, "dimension", self._MAX_DIMENSION_LENGTH)
         dimension_value = self._validate_string_input(
             dimension_value, "dimension_value", self._MAX_VALUE_LENGTH
         )
@@ -296,16 +286,10 @@ class AnalystBehaviorQueryService:
         entity_type = self._validate_string_input(
             entity_type, "entity_type", self._MAX_ENTITY_TYPE_LENGTH
         )
-        entity_id = self._validate_string_input(
-            entity_id, "entity_id", self._MAX_ENTITY_ID_LENGTH
-        )
-        dimension = self._validate_string_input(
-            dimension, "dimension", self._MAX_DIMENSION_LENGTH
-        )
+        entity_id = self._validate_string_input(entity_id, "entity_id", self._MAX_ENTITY_ID_LENGTH)
+        dimension = self._validate_string_input(dimension, "dimension", self._MAX_DIMENSION_LENGTH)
 
-        summary = self._service.get_behavior_summary(
-            entity_type, entity_id, dimension
-        )
+        summary = self._service.get_behavior_summary(entity_type, entity_id, dimension)
 
         if summary is None:
             return None

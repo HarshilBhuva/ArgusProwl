@@ -35,7 +35,9 @@ class SuricataCollector(BaseCollector):
     def _do_initialize(self, config: dict[str, Any]) -> None:
         types = config.get("supported_event_types") or tuple(sorted(SUPPORTED_EVENT_TYPES))
         self._suricata_config = SuricataCollectorConfig(
-            eve_path=Path(config.get("eve_path") or config.get("path") or "/var/log/suricata/eve.json"),
+            eve_path=Path(
+                config.get("eve_path") or config.get("path") or "/var/log/suricata/eve.json"
+            ),
             bookmark_path=Path(config.get("bookmark_path", "data/suricata-bookmark.json")),
             batch_size=config.get("batch_size", 100),
             polling_interval=config.get("polling_interval", 1.0),
@@ -99,7 +101,9 @@ class SuricataCollector(BaseCollector):
                 continue
 
             try:
-                records = self._source.read(self._bookmarks.load(), self._suricata_config.batch_size)
+                records = self._source.read(
+                    self._bookmarks.load(), self._suricata_config.batch_size
+                )
                 self._last_successful_read = time.time()
             except SuricataSourceError as exc:
                 self.suricata_retries.increment()

@@ -100,9 +100,7 @@ class TemporalSpec:
             isinstance(self.within_seconds, bool) or self.within_seconds <= 0
         ):
             raise ValidationError("Temporal within_seconds must be a positive integer.")
-        if self.min_count is not None and (
-            isinstance(self.min_count, bool) or self.min_count < 1
-        ):
+        if self.min_count is not None and (isinstance(self.min_count, bool) or self.min_count < 1):
             raise ValidationError("Temporal min_count must be an integer >= 1.")
         if not isinstance(self.ordered, bool):
             raise ValidationError("Temporal ordered must be a boolean.")
@@ -182,7 +180,11 @@ class DetectionRule:
             raise ValidationError("Rule rule_id must be a non-empty string.")
         if not isinstance(self.name, str) or not self.name.strip():
             raise ValidationError("Rule name must be a non-empty string.")
-        if isinstance(self.version, bool) or not isinstance(self.version, int) or self.version < MIN_RULE_VERSION:
+        if (
+            isinstance(self.version, bool)
+            or not isinstance(self.version, int)
+            or self.version < MIN_RULE_VERSION
+        ):
             raise ValidationError(f"Rule version must be an integer >= {MIN_RULE_VERSION}.")
         if not isinstance(self.enabled, bool):
             raise ValidationError("Rule enabled must be a boolean.")
@@ -193,9 +195,7 @@ class DetectionRule:
                 f"Rule confidence must be within [0.0, 1.0], got {self.confidence}."
             )
         if not isinstance(self.severity, Severity):
-            raise ValidationError(
-                f"Rule severity must be a Severity, got {self.severity!r}."
-            )
+            raise ValidationError(f"Rule severity must be a Severity, got {self.severity!r}.")
         if self.conditions is not None and not isinstance(
             self.conditions, (Condition, LogicalExpression)
         ):

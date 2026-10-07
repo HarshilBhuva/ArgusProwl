@@ -20,6 +20,7 @@ from argusprowl.temporal.temporal_state import TemporalBucket, TemporalObservati
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _make_event(
     dst_ip: str = "203.0.113.10",
     dst_port: int = 8443,
@@ -57,7 +58,11 @@ def _make_observations(
     """Create a list of observations with regular intervals."""
     base = start_time or datetime.now(UTC)
     return [
-        _make_event(dst_ip=dst_ip, dst_port=dst_port, timestamp=base + timedelta(seconds=i * interval_seconds))
+        _make_event(
+            dst_ip=dst_ip,
+            dst_port=dst_port,
+            timestamp=base + timedelta(seconds=i * interval_seconds),
+        )
         for i in range(count)
     ]
 
@@ -73,7 +78,11 @@ def _make_irregular_observations(
     # Irregular intervals: 10, 50, 5, 80, 15, 70, 8, 60, 12, 55
     intervals = [10, 50, 5, 80, 15, 70, 8, 60, 12, 55]
     return [
-        _make_event(dst_ip=dst_ip, dst_port=dst_port, timestamp=base + timedelta(seconds=sum(intervals[:i+1])))
+        _make_event(
+            dst_ip=dst_ip,
+            dst_port=dst_port,
+            timestamp=base + timedelta(seconds=sum(intervals[: i + 1])),
+        )
         for i in range(count)
     ]
 
@@ -81,6 +90,7 @@ def _make_irregular_observations(
 # ---------------------------------------------------------------------------
 # TemporalObservation tests
 # ---------------------------------------------------------------------------
+
 
 class TestTemporalObservation:
     def test_creates_with_required_fields(self) -> None:
@@ -114,6 +124,7 @@ class TestTemporalObservation:
 # TemporalBucket tests
 # ---------------------------------------------------------------------------
 
+
 class TestTemporalBucket:
     def test_empty_bucket(self) -> None:
         bucket = TemporalBucket(key=("1.2.3.4", 443))
@@ -138,7 +149,9 @@ class TestTemporalBucket:
         bucket = TemporalBucket(key=("1.2.3.4", 443))
         now = datetime.now(UTC)
         obs1 = TemporalObservation(event_id=uuid4(), timestamp=now, dst_ip="1.2.3.4", dst_port=443)
-        obs2 = TemporalObservation(event_id=uuid4(), timestamp=now + timedelta(seconds=60), dst_ip="1.2.3.4", dst_port=443)
+        obs2 = TemporalObservation(
+            event_id=uuid4(), timestamp=now + timedelta(seconds=60), dst_ip="1.2.3.4", dst_port=443
+        )
         bucket.add(obs1)
         bucket.add(obs2)
         assert len(bucket) == 2
@@ -238,6 +251,7 @@ class TestTemporalBucket:
 # Periodicity calculation tests
 # ---------------------------------------------------------------------------
 
+
 class TestPeriodicity:
     def test_empty_intervals(self) -> None:
         assert calculate_periodicity_score([]) == 0.0
@@ -285,6 +299,7 @@ class TestPeriodicity:
 # ---------------------------------------------------------------------------
 # TemporalEngine tests
 # ---------------------------------------------------------------------------
+
 
 class TestTemporalEngine:
     def test_empty_engine(self) -> None:
@@ -388,6 +403,7 @@ class TestTemporalEngine:
 # BeaconingDetector tests
 # ---------------------------------------------------------------------------
 
+
 class TestBeaconingDetector:
     def test_no_match_insufficient_observations(self) -> None:
         engine = TemporalEngine()
@@ -425,7 +441,9 @@ class TestBeaconingDetector:
         now = datetime.now(UTC)
         # Add irregular observations
         for i, _interval in enumerate([1, 100, 2, 90, 3]):
-            engine.observe(_make_event(timestamp=now + timedelta(seconds=sum([1, 100, 2, 90, 3][:i+1]))))
+            engine.observe(
+                _make_event(timestamp=now + timedelta(seconds=sum([1, 100, 2, 90, 3][: i + 1])))
+            )
         result = detector.detect(_make_event(timestamp=now + timedelta(seconds=200)))
         assert not result.matched
 
@@ -462,10 +480,13 @@ class TestBeaconingDetector:
         now = datetime.now(UTC)
         # Add slightly jittered observations (±10% around 60s)
         import random
+
         random.seed(42)
         for i in range(15):
             jitter = random.uniform(-6, 6)
-            engine.observe(_make_event(dst_port=8443, timestamp=now + timedelta(seconds=i * 60 + jitter)))
+            engine.observe(
+                _make_event(dst_port=8443, timestamp=now + timedelta(seconds=i * 60 + jitter))
+            )
         event = _make_event(dst_port=8443, timestamp=now + timedelta(seconds=15 * 60))
         result = detector.detect(event)
         assert result.matched
@@ -535,6 +556,7 @@ class TestBeaconingDetector:
 # False positive tests
 # ---------------------------------------------------------------------------
 
+
 class TestFalsePositives:
     def test_benign_1_regular_service_polling(self) -> None:
         """BENIGN 1 — Regular service polling.
@@ -553,12 +575,14 @@ class TestFalsePositives:
         now = datetime.now(UTC)
         # Regular 60-second polling to HTTP port (80)
         for i in range(15):
-            engine.observe(_make_event(
-                dst_ip="10.0.0.1",
-                dst_port=80,
-                timestamp=now + timedelta(seconds=i * 60),
-                process_name="updater.exe",
-            ))
+            engine.observe(
+                _make_event(
+                    dst_ip="10.0.0.1",
+                    dst_port=80,
+                    timestamp=now + timedelta(seconds=i * 60),
+                    process_name="updater.exe",
+                )
+            )
         event = _make_event(
             dst_ip="10.0.0.1",
             dst_port=80,
@@ -585,12 +609,14 @@ class TestFalsePositives:
         )
         now = datetime.now(UTC)
         for i in range(15):
-            engine.observe(_make_event(
-                dst_ip="142.250.80.46",
-                dst_port=443,
-                timestamp=now + timedelta(seconds=i * 60),
-                process_name="chrome.exe",
-            ))
+            engine.observe(
+                _make_event(
+                    dst_ip="142.250.80.46",
+                    dst_port=443,
+                    timestamp=now + timedelta(seconds=i * 60),
+                    process_name="chrome.exe",
+                )
+            )
         event = _make_event(
             dst_ip="142.250.80.46",
             dst_port=443,
@@ -620,12 +646,14 @@ class TestFalsePositives:
         cumulative = 0
         for _i, interval in enumerate(intervals):
             cumulative += interval
-            engine.observe(_make_event(
-                dst_ip="93.184.216.34",
-                dst_port=443,
-                timestamp=now + timedelta(seconds=cumulative),
-                process_name="firefox.exe",
-            ))
+            engine.observe(
+                _make_event(
+                    dst_ip="93.184.216.34",
+                    dst_port=443,
+                    timestamp=now + timedelta(seconds=cumulative),
+                    process_name="firefox.exe",
+                )
+            )
         event = _make_event(
             dst_ip="93.184.216.34",
             dst_port=443,
@@ -651,12 +679,14 @@ class TestFalsePositives:
         now = datetime.now(UTC)
         # Only 3 observations
         for i in range(3):
-            engine.observe(_make_event(
-                dst_ip="203.0.113.50",
-                dst_port=8443,
-                timestamp=now + timedelta(seconds=i * 60),
-                process_name="malware.exe",
-            ))
+            engine.observe(
+                _make_event(
+                    dst_ip="203.0.113.50",
+                    dst_port=8443,
+                    timestamp=now + timedelta(seconds=i * 60),
+                    process_name="malware.exe",
+                )
+            )
         event = _make_event(
             dst_ip="203.0.113.50",
             dst_port=8443,
@@ -679,12 +709,14 @@ class TestFalsePositives:
         now = datetime.now(UTC)
         # NTP polls every 64 seconds with very low jitter
         for i in range(15):
-            engine.observe(_make_event(
-                dst_ip="129.6.15.28",  # NTP server
-                dst_port=123,
-                timestamp=now + timedelta(seconds=i * 64),
-                process_name="ntpd",
-            ))
+            engine.observe(
+                _make_event(
+                    dst_ip="129.6.15.28",  # NTP server
+                    dst_port=123,
+                    timestamp=now + timedelta(seconds=i * 64),
+                    process_name="ntpd",
+                )
+            )
         event = _make_event(
             dst_ip="129.6.15.28",
             dst_port=123,
@@ -699,6 +731,7 @@ class TestFalsePositives:
 # ---------------------------------------------------------------------------
 # Positive tests
 # ---------------------------------------------------------------------------
+
 
 class TestPositiveScenarios:
     def test_positive_1_stable_beacon(self) -> None:
@@ -718,13 +751,15 @@ class TestPositiveScenarios:
         now = datetime.now(UTC)
         # Very regular 60-second beacon to suspicious destination
         for i in range(20):
-            engine.observe(_make_event(
-                dst_ip="203.0.113.50",
-                dst_port=8443,
-                timestamp=now + timedelta(seconds=i * 60),
-                process_name="svchost.exe",
-                attributes={"direction": "outbound"},
-            ))
+            engine.observe(
+                _make_event(
+                    dst_ip="203.0.113.50",
+                    dst_port=8443,
+                    timestamp=now + timedelta(seconds=i * 60),
+                    process_name="svchost.exe",
+                    attributes={"direction": "outbound"},
+                )
+            )
         event = _make_event(
             dst_ip="203.0.113.50",
             dst_port=8443,
@@ -757,12 +792,14 @@ class TestPositiveScenarios:
         cumulative = 0
         for _i, interval in enumerate(intervals):
             cumulative += interval
-            engine.observe(_make_event(
-                dst_ip="203.0.113.50",
-                dst_port=8443,
-                timestamp=now + timedelta(seconds=cumulative),
-                process_name="malware.exe",
-            ))
+            engine.observe(
+                _make_event(
+                    dst_ip="203.0.113.50",
+                    dst_port=8443,
+                    timestamp=now + timedelta(seconds=cumulative),
+                    process_name="malware.exe",
+                )
+            )
         event = _make_event(
             dst_ip="203.0.113.50",
             dst_port=8443,
@@ -790,12 +827,14 @@ class TestPositiveScenarios:
 
         # Scenario A: No process attribution
         for i in range(15):
-            engine.observe(_make_event(
-                dst_ip="203.0.113.50",
-                dst_port=8443,
-                timestamp=now + timedelta(seconds=i * 60),
-                process_name=None,
-            ))
+            engine.observe(
+                _make_event(
+                    dst_ip="203.0.113.50",
+                    dst_port=8443,
+                    timestamp=now + timedelta(seconds=i * 60),
+                    process_name=None,
+                )
+            )
         event_a = _make_event(
             dst_ip="203.0.113.50",
             dst_port=8443,
@@ -808,12 +847,14 @@ class TestPositiveScenarios:
 
         # Scenario B: With process attribution
         for i in range(15):
-            engine.observe(_make_event(
-                dst_ip="203.0.113.50",
-                dst_port=8443,
-                timestamp=now + timedelta(seconds=i * 60),
-                process_name="malware.exe",
-            ))
+            engine.observe(
+                _make_event(
+                    dst_ip="203.0.113.50",
+                    dst_port=8443,
+                    timestamp=now + timedelta(seconds=i * 60),
+                    process_name="malware.exe",
+                )
+            )
         event_b = _make_event(
             dst_ip="203.0.113.50",
             dst_port=8443,
@@ -828,10 +869,10 @@ class TestPositiveScenarios:
         assert result_b.confidence > result_a.confidence
 
 
-
 # ---------------------------------------------------------------------------
 # Integration tests
 # ---------------------------------------------------------------------------
+
 
 class TestIntegration:
     def test_replay_compatibility(self) -> None:
@@ -854,12 +895,15 @@ class TestIntegration:
     def test_concurrent_observation(self) -> None:
         """Temporal engine handles concurrent observations safely."""
         import threading
+
         engine = TemporalEngine(max_keys=100)
         threads = []
         for t in range(10):
+
             def observe(worker_index: int = t) -> None:
                 for i in range(20):
                     engine.observe(_make_event(dst_ip=f"10.0.{worker_index}.{i % 256}"))
+
             threads.append(threading.Thread(target=observe))
         for t in threads:
             t.start()

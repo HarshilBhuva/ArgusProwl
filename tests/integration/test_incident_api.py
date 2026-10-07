@@ -82,7 +82,9 @@ class TestListIncidents:
         assert data["incidents"][0]["status"] == sample_incident.status.value
         assert len(data["incidents"][0]["alert_ids"]) == 1
 
-    def test_filters_by_status(self, api_client: TestClient, incident_service: IncidentService, sample_alert: Alert) -> None:
+    def test_filters_by_status(
+        self, api_client: TestClient, incident_service: IncidentService, sample_alert: Alert
+    ) -> None:
         """Status filter matches incident lifecycle values from the API."""
         incident_service.create_incident([sample_alert], title="Open one")
         open_id = incident_service.list_incidents()[0].incident_id
@@ -92,14 +94,15 @@ class TestListIncidents:
         incident_service.update_status(open_id, IncidentStatus.RESOLVED)
         updated = incident_service.update_status(open_id, IncidentStatus.CLOSED)
 
-
         response = api_client.get("/api/v1/incidents?status=closed")
         assert response.status_code == 200
         data = response.json()
         assert data["total_count"] == 1
         assert data["incidents"][0]["incident_id"] == str(updated.incident_id)
 
-    def test_filters_by_severity(self, api_client: TestClient, incident_service: IncidentService, sample_alert: Alert) -> None:
+    def test_filters_by_severity(
+        self, api_client: TestClient, incident_service: IncidentService, sample_alert: Alert
+    ) -> None:
         """Severity filter matches incident severity values from the API."""
         incident_service.create_incident([sample_alert], title="High only", severity=Severity.HIGH)
 
@@ -173,7 +176,9 @@ class TestGetIncidentDetail:
 class TestCloseIncident:
     """Tests for POST /api/v1/incidents/{id}/close."""
 
-    def test_closes_an_incident(self, api_client: TestClient, sample_incident: Incident, incident_service: IncidentService) -> None:
+    def test_closes_an_incident(
+        self, api_client: TestClient, sample_incident: Incident, incident_service: IncidentService
+    ) -> None:
         """Closing an incident returns LifecycleActionResponse with status closed.
         Legal path: OPEN -> INVESTIGATING -> RESOLVED -> CLOSED.
         """
@@ -188,8 +193,9 @@ class TestCloseIncident:
         assert data["current_state"] == "closed"
         assert data["previous_state"] == "resolved"
 
-
-    def test_closes_an_investigating_incident(self, api_client: TestClient, incident_service: IncidentService, sample_alert: Alert) -> None:
+    def test_closes_an_investigating_incident(
+        self, api_client: TestClient, incident_service: IncidentService, sample_alert: Alert
+    ) -> None:
         """INCIDENTS in RESOLVED can transition to CLOSED."""
         incident = incident_service.create_incident([sample_alert])
         incident_service.update_status(incident.incident_id, IncidentStatus.INVESTIGATING)
@@ -199,7 +205,6 @@ class TestCloseIncident:
         assert response.status_code == 200
         data = response.json()
         assert data["current_state"] == "closed"
-
 
     def test_missing_incident_returns_404(self, api_client: TestClient) -> None:
         """POST /close on an unknown UUID returns 404."""
@@ -211,7 +216,9 @@ class TestCloseIncident:
         response = api_client.post("/api/v1/incidents/not-a-uuid/close")
         assert response.status_code == 404
 
-    def test_already_closed_returns_200(self, api_client: TestClient, sample_incident: Incident, incident_service: IncidentService) -> None:
+    def test_already_closed_returns_200(
+        self, api_client: TestClient, sample_incident: Incident, incident_service: IncidentService
+    ) -> None:
         """Closing an already-CLOSED incident is idempotent and returns 200."""
         # Move to CLOSED
         incident_service.update_status(sample_incident.incident_id, IncidentStatus.INVESTIGATING)

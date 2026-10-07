@@ -71,10 +71,10 @@ def test_parser_maps_supported_event_ids(event_id: int, event_type: str) -> None
 
 
 def test_parser_uses_native_event_record_id_for_source_record_id() -> None:
-    xml_without_record_id = '''<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event">
+    xml_without_record_id = """<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event">
  <System><Provider Name="Microsoft-Windows-Security-Auditing"/><EventID>4624</EventID>
  <TimeCreated SystemTime="2026-01-02T03:04:05.000Z"/>
- <Channel>Security</Channel><Computer>HOST01</Computer></System><EventData></EventData></Event>'''
+ <Channel>Security</Channel><Computer>HOST01</Computer></System><EventData></EventData></Event>"""
     parser = WindowsEventParser()
     event_with_id = parser.parse(_xml(4624, record_id=100))
     assert event_with_id.source_record_id == "100"

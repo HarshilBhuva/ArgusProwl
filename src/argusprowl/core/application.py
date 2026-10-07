@@ -4,6 +4,7 @@ Only this module wires concrete infrastructure to interfaces.  Use cases and
 future plugins resolve contracts from the container rather than importing an
 adapter directly.
 """
+
 import contextlib
 import queue
 from datetime import UTC, datetime
@@ -53,7 +54,9 @@ from argusprowl.temporal.engine import TemporalEngine
 class Application:
     """Owns runtime dependencies and makes startup/shutdown idempotent."""
 
-    def __init__(self, config_path: str | Path | None = None, *, container: ServiceContainer | None = None) -> None:
+    def __init__(
+        self, config_path: str | Path | None = None, *, container: ServiceContainer | None = None
+    ) -> None:
         self._config_path = config_path
         self._start_time: datetime | None = None
         self._running = False
@@ -84,11 +87,13 @@ class Application:
             if self._config.api.enabled:
                 self._logger.info(
                     "API server running at: http://%s:%d",
-                    self._config.api.host, self._config.api.port,
+                    self._config.api.host,
+                    self._config.api.port,
                 )
                 self._logger.info(
                     "Interactive Docs available at: http://%s:%d/docs",
-                    self._config.api.host, self._config.api.port,
+                    self._config.api.host,
+                    self._config.api.port,
                 )
             self._start_processing_loop()
             self._start_collectors()
@@ -97,8 +102,11 @@ class Application:
             else:
                 if self._config.api.enabled:
                     from argusprowl.api.app import create_api_app
+
                     self._api_server = create_api_app(
-                        cors_origins=self._config.api.cors_origins if self._config.api.cors_origins else None,
+                        cors_origins=self._config.api.cors_origins
+                        if self._config.api.cors_origins
+                        else None,
                     )
         except Exception as exc:
             self._safe_clear()
@@ -119,7 +127,7 @@ class Application:
             # Persist behavior state before shutdown
             try:
                 behavior_service = self._container.resolve(EntityBehaviorService)
-                if hasattr(behavior_service, 'persist_state'):
+                if hasattr(behavior_service, "persist_state"):
                     behavior_service.persist_state()
             except Exception:
                 pass  # Persistence not available or already down - proceed.
@@ -174,9 +182,7 @@ class Application:
                 self._logger.error("Failed to start API server: %s", err, exc_info=True)
                 raise LifecycleError("API server startup failed", {"reason": str(err)}) from err
 
-            self._logger.info(
-                "API server started on http://%s:%d", api_cfg.host, api_cfg.port
-            )
+            self._logger.info("API server started on http://%s:%d", api_cfg.host, api_cfg.port)
         except LifecycleError:
             raise
         except Exception as exc:
@@ -223,7 +229,6 @@ class Application:
                 self._api_startup_event.set()
             # Do not re-raise from daemon thread to avoid PytestUnhandledThreadExceptionWarning
 
-
     def run_foreground(self, host: str, port: int) -> None:
         """Run the API server in the foreground (blocking).
 
@@ -236,8 +241,11 @@ class Application:
 
         if self._api_server is None:
             from argusprowl.api.app import create_api_app
+
             self._api_server = create_api_app(
-                cors_origins=self._config.api.cors_origins if self._config.api.cors_origins else None,
+                cors_origins=self._config.api.cors_origins
+                if self._config.api.cors_origins
+                else None,
             )
 
         config = uvicorn.Config(
@@ -284,18 +292,26 @@ class Application:
         reliability = self._config.reliability
         self._container.register_singleton(
             BoundedIngestionBuffer,
-            BoundedIngestionBuffer(reliability.buffer.max_size, reliability.buffer.overflow_policy, metrics),
+            BoundedIngestionBuffer(
+                reliability.buffer.max_size, reliability.buffer.overflow_policy, metrics
+            ),
         )
         self._container.register_singleton(
             AlertDeduplicationEngine,
-            AlertDeduplicationEngine(cooldown=reliability.deduplication.default_cooldown, max_fingerprints=reliability.deduplication.max_fingerprints, metrics_collector=metrics),
+            AlertDeduplicationEngine(
+                cooldown=reliability.deduplication.default_cooldown,
+                max_fingerprints=reliability.deduplication.max_fingerprints,
+                metrics_collector=metrics,
+            ),
         )
         # Existing detection wiring remains intact; normalized events are a
         # future boundary and deliberately do not alter Phase 1 detectors.
         self._container.register_singleton(
             DetectionManager, lambda: RuleLoader().build_detection_manager()
         )
-        self._container.register_singleton(Storage, lambda: SQLiteAdapter(self._config.storage.database_path))
+        self._container.register_singleton(
+            Storage, lambda: SQLiteAdapter(self._config.storage.database_path)
+        )
         self._container.register_singleton(
             HealthService,
             lambda: HealthService(
@@ -328,7 +344,9 @@ class Application:
             lambda: TemporalEngine(
                 max_keys=temporal_cfg.max_keys,
                 max_observations_per_key=temporal_cfg.max_observations_per_key,
-                window_duration=__import__('datetime').timedelta(seconds=temporal_cfg.window_duration_seconds),
+                window_duration=__import__("datetime").timedelta(
+                    seconds=temporal_cfg.window_duration_seconds
+                ),
             ),
         )
         self._container.register_singleton(
@@ -361,8 +379,12 @@ class Application:
                 deduplication_engine=self._container.resolve(AlertDeduplicationEngine),
                 alert_queue=self._container.resolve(AlertQueue),
                 alert_persistence=alert_persistence,
-                alert_search_service=self._container.resolve(AlertSearchService) if alert_persistence is not None else None,
-                attck_enrichment_service=self._container.resolve(AttckEnrichmentService) if self._config.attck.enabled else None,
+                alert_search_service=self._container.resolve(AlertSearchService)
+                if alert_persistence is not None
+                else None,
+                attck_enrichment_service=self._container.resolve(AttckEnrichmentService)
+                if self._config.attck.enabled
+                else None,
             ),
         )
         # Phase 5.5: Register AlertSearchService
@@ -408,7 +430,7 @@ class Application:
             max_profiles=100000,
             max_values_per_profile=1000,
             max_value_length=256,
-            stale_timeout=__import__('datetime').timedelta(hours=24),
+            stale_timeout=__import__("datetime").timedelta(hours=24),
             maturity_min_observations=baseline_cfg.maturity_min_observations,
             maturity_window_seconds=baseline_cfg.maturity_window_seconds,
             baseline_rare_threshold=baseline_cfg.rare_threshold,
@@ -439,7 +461,9 @@ class Application:
                 db_path=annotation_cfg.db_path,
                 max_total_annotations=annotation_cfg.max_total_annotations,
             )
-            self._logger.info("Analyst annotation persistence enabled at %s", annotation_cfg.db_path)
+            self._logger.info(
+                "Analyst annotation persistence enabled at %s", annotation_cfg.db_path
+            )
 
         self._container.register_singleton(
             AnalystAnnotationService,
@@ -478,6 +502,7 @@ class Application:
         evidence_cfg = self._config.telemetry_evidence
         if evidence_cfg.enabled:
             from argusprowl.services.telemetry_evidence_service import TelemetryEvidenceService
+
             self._container.register_singleton(
                 TelemetryEvidenceService,
                 lambda: TelemetryEvidenceService(
@@ -612,7 +637,13 @@ class Application:
     def _process_event(self, event: NormalizedEvent) -> None:
         """Process a single event through the detection pipeline."""
         try:
-            self._logger.debug("Processing event: %s, process_name=%s, pid=%s, dst_ip=%s", event.event_type, event.process_name, event.pid, event.dst_ip)
+            self._logger.debug(
+                "Processing event: %s, process_name=%s, pid=%s, dst_ip=%s",
+                event.event_type,
+                event.process_name,
+                event.pid,
+                event.dst_ip,
+            )
             feature_extractor = self._container.resolve(FeatureExtractor)
             self._container.resolve(EntityBehaviorService)
             temporal_engine = self._container.resolve(TemporalEngine)
@@ -657,7 +688,11 @@ class Application:
                 correlation_detector = self._container.resolve(CorrelationDetector)
                 if correlation_detector.is_enabled():
                     result = correlation_detector.detect(event)
-                    self._logger.debug("CorrelationDetector result: %s, matched: %s", result.rule_id, result.matched)
+                    self._logger.debug(
+                        "CorrelationDetector result: %s, matched: %s",
+                        result.rule_id,
+                        result.matched,
+                    )
                     if result.matched:
                         detection_results.append(result)
             except Exception as exc:

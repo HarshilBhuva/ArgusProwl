@@ -228,12 +228,15 @@ class TestEntityBehaviorServiceHasValue:
             timestamp=timestamp,
         )
 
-        assert service.has_value(
-            entity_type="hostname",
-            entity_id="workstation01",
-            dimension="process_name",
-            dimension_value="notepad.exe",
-        ) is True
+        assert (
+            service.has_value(
+                entity_type="hostname",
+                entity_id="workstation01",
+                dimension="process_name",
+                dimension_value="notepad.exe",
+            )
+            is True
+        )
 
     def test_has_value_false(self) -> None:
         """Test has_value returns False for non-existing value."""
@@ -248,23 +251,29 @@ class TestEntityBehaviorServiceHasValue:
             timestamp=timestamp,
         )
 
-        assert service.has_value(
-            entity_type="hostname",
-            entity_id="workstation01",
-            dimension="process_name",
-            dimension_value="malware.exe",
-        ) is False
+        assert (
+            service.has_value(
+                entity_type="hostname",
+                entity_id="workstation01",
+                dimension="process_name",
+                dimension_value="malware.exe",
+            )
+            is False
+        )
 
     def test_has_value_no_profile(self) -> None:
         """Test has_value returns False when no profile exists."""
         service = EntityBehaviorService()
 
-        assert service.has_value(
-            entity_type="hostname",
-            entity_id="nonexistent",
-            dimension="process_name",
-            dimension_value="notepad.exe",
-        ) is False
+        assert (
+            service.has_value(
+                entity_type="hostname",
+                entity_id="nonexistent",
+                dimension="process_name",
+                dimension_value="notepad.exe",
+            )
+            is False
+        )
 
 
 class TestEntityBehaviorServiceEviction:
@@ -367,30 +376,42 @@ class TestEntityBehaviorServiceEviction:
         )
 
         # Check values - value1 should be evicted (LRU)
-        assert service.has_value(
-            entity_type="hostname",
-            entity_id="host1",
-            dimension="dst_ip",
-            dimension_value="10.0.0.1",
-        ) is False  # Evicted
-        assert service.has_value(
-            entity_type="hostname",
-            entity_id="host1",
-            dimension="dst_ip",
-            dimension_value="10.0.0.2",
-        ) is True  # Most recently accessed
-        assert service.has_value(
-            entity_type="hostname",
-            entity_id="host1",
-            dimension="dst_ip",
-            dimension_value="10.0.0.3",
-        ) is True
-        assert service.has_value(
-            entity_type="hostname",
-            entity_id="host1",
-            dimension="dst_ip",
-            dimension_value="10.0.0.4",
-        ) is True
+        assert (
+            service.has_value(
+                entity_type="hostname",
+                entity_id="host1",
+                dimension="dst_ip",
+                dimension_value="10.0.0.1",
+            )
+            is False
+        )  # Evicted
+        assert (
+            service.has_value(
+                entity_type="hostname",
+                entity_id="host1",
+                dimension="dst_ip",
+                dimension_value="10.0.0.2",
+            )
+            is True
+        )  # Most recently accessed
+        assert (
+            service.has_value(
+                entity_type="hostname",
+                entity_id="host1",
+                dimension="dst_ip",
+                dimension_value="10.0.0.3",
+            )
+            is True
+        )
+        assert (
+            service.has_value(
+                entity_type="hostname",
+                entity_id="host1",
+                dimension="dst_ip",
+                dimension_value="10.0.0.4",
+            )
+            is True
+        )
 
 
 class TestEntityBehaviorServiceMaturity:

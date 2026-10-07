@@ -418,7 +418,11 @@ class TestBenignPeriodicTraffic:
                     hostname=f"host-{host_idx}",
                     process_name="svchost.exe",
                     pid=1024,
-                    attributes={"uid": f"C_env_{host_idx}_{i}", "direction": "outbound", "is_expected_system_process": True},
+                    attributes={
+                        "uid": f"C_env_{host_idx}_{i}",
+                        "direction": "outbound",
+                        "is_expected_system_process": True,
+                    },
                 )
                 service.record_event(ev)
                 if host_idx == 0:
@@ -435,7 +439,11 @@ class TestBenignPeriodicTraffic:
             hostname="host-0",
             process_name="svchost.exe",
             pid=1024,
-            attributes={"uid": "C_env_0_last", "direction": "outbound", "is_expected_system_process": True},
+            attributes={
+                "uid": "C_env_0_last",
+                "direction": "outbound",
+                "is_expected_system_process": True,
+            },
         )
         last_event.metadata["is_expected_system_process"] = True
         det = detector.detect(last_event)
@@ -492,7 +500,11 @@ class TestBenignPeriodicTraffic:
                     hostname=f"host-{host_idx}",
                     process_name="svchost.exe",
                     pid=1024,
-                    attributes={"uid": f"C_env_{host_idx}_{i}", "direction": "outbound", "is_expected_system_process": True},
+                    attributes={
+                        "uid": f"C_env_{host_idx}_{i}",
+                        "direction": "outbound",
+                        "is_expected_system_process": True,
+                    },
                 )
                 service.record_event(ev)
                 if host_idx == 0:
@@ -509,7 +521,11 @@ class TestBenignPeriodicTraffic:
             hostname="host-0",
             process_name="svchost.exe",
             pid=1024,
-            attributes={"uid": "C_env_0_last", "direction": "outbound", "is_expected_system_process": True},
+            attributes={
+                "uid": "C_env_0_last",
+                "direction": "outbound",
+                "is_expected_system_process": True,
+            },
         )
         last_event.metadata["is_expected_system_process"] = True
         det = detector.detect(last_event)
@@ -716,7 +732,10 @@ class TestLegacyAlert:
             severity=Severity.HIGH,
             source="port_scan",
             tags=("port_scan",),
-            metadata={"confidence": 0.80, "evidence": [{"field": "src_ip", "observed": "10.0.0.5", "condition": "equals"}]},
+            metadata={
+                "confidence": 0.80,
+                "evidence": [{"field": "src_ip", "observed": "10.0.0.5", "condition": "equals"}],
+            },
         )
         assert provider.send(alert) is True
         output = capsys.readouterr().out
@@ -938,7 +957,9 @@ class TestDeterministicOutput:
             dst_ip="203.0.113.50",
             dst_port=8443,
         )
-        prevalence = PrevalenceResult(dest_host_count=1, process_dest_count=1, is_rare_destination=True)
+        prevalence = PrevalenceResult(
+            dest_host_count=1, process_dest_count=1, is_rare_destination=True
+        )
         reputation = ThreatIntelReputation(
             indicator="203.0.113.50",
             verdict=ThreatIntelVerdict.MALICIOUS,
@@ -968,7 +989,9 @@ class TestDeterministicOutput:
             dst_ip="203.0.113.50",
             dst_port=8443,
         )
-        prevalence = PrevalenceResult(dest_host_count=1, process_dest_count=1, is_rare_destination=True)
+        prevalence = PrevalenceResult(
+            dest_host_count=1, process_dest_count=1, is_rare_destination=True
+        )
         reputation = ThreatIntelReputation(
             indicator="203.0.113.50",
             verdict=ThreatIntelVerdict.MALICIOUS,
@@ -993,7 +1016,9 @@ class TestDeterministicOutput:
             dst_ip="203.0.113.50",
             dst_port=8443,
         )
-        prevalence = PrevalenceResult(dest_host_count=1, process_dest_count=1, is_rare_destination=True)
+        prevalence = PrevalenceResult(
+            dest_host_count=1, process_dest_count=1, is_rare_destination=True
+        )
         reputation = ThreatIntelReputation(
             indicator="203.0.113.50",
             verdict=ThreatIntelVerdict.MALICIOUS,
@@ -1085,8 +1110,12 @@ class TestReplayLiveParity:
         assert live_det.confidence == replay_det.confidence
         assert live_assessment.final_confidence == replay_assessment.final_confidence
         assert live_assessment.severity == replay_assessment.severity
-        assert len(live_assessment.supporting_evidence) == len(replay_assessment.supporting_evidence)
-        assert len(live_assessment.contradictory_evidence) == len(replay_assessment.contradictory_evidence)
+        assert len(live_assessment.supporting_evidence) == len(
+            replay_assessment.supporting_evidence
+        )
+        assert len(live_assessment.contradictory_evidence) == len(
+            replay_assessment.contradictory_evidence
+        )
         assert live_assessment.explanation == replay_assessment.explanation
         assert live_assessment.investigation_pivots == replay_assessment.investigation_pivots
 

@@ -107,10 +107,13 @@ class AnalystAnnotationPersistence:
                         value TEXT NOT NULL
                     )
                 """)
-                conn.execute("""
+                conn.execute(
+                    """
                     INSERT OR REPLACE INTO metadata (key, value)
                     VALUES ('schema_version', ?)
-                """, (str(_SCHEMA_VERSION),))
+                """,
+                    (str(_SCHEMA_VERSION),),
+                )
                 conn.commit()
                 self._initialized = True
                 logger.info("Analyst annotation persistence initialized at %s", self._db_path)

@@ -10,7 +10,14 @@ from argusprowl.models.alert import Alert
 
 @dataclass(frozen=True, slots=True)
 class FingerprintConfig:
-    identity_fields: tuple[str, ...] = ("detector", "source", "src_ip", "dst_ip", "dst_port", "username")
+    identity_fields: tuple[str, ...] = (
+        "detector",
+        "source",
+        "src_ip",
+        "dst_ip",
+        "dst_port",
+        "username",
+    )
     version: int = 1
 
     def __post_init__(self) -> None:
@@ -25,8 +32,16 @@ class AlertFingerprint:
         self.config = config or FingerprintConfig()
 
     def create(self, alert: Alert) -> str:
-        values = {field: self._normalize(self._value(alert, field)) for field in self.config.identity_fields}
-        payload = json.dumps({"version": self.config.version, "identity": values}, sort_keys=True, separators=(",", ":"), default=str)
+        values = {
+            field: self._normalize(self._value(alert, field))
+            for field in self.config.identity_fields
+        }
+        payload = json.dumps(
+            {"version": self.config.version, "identity": values},
+            sort_keys=True,
+            separators=(",", ":"),
+            default=str,
+        )
         return f"v{self.config.version}:{hashlib.sha256(payload.encode('utf-8')).hexdigest()}"
 
     @staticmethod
@@ -55,5 +70,7 @@ class AlertFingerprint:
         if isinstance(value, (list, tuple, set)):
             return [AlertFingerprint._normalize(item) for item in value]
         if isinstance(value, dict):
-            return {str(key): AlertFingerprint._normalize(item) for key, item in sorted(value.items())}
+            return {
+                str(key): AlertFingerprint._normalize(item) for key, item in sorted(value.items())
+            }
         return value

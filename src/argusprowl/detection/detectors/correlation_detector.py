@@ -99,11 +99,7 @@ class CorrelationDetector(Detector):
         )
 
         # Find correlations matching this process
-        matching = [
-            c for c in correlations
-            if c.pid == event.pid
-            and c.hostname == event.hostname
-        ]
+        matching = [c for c in correlations if c.pid == event.pid and c.hostname == event.hostname]
 
         if not matching:
             return self._no_match(event)
@@ -150,6 +146,7 @@ class CorrelationDetector(Detector):
     def _severity_for_confidence(self, confidence: float) -> Any:
         """Map correlation confidence to severity level."""
         from argusprowl.constants.severity import Severity
+
         if confidence >= 0.8:
             return Severity.HIGH
         if confidence >= 0.6:

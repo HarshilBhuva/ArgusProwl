@@ -112,9 +112,6 @@ class _PauseAwareCollector(BaseCollector):
         return iter([])
 
 
-
-
-
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
@@ -167,31 +164,37 @@ class TestCollectorState:
         for state in CollectorState:
             assert state in transitions, f"State {state!r} missing from valid_transitions"
 
-    @pytest.mark.parametrize("from_state,to_state", [
-        (CollectorState.UNINITIALIZED, CollectorState.INITIALIZING),
-        (CollectorState.INITIALIZING, CollectorState.STOPPED),
-        (CollectorState.STOPPED, CollectorState.STARTING),
-        (CollectorState.STARTING, CollectorState.RUNNING),
-        (CollectorState.RUNNING, CollectorState.PAUSING),
-        (CollectorState.PAUSING, CollectorState.PAUSED),
-        (CollectorState.PAUSED, CollectorState.RESUMING),
-        (CollectorState.RESUMING, CollectorState.RUNNING),
-        (CollectorState.RUNNING, CollectorState.STOPPING),
-        (CollectorState.STOPPING, CollectorState.STOPPED),
-        (CollectorState.FAILED, CollectorState.STOPPED),
-    ])
+    @pytest.mark.parametrize(
+        "from_state,to_state",
+        [
+            (CollectorState.UNINITIALIZED, CollectorState.INITIALIZING),
+            (CollectorState.INITIALIZING, CollectorState.STOPPED),
+            (CollectorState.STOPPED, CollectorState.STARTING),
+            (CollectorState.STARTING, CollectorState.RUNNING),
+            (CollectorState.RUNNING, CollectorState.PAUSING),
+            (CollectorState.PAUSING, CollectorState.PAUSED),
+            (CollectorState.PAUSED, CollectorState.RESUMING),
+            (CollectorState.RESUMING, CollectorState.RUNNING),
+            (CollectorState.RUNNING, CollectorState.STOPPING),
+            (CollectorState.STOPPING, CollectorState.STOPPED),
+            (CollectorState.FAILED, CollectorState.STOPPED),
+        ],
+    )
     def test_valid_transitions_accepted(
         self, from_state: CollectorState, to_state: CollectorState
     ) -> None:
         assert from_state.can_transition_to(to_state)
 
-    @pytest.mark.parametrize("from_state,to_state", [
-        (CollectorState.UNINITIALIZED, CollectorState.RUNNING),
-        (CollectorState.STOPPED, CollectorState.PAUSED),
-        (CollectorState.RUNNING, CollectorState.STOPPED),  # must go through STOPPING
-        (CollectorState.PAUSED, CollectorState.RUNNING),   # must go through RESUMING
-        (CollectorState.INITIALIZING, CollectorState.RUNNING),
-    ])
+    @pytest.mark.parametrize(
+        "from_state,to_state",
+        [
+            (CollectorState.UNINITIALIZED, CollectorState.RUNNING),
+            (CollectorState.STOPPED, CollectorState.PAUSED),
+            (CollectorState.RUNNING, CollectorState.STOPPED),  # must go through STOPPING
+            (CollectorState.PAUSED, CollectorState.RUNNING),  # must go through RESUMING
+            (CollectorState.INITIALIZING, CollectorState.RUNNING),
+        ],
+    )
     def test_invalid_transitions_rejected(
         self, from_state: CollectorState, to_state: CollectorState
     ) -> None:
@@ -328,9 +331,7 @@ class TestBaseCollectorLifecycle:
         running_stub.close()
         assert running_stub.state == CollectorState.STOPPED
 
-    def test_start_without_initialize_raises_state_error(
-        self, stub: _StubCollector
-    ) -> None:
+    def test_start_without_initialize_raises_state_error(self, stub: _StubCollector) -> None:
         with pytest.raises(CollectorStateError):
             stub.start()
 
@@ -339,9 +340,7 @@ class TestBaseCollectorLifecycle:
         with pytest.raises(CollectorStateError):
             stub.initialize()
 
-    def test_collect_only_works_when_running(
-        self, initialized_stub: _StubCollector
-    ) -> None:
+    def test_collect_only_works_when_running(self, initialized_stub: _StubCollector) -> None:
         with pytest.raises(CollectorStateError):
             list(initialized_stub.collect())
 
@@ -359,9 +358,7 @@ class TestBaseCollectorLifecycle:
         with pytest.raises(CollectorStateError):
             initialized_stub.pause()
 
-    def test_resume_when_not_paused_raises_state_error(
-        self, running_stub: _StubCollector
-    ) -> None:
+    def test_resume_when_not_paused_raises_state_error(self, running_stub: _StubCollector) -> None:
         with pytest.raises(CollectorStateError):
             running_stub.resume()
 
@@ -442,32 +439,24 @@ class TestCollectorRegistry:
         registry.register(c)
         assert registry.get("alpha") is c
 
-    def test_duplicate_registration_raises(
-        self, registry: CollectorRegistry
-    ) -> None:
+    def test_duplicate_registration_raises(self, registry: CollectorRegistry) -> None:
         c1 = _StubCollector(name="alpha")
         c2 = _StubCollector(name="alpha")
         registry.register(c1)
         with pytest.raises(CollectorError):
             registry.register(c2)
 
-    def test_get_unknown_raises_key_error(
-        self, registry: CollectorRegistry
-    ) -> None:
+    def test_get_unknown_raises_key_error(self, registry: CollectorRegistry) -> None:
         with pytest.raises(KeyError):
             registry.get("unknown")
 
-    def test_unregister_removes_collector(
-        self, registry: CollectorRegistry
-    ) -> None:
+    def test_unregister_removes_collector(self, registry: CollectorRegistry) -> None:
         c = _StubCollector(name="alpha")
         registry.register(c)
         registry.unregister("alpha")
         assert "alpha" not in registry
 
-    def test_unregister_unknown_raises_key_error(
-        self, registry: CollectorRegistry
-    ) -> None:
+    def test_unregister_unknown_raises_key_error(self, registry: CollectorRegistry) -> None:
         with pytest.raises(KeyError):
             registry.unregister("ghost")
 
@@ -478,9 +467,7 @@ class TestCollectorRegistry:
         all_c["injected"] = c  # type: ignore
         assert "injected" not in registry  # original unaffected
 
-    def test_get_by_state_filters_correctly(
-        self, registry: CollectorRegistry
-    ) -> None:
+    def test_get_by_state_filters_correctly(self, registry: CollectorRegistry) -> None:
         alpha = _StubCollector(name="alpha")
         beta = _StubCollector(name="beta")
         alpha.initialize()
@@ -628,16 +615,12 @@ class TestCollectorManager:
         with pytest.raises(KeyError):
             manager.get_collector("alpha")
 
-    def test_remove_running_collector_stops_it_first(
-        self, manager: CollectorManager
-    ) -> None:
+    def test_remove_running_collector_stops_it_first(self, manager: CollectorManager) -> None:
         c = self._make_running(manager, "alpha")
         manager.remove_collector("alpha")
         assert c.state == CollectorState.STOPPED
 
-    def test_start_all_starts_stopped_collectors(
-        self, manager: CollectorManager
-    ) -> None:
+    def test_start_all_starts_stopped_collectors(self, manager: CollectorManager) -> None:
         alpha = _StubCollector(name="alpha")
         alpha.initialize()
         beta = _StubCollector(name="beta")
@@ -650,9 +633,7 @@ class TestCollectorManager:
         assert alpha.state == CollectorState.RUNNING
         assert beta.state == CollectorState.RUNNING
 
-    def test_start_all_failure_isolation(
-        self, manager: CollectorManager
-    ) -> None:
+    def test_start_all_failure_isolation(self, manager: CollectorManager) -> None:
         good = _StubCollector(name="good")
         good.initialize()
         bad = _FailingStartCollector()
@@ -732,9 +713,7 @@ class TestCollectorManager:
         # verifies that the lifecycle completes without raising.
         assert manager.collector_count == 1
 
-    def test_bulk_stop_skips_already_stopped(
-        self, manager: CollectorManager
-    ) -> None:
+    def test_bulk_stop_skips_already_stopped(self, manager: CollectorManager) -> None:
         c = _StubCollector(name="alpha")
         c.initialize()
         manager.add_collector(c)
@@ -823,9 +802,7 @@ class TestHealthServiceCollectorIntegration:
         svc = HealthService()
         status = svc.check_health()
         # No collector components without a manager
-        collector_components = [
-            c for c in status.components if c.name.startswith("collector")
-        ]
+        collector_components = [c for c in status.components if c.name.startswith("collector")]
         assert collector_components == []
 
     def test_health_service_running_collector_contributes_healthy(self) -> None:

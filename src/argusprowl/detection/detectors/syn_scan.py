@@ -89,15 +89,15 @@ class SynScanDetector(BaseDetector):
             description = (
                 f"SYN scan detected from {feature_vector.src_ip}: "
                 f"{syn_count} SYN packets "
-                f"({syn_ratio*100:.1f}% of connections), "
-                f"{failure_ratio*100:.1f}% failure rate"
+                f"({syn_ratio * 100:.1f}% of connections), "
+                f"{failure_ratio * 100:.1f}% failure rate"
             )
 
             explanation = (
                 f"SYN scan detected due to high SYN ratio and failure rate. "
-                f"Observed {syn_count} SYN packets ({syn_ratio*100:.1f}% of connections) "
-                f"with {failure_ratio*100:.1f}% failure rate, exceeding thresholds of "
-                f"{self._min_syn_count} SYN packets and {self._min_syn_ratio*100:.1f}% SYN ratio."
+                f"Observed {syn_count} SYN packets ({syn_ratio * 100:.1f}% of connections) "
+                f"with {failure_ratio * 100:.1f}% failure rate, exceeding thresholds of "
+                f"{self._min_syn_count} SYN packets and {self._min_syn_ratio * 100:.1f}% SYN ratio."
             )
 
             evidence = [
@@ -137,9 +137,9 @@ class SynScanDetector(BaseDetector):
 
         explanation = (
             f"No SYN scan detected. "
-            f"Observed {syn_count} SYN packets ({syn_ratio*100:.1f}% of connections) "
-            f"with {failure_ratio*100:.1f}% failure rate, below thresholds of "
-            f"{self._min_syn_count} SYN packets and {self._min_syn_ratio*100:.1f}% SYN ratio."
+            f"Observed {syn_count} SYN packets ({syn_ratio * 100:.1f}% of connections) "
+            f"with {failure_ratio * 100:.1f}% failure rate, below thresholds of "
+            f"{self._min_syn_count} SYN packets and {self._min_syn_ratio * 100:.1f}% SYN ratio."
         )
 
         evidence = [

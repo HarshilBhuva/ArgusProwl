@@ -1,4 +1,5 @@
 """Incident domain model reserved for a future correlation phase."""
+
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -18,6 +19,7 @@ class IncidentStatus(StrEnum):
 @dataclass(frozen=True, slots=True)
 class Incident:
     """A process-local investigation aggregate; no correlation policy belongs here."""
+
     title: str
     description: str
     severity: Severity
@@ -31,7 +33,6 @@ class Incident:
     investigation_notes: str = ""
     metadata: dict[str, Any] = field(default_factory=dict)
     schema_version: int = 1
-
 
     def __post_init__(self) -> None:
         if not self.title.strip():

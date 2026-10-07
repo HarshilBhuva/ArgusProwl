@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-test.describe('Threat Hunter Frontend', () => {
+test.describe('ArgusProwl Frontend', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/');
   });

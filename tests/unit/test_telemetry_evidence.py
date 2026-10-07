@@ -244,7 +244,9 @@ class TestTelemetryEvidenceService:
         _, record = rec
         assert record.provenance == PROVENANCE_DETECTION_SOURCE
 
-    def test_resolve_referenced_status_retained_event(self, service: TelemetryEvidenceService) -> None:
+    def test_resolve_referenced_status_retained_event(
+        self, service: TelemetryEvidenceService
+    ) -> None:
         """Retained contributing event resolves to AVAILABLE."""
         event = _make_event(event_id=uuid.uuid4())
         service.record_event(event, PROVENANCE_OBSERVED_CONTEXT)
@@ -253,7 +255,9 @@ class TestTelemetryEvidenceService:
         status = service.resolve_referenced_status((event.event_id,))
         assert status[event.event_id] == "AVAILABLE"
 
-    def test_resolve_referenced_status_evicted_event(self, service: TelemetryEvidenceService) -> None:
+    def test_resolve_referenced_status_evicted_event(
+        self, service: TelemetryEvidenceService
+    ) -> None:
         """Evicted contributing event resolves to EVICTED."""
         event = _make_event(event_id=uuid.uuid4())
         service.record_event(event, PROVENANCE_OBSERVED_CONTEXT)
@@ -266,7 +270,9 @@ class TestTelemetryEvidenceService:
         status = service.resolve_referenced_status((event.event_id,))
         assert status[event.event_id] == "EVICTED"
 
-    def test_resolve_referenced_status_preserves_original_id(self, service: TelemetryEvidenceService) -> None:
+    def test_resolve_referenced_status_preserves_original_id(
+        self, service: TelemetryEvidenceService
+    ) -> None:
         """Original event ID remains preserved in status mapping."""
         event = _make_event(event_id=uuid.uuid4())
         service.record_event(event, PROVENANCE_OBSERVED_CONTEXT)
@@ -280,7 +286,9 @@ class TestTelemetryEvidenceService:
         assert event.event_id in status
         assert status[event.event_id] == "EVICTED"
 
-    def test_resolve_referenced_status_multiple_events(self, service: TelemetryEvidenceService) -> None:
+    def test_resolve_referenced_status_multiple_events(
+        self, service: TelemetryEvidenceService
+    ) -> None:
         """Multiple events: retained is AVAILABLE, evicted is EVICTED."""
         evicted = _make_event(event_id=uuid.uuid4())
         retained = _make_event(event_id=uuid.uuid4())
@@ -324,9 +332,7 @@ class TestTelemetryEvidenceService:
         contributing_event_id = uuid.uuid4()
         contributing_event = _make_event(event_id=contributing_event_id)
         service.record_event(contributing_event, PROVENANCE_OBSERVED_CONTEXT)
-        service.record_provenance(
-            contributing_event_id, PROVENANCE_CONTRIBUTING_EVENT
-        )
+        service.record_provenance(contributing_event_id, PROVENANCE_CONTRIBUTING_EVENT)
         for _ in range(5):
             service.record_event(_make_event())
 

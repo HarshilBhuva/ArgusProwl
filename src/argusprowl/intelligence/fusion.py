@@ -85,7 +85,8 @@ class EvidenceFusionEngine:
         # 1. Base Detector Evidence (Category: "detector" or "temporal")
         detector_cat = (
             "temporal"
-            if "beacon" in detection_result.rule_id.lower() or "temporal" in detection_result.rule_id.lower()
+            if "beacon" in detection_result.rule_id.lower()
+            or "temporal" in detection_result.rule_id.lower()
             else "detector"
         )
         supporting_evidence.append(
@@ -103,7 +104,9 @@ class EvidenceFusionEngine:
 
         # 2. Process / Network Attribution Evidence (Category: "attribution")
         if entity_context is not None and entity_context.process_name:
-            proc_desc = f"Network activity was attributed to process '{entity_context.process_name}'"
+            proc_desc = (
+                f"Network activity was attributed to process '{entity_context.process_name}'"
+            )
             if entity_context.pid is not None:
                 proc_desc += f" (PID {entity_context.pid})"
             proc_desc += "."
@@ -156,9 +159,11 @@ class EvidenceFusionEngine:
             conf = reputation.confidence
             verdict = reputation.verdict
 
-            is_benign_infra = (
-                detection_result.metadata.get("is_benign_infrastructure") is True
-                or any(cat.lower() in ("enterprise", "cdn", "infrastructure", "cloud", "trusted") for cat in reputation.categories)
+            is_benign_infra = detection_result.metadata.get(
+                "is_benign_infrastructure"
+            ) is True or any(
+                cat.lower() in ("enterprise", "cdn", "infrastructure", "cloud", "trusted")
+                for cat in reputation.categories
             )
 
             if is_benign_infra and (verdict == ThreatIntelVerdict.BENIGN or conf > 0.0):
@@ -169,7 +174,10 @@ class EvidenceFusionEngine:
                         category="infrastructure",
                         description=f"Target '{indicator_str}' is recognized benign enterprise infrastructure.",
                         weight=w if w < 0.0 else self.weight_benign_infrastructure,
-                        metadata={"indicator": indicator_str, "categories": list(reputation.categories)},
+                        metadata={
+                            "indicator": indicator_str,
+                            "categories": list(reputation.categories),
+                        },
                     )
                 )
             elif verdict == ThreatIntelVerdict.MALICIOUS:
@@ -181,7 +189,11 @@ class EvidenceFusionEngine:
                             category="reputation",
                             description=f"Threat intelligence classifies indicator '{indicator_str}' as MALICIOUS (confidence: {conf:.2f}).",
                             weight=w,
-                            metadata={"indicator": indicator_str, "categories": list(reputation.categories), "source": reputation.source},
+                            metadata={
+                                "indicator": indicator_str,
+                                "categories": list(reputation.categories),
+                                "source": reputation.source,
+                            },
                         )
                     )
             elif verdict == ThreatIntelVerdict.SUSPICIOUS:
@@ -193,7 +205,11 @@ class EvidenceFusionEngine:
                             category="reputation",
                             description=f"Threat intelligence classifies indicator '{indicator_str}' as SUSPICIOUS (confidence: {conf:.2f}).",
                             weight=w,
-                            metadata={"indicator": indicator_str, "categories": list(reputation.categories), "source": reputation.source},
+                            metadata={
+                                "indicator": indicator_str,
+                                "categories": list(reputation.categories),
+                                "source": reputation.source,
+                            },
                         )
                     )
             elif verdict == ThreatIntelVerdict.BENIGN:
@@ -205,16 +221,27 @@ class EvidenceFusionEngine:
                             category="reputation",
                             description=f"Threat intelligence classifies indicator '{indicator_str}' as BENIGN (confidence: {conf:.2f}).",
                             weight=w,
-                            metadata={"indicator": indicator_str, "categories": list(reputation.categories), "source": reputation.source},
+                            metadata={
+                                "indicator": indicator_str,
+                                "categories": list(reputation.categories),
+                                "source": reputation.source,
+                            },
                         )
                     )
 
         # 5. Execution Context Evidence (Category: "execution_context")
         if entity_context is not None and entity_context.process_name:
             proc_lower = entity_context.process_name.lower()
-            is_susp_proc = (
-                detection_result.metadata.get("is_suspicious_process") is True
-                or proc_lower in ("powershell.exe", "cmd.exe", "wscript.exe", "cscript.exe", "mshta.exe", "bash", "sh")
+            is_susp_proc = detection_result.metadata.get(
+                "is_suspicious_process"
+            ) is True or proc_lower in (
+                "powershell.exe",
+                "cmd.exe",
+                "wscript.exe",
+                "cscript.exe",
+                "mshta.exe",
+                "bash",
+                "sh",
             )
             is_expected_proc = (
                 detection_result.metadata.get("is_expected_system_process") is True
@@ -253,8 +280,12 @@ class EvidenceFusionEngine:
             "infrastructure": 3,
             "execution_context": 4,
         }
-        supporting_evidence.sort(key=lambda ev: (category_order.get(ev.category, 99), ev.category, ev.description))
-        contradictory_evidence.sort(key=lambda ev: (category_order.get(ev.category, 99), ev.category, ev.description))
+        supporting_evidence.sort(
+            key=lambda ev: (category_order.get(ev.category, 99), ev.category, ev.description)
+        )
+        contradictory_evidence.sort(
+            key=lambda ev: (category_order.get(ev.category, 99), ev.category, ev.description)
+        )
 
         # Calculate final clamped score
         base_confidence = float(detection_result.confidence)
@@ -352,7 +383,9 @@ class EvidenceFusionEngine:
         if reputation is None or reputation.verdict == ThreatIntelVerdict.UNKNOWN:
             parts.append("No threat-intelligence verdict was available.")
 
-        parts.append(f"The resulting contextual confidence is {final_confidence:.2f} ({severity.name}).")
+        parts.append(
+            f"The resulting contextual confidence is {final_confidence:.2f} ({severity.name})."
+        )
         return " ".join(parts)
 
     def _build_investigation_pivots(
@@ -389,9 +422,7 @@ class EvidenceFusionEngine:
                 )
 
             if entity_context.domain:
-                pivots.append(
-                    f"Inspect DNS query history for domain '{entity_context.domain}'."
-                )
+                pivots.append(f"Inspect DNS query history for domain '{entity_context.domain}'.")
 
         if reputation is None or reputation.verdict == ThreatIntelVerdict.UNKNOWN:
             pivots.append("Perform an external threat intelligence lookup for target indicator.")
@@ -401,8 +432,12 @@ class EvidenceFusionEngine:
 
         # Fallback to keep pivot count bounded between 2 and 5
         if len(pivots) < 2:
-            pivots.append(f"Review raw telemetry events and trigger conditions for rule '{detection_result.rule_id}'.")
+            pivots.append(
+                f"Review raw telemetry events and trigger conditions for rule '{detection_result.rule_id}'."
+            )
         if len(pivots) < 2:
-            pivots.append("Inspect host event logs for concurrent privilege escalation or persistence activity.")
+            pivots.append(
+                "Inspect host event logs for concurrent privilege escalation or persistence activity."
+            )
 
         return tuple(pivots[:5])

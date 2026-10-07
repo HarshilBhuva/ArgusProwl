@@ -20,6 +20,7 @@ from argusprowl.models.normalized_event import NormalizedEvent
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _make_event(
     src_ip: str = "192.168.1.1",
     dst_ip: str | None = None,
@@ -66,6 +67,7 @@ def _make_events(
 # ---------------------------------------------------------------------------
 # EventCountState tests
 # ---------------------------------------------------------------------------
+
 
 class TestEventCountState:
     def test_add_and_count(self) -> None:
@@ -317,6 +319,7 @@ class TestEventCountState:
 # EventCountCorrelationDetector tests
 # ---------------------------------------------------------------------------
 
+
 class TestEventCountCorrelationDetector:
     def test_threshold_not_reached(self) -> None:
         detector = EventCountCorrelationDetector(count=5, timespan=timedelta(minutes=5))
@@ -532,6 +535,7 @@ class TestEventCountCorrelationDetector:
 # Rule loading tests
 # ---------------------------------------------------------------------------
 
+
 class TestEventCountRuleLoading:
     def test_valid_rule_loads(self, tmp_path: Path) -> None:
         rule_content = """
@@ -675,6 +679,7 @@ parameters:
 # Replay tests
 # ---------------------------------------------------------------------------
 
+
 class TestEventCountReplay:
     def test_replay_produces_detections(self) -> None:
         """Test that replay produces event-count detections."""
@@ -748,29 +753,58 @@ class TestEventCountReplay:
         # 1. produces fewer than threshold events (2 events, threshold is 3)
         events = [
             _make_event(src_ip="10.0.0.1", timestamp=base_time, event_type="authentication_failed"),
-            _make_event(src_ip="10.0.0.1", timestamp=base_time + timedelta(seconds=10), event_type="authentication_failed"),
+            _make_event(
+                src_ip="10.0.0.1",
+                timestamp=base_time + timedelta(seconds=10),
+                event_type="authentication_failed",
+            ),
         ]
 
         # 2. reaches threshold (3rd event)
-        events.append(_make_event(src_ip="10.0.0.1", timestamp=base_time + timedelta(seconds=20), event_type="authentication_failed"))
+        events.append(
+            _make_event(
+                src_ip="10.0.0.1",
+                timestamp=base_time + timedelta(seconds=20),
+                event_type="authentication_failed",
+            )
+        )
 
         # 3. adds another event while already triggered (4th event)
-        events.append(_make_event(src_ip="10.0.0.1", timestamp=base_time + timedelta(seconds=30), event_type="authentication_failed"))
+        events.append(
+            _make_event(
+                src_ip="10.0.0.1",
+                timestamp=base_time + timedelta(seconds=30),
+                event_type="authentication_failed",
+            )
+        )
 
         # 4. lets the window clear (wait 6 minutes, window is 5 minutes)
         clear_time = base_time + timedelta(minutes=6)
 
         # 5. reaches threshold again (3 more events)
-        events.extend([
-            _make_event(src_ip="10.0.0.1", timestamp=clear_time, event_type="authentication_failed"),
-            _make_event(src_ip="10.0.0.1", timestamp=clear_time + timedelta(seconds=10), event_type="authentication_failed"),
-            _make_event(src_ip="10.0.0.1", timestamp=clear_time + timedelta(seconds=20), event_type="authentication_failed"),
-        ])
+        events.extend(
+            [
+                _make_event(
+                    src_ip="10.0.0.1", timestamp=clear_time, event_type="authentication_failed"
+                ),
+                _make_event(
+                    src_ip="10.0.0.1",
+                    timestamp=clear_time + timedelta(seconds=10),
+                    event_type="authentication_failed",
+                ),
+                _make_event(
+                    src_ip="10.0.0.1",
+                    timestamp=clear_time + timedelta(seconds=20),
+                    event_type="authentication_failed",
+                ),
+            ]
+        )
 
         # Mock ReplayReader to yield our events directly instead of parsing a file
         class MockReplayReader:
             def __init__(self, log_path):
                 self._log_path = log_path
+
             def read_events(self):
                 yield from events
 
@@ -778,7 +812,7 @@ class TestEventCountReplay:
             correlator = EventCountCorrelationDetector(
                 count=3,
                 timespan=timedelta(minutes=5),
-                filter_config={"event_type": "authentication_failed"}
+                filter_config={"event_type": "authentication_failed"},
             )
             manager = DetectionManager()
             manager.register_detector(correlator)
@@ -841,6 +875,7 @@ class TestEventCountReplay:
 # Edge cases
 # ---------------------------------------------------------------------------
 
+
 class TestEventCountEdgeCases:
     def test_empty_events(self) -> None:
         detector = EventCountCorrelationDetector(count=5, timespan=timedelta(minutes=5))
@@ -858,10 +893,7 @@ class TestEventCountEdgeCases:
     def test_same_timestamp_events(self) -> None:
         detector = EventCountCorrelationDetector(count=3, timespan=timedelta(minutes=5))
         base_time = datetime.now(UTC)
-        events = [
-            _make_event(src_ip="192.168.1.1", timestamp=base_time)
-            for _ in range(3)
-        ]
+        events = [_make_event(src_ip="192.168.1.1", timestamp=base_time) for _ in range(3)]
         for event in events:
             detector.observe(event)
         result = detector.detect(events[-1])

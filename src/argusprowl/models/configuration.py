@@ -356,10 +356,16 @@ class AppConfiguration:
     ingestion: IngestionConfig = field(default_factory=IngestionConfig)
     reliability: ReliabilityConfig = field(default_factory=ReliabilityConfig)
     temporal: TemporalConfig = field(default_factory=TemporalConfig)
-    endpoint_correlation: EndpointCorrelationConfig = field(default_factory=EndpointCorrelationConfig)
-    event_count_correlation: EventCountCorrelationConfig = field(default_factory=EventCountCorrelationConfig)
+    endpoint_correlation: EndpointCorrelationConfig = field(
+        default_factory=EndpointCorrelationConfig
+    )
+    event_count_correlation: EventCountCorrelationConfig = field(
+        default_factory=EventCountCorrelationConfig
+    )
     baseline: BaselineConfig = field(default_factory=BaselineConfig)
-    behavior_persistence: BehaviorPersistenceConfig = field(default_factory=BehaviorPersistenceConfig)
+    behavior_persistence: BehaviorPersistenceConfig = field(
+        default_factory=BehaviorPersistenceConfig
+    )
     analyst_annotations: AnalystAnnotationConfig = field(default_factory=AnalystAnnotationConfig)
     alert_persistence: AlertPersistenceConfig = field(default_factory=AlertPersistenceConfig)
     attck: AttckConfig = field(default_factory=AttckConfig)

@@ -46,7 +46,7 @@ function getApiBaseUrl(): string {
 
 function toUserMessage(statusCode: number, fallback: string): string {
   if (statusCode === 0) {
-    return 'Unable to reach the Threat Hunter API. Confirm the backend is running.';
+    return 'Unable to reach the ArgusProwl API. Confirm the backend is running.';
   }
   if (statusCode === 404) {
     return 'The requested API resource was not found.';
@@ -55,10 +55,10 @@ function toUserMessage(statusCode: number, fallback: string): string {
     return 'The API rejected the request because a parameter was invalid.';
   }
   if (statusCode === 503) {
-    return 'The Threat Hunter API is currently unavailable.';
+    return 'The ArgusProwl API is currently unavailable.';
   }
   if (statusCode >= 500) {
-    return 'The Threat Hunter API encountered an internal error.';
+    return 'The ArgusProwl API encountered an internal error.';
   }
   return fallback;
 }
@@ -112,7 +112,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     }
     throw new ApiClientError(
       0,
-      'Unable to reach the Threat Hunter API. Confirm the backend is running.',
+      'Unable to reach the ArgusProwl API. Confirm the backend is running.',
     );
   }
 }

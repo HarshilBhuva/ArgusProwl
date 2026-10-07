@@ -98,13 +98,19 @@ class TLSFlowFeatureExtractor:
             ValueError: If ``time_window_minutes`` is not positive.
         """
         if time_window_minutes <= 0:
-            raise ValueError(
-                f"time_window_minutes must be positive, got {time_window_minutes}"
-            )
+            raise ValueError(f"time_window_minutes must be positive, got {time_window_minutes}")
 
         if start_time is not None and end_time is not None:
-            fmt_start = start_time.strftime("%Y-%m-%d %H:%M:%S.%f") if hasattr(start_time, "strftime") else str(start_time)
-            fmt_end = end_time.strftime("%Y-%m-%d %H:%M:%S.%f") if hasattr(end_time, "strftime") else str(end_time)
+            fmt_start = (
+                start_time.strftime("%Y-%m-%d %H:%M:%S.%f")
+                if hasattr(start_time, "strftime")
+                else str(start_time)
+            )
+            fmt_end = (
+                end_time.strftime("%Y-%m-%d %H:%M:%S.%f")
+                if hasattr(end_time, "strftime")
+                else str(end_time)
+            )
             where_clause = f"WHERE ts >= toDateTime64('{fmt_start}', 6, 'UTC') AND ts <= toDateTime64('{fmt_end}', 6, 'UTC')"
         else:
             where_clause = f"WHERE ts >= now64(6) - INTERVAL {int(time_window_minutes)} MINUTE"
@@ -116,9 +122,7 @@ class TLSFlowFeatureExtractor:
 
         rows = [
             self._pair_features(orig, resp, group)
-            for (orig, resp), group in frame.groupby(
-                ["id_orig_h", "id_resp_h"], sort=False
-            )
+            for (orig, resp), group in frame.groupby(["id_orig_h", "id_resp_h"], sort=False)
         ]
         return pd.DataFrame(rows, columns=["id_orig_h", "id_resp_h", *FEATURE_COLUMNS])
 
@@ -184,6 +188,7 @@ def _interarrival_stats(timestamps: list[float]) -> tuple[float, float, float]:
     std = math.sqrt(variance)
     cv = std / mean if mean else 0.0
     return mean, std, cv
+
 
 def _shannon_entropy(s: str) -> float:
     if not s:

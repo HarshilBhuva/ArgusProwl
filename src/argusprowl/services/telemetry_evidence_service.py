@@ -29,11 +29,13 @@ logger = logging.getLogger(__name__)
 PROVENANCE_DETECTION_SOURCE = "DETECTION_SOURCE"
 PROVENANCE_CONTRIBUTING_EVENT = "CONTRIBUTING_EVENT"
 PROVENANCE_OBSERVED_CONTEXT = "OBSERVED_CONTEXT"
-VALID_PROVENANCE = frozenset({
-    PROVENANCE_DETECTION_SOURCE,
-    PROVENANCE_CONTRIBUTING_EVENT,
-    PROVENANCE_OBSERVED_CONTEXT,
-})
+VALID_PROVENANCE = frozenset(
+    {
+        PROVENANCE_DETECTION_SOURCE,
+        PROVENANCE_CONTRIBUTING_EVENT,
+        PROVENANCE_OBSERVED_CONTEXT,
+    }
+)
 
 _MAX_ENTITY_ID_LENGTH = 256
 _MAX_EVENT_TYPE_LENGTH = 128
@@ -55,9 +57,7 @@ class EvidenceRecord:
                 f"Invalid provenance {self.provenance!r}. "
                 f"Must be one of {sorted(VALID_PROVENANCE)}."
             )
-        if self.contributing_event_ids and not isinstance(
-            self.contributing_event_ids, tuple
-        ):
+        if self.contributing_event_ids and not isinstance(self.contributing_event_ids, tuple):
             raise ValueError("contributing_event_ids must be a tuple of UUIDs.")
         if not all(isinstance(eid, UUID) for eid in self.contributing_event_ids):
             raise ValueError("contributing_event_ids must contain UUIDs.")
@@ -96,9 +96,7 @@ class TelemetryEvidenceService:
     """
 
     def __init__(self, max_retained_events: int = 100_000) -> None:
-        if not isinstance(max_retained_events, int) or isinstance(
-            max_retained_events, bool
-        ):
+        if not isinstance(max_retained_events, int) or isinstance(max_retained_events, bool):
             raise ValueError("max_retained_events must be a positive integer.")
         if max_retained_events <= 0:
             raise ValueError("max_retained_events must be positive.")
@@ -130,8 +128,7 @@ class TelemetryEvidenceService:
         """
         if provenance not in VALID_PROVENANCE:
             raise ValueError(
-                f"Invalid provenance {provenance!r}. "
-                f"Must be one of {sorted(VALID_PROVENANCE)}."
+                f"Invalid provenance {provenance!r}. Must be one of {sorted(VALID_PROVENANCE)}."
             )
 
         with self._lock:
@@ -152,19 +149,15 @@ class TelemetryEvidenceService:
         """
         if provenance not in VALID_PROVENANCE:
             raise ValueError(
-                f"Invalid provenance {provenance!r}. "
-                f"Must be one of {sorted(VALID_PROVENANCE)}."
+                f"Invalid provenance {provenance!r}. Must be one of {sorted(VALID_PROVENANCE)}."
             )
-        if contributing_event_ids and not isinstance(
-            contributing_event_ids, tuple
-        ):
+        if contributing_event_ids and not isinstance(contributing_event_ids, tuple):
             raise ValueError("contributing_event_ids must be a tuple.")
 
         with self._lock:
             if event_id not in self._events:
                 raise ValueError(
-                    f"Event {event_id} not found in evidence store. "
-                    f"Call record_event() first."
+                    f"Event {event_id} not found in evidence store. Call record_event() first."
                 )
             # DETECTION_SOURCE takes precedence over existing provenance.
             existing = self._records[event_id]
@@ -196,23 +189,15 @@ class TelemetryEvidenceService:
 
             return existing
 
-    def _insert_event_unlocked(
-        self, event: NormalizedEvent, provenance: str
-    ) -> None:
+    def _insert_event_unlocked(self, event: NormalizedEvent, provenance: str) -> None:
         """Insert an event, evicting oldest if necessary. Caller must hold lock."""
         # Evict if at capacity before inserting.
-        while (
-            len(self._events) >= self._max_retained
-            and self._events
-        ):
+        while len(self._events) >= self._max_retained and self._events:
             oldest_id, _ = self._events.popitem(last=False)
             oldest_record = self._records.pop(oldest_id, None)
-            if (
-                oldest_record is not None
-                and oldest_record.provenance in (
-                    PROVENANCE_CONTRIBUTING_EVENT,
-                    PROVENANCE_DETECTION_SOURCE,
-                )
+            if oldest_record is not None and oldest_record.provenance in (
+                PROVENANCE_CONTRIBUTING_EVENT,
+                PROVENANCE_DETECTION_SOURCE,
             ):
                 self._evicted_contributing_records[oldest_id] = oldest_record
                 while len(self._evicted_contributing_records) > self._max_retained:
@@ -300,20 +285,13 @@ class TelemetryEvidenceService:
                 if domain is not None:
                     host = ev.hostname or ""
                     if domain.lower() not in (
-                        host.lower()
-                        + "."
-                        + (ev.dst_ip or "")
-                        + "."
-                        if False
-                        else host.lower()
+                        host.lower() + "." + (ev.dst_ip or "") + "." if False else host.lower()
                     ):
                         # Domain matching: check hostname and dst_ip context
                         domain_match = False
                         if host and domain.lower() in host.lower():
                             domain_match = True
-                        if ev.dst_ip and domain.lower() in (
-                            ev.dst_ip.lower() + "."
-                        ):
+                        if ev.dst_ip and domain.lower() in (ev.dst_ip.lower() + "."):
                             domain_match = True
                         if not domain_match:
                             continue
@@ -384,9 +362,7 @@ class TelemetryEvidenceService:
                 record=record,
             )
 
-    def resolve_referenced_status(
-        self, event_ids: tuple[UUID, ...]
-    ) -> dict[UUID, str]:
+    def resolve_referenced_status(self, event_ids: tuple[UUID, ...]) -> dict[UUID, str]:
         """Resolve availability for a known set of referenced event IDs.
 
         Unlike get_detail(), this method treats the supplied IDs as known
@@ -413,9 +389,7 @@ class TelemetryEvidenceService:
                 "retained_events": len(self._events),
                 "max_retained_events": self._max_retained,
                 "eviction_count": self._eviction_count,
-                "capacity_used_pct": round(
-                    len(self._events) / self._max_retained * 100, 2
-                ),
+                "capacity_used_pct": round(len(self._events) / self._max_retained * 100, 2),
             }
 
     # ------------------------------------------------------------------
@@ -446,10 +420,9 @@ class TelemetryEvidenceService:
 
         # IP entities
         if entity_type_lower in ("src_ip", "ip", "network"):
-            return (
-                (event.src_ip or "").lower() == entity_id_lower
-                or (event.dst_ip or "").lower() == entity_id_lower
-            )
+            return (event.src_ip or "").lower() == entity_id_lower or (
+                event.dst_ip or ""
+            ).lower() == entity_id_lower
 
         # Process entity
         if entity_type_lower == "process":

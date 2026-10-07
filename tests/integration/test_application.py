@@ -1,4 +1,5 @@
 """Tests for HealthService and Application."""
+
 import socket
 import sys
 from pathlib import Path
@@ -15,6 +16,7 @@ def _free_port() -> int:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         s.bind(("127.0.0.1", 0))
         return s.getsockname()[1]
+
 
 def test_health_service_unloaded():
     hs = HealthService()

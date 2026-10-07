@@ -28,7 +28,9 @@ from argusprowl.replay.replay_engine import ReplayEngine
 class MockAlertProvider(AlertProvider):
     """Mock alert provider for testing."""
 
-    def __init__(self, name: str = "mock", available: bool = True, fail_delivery: bool = False) -> None:
+    def __init__(
+        self, name: str = "mock", available: bool = True, fail_delivery: bool = False
+    ) -> None:
         self._name = name
         self._available = available
         self._fail_delivery = fail_delivery
@@ -146,7 +148,10 @@ class TestQueueSaturationObservability:
         assert stats["queue_dropped"] == 2
         assert stats["queue_size"] <= stats["queue_capacity"]
         assert stats["queue_available"] == stats["queue_capacity"] - stats["queue_size"]
-        assert stats["queue_open"] + stats["queue_acknowledged"] + stats["queue_closed"] == stats["queue_size"]
+        assert (
+            stats["queue_open"] + stats["queue_acknowledged"] + stats["queue_closed"]
+            == stats["queue_size"]
+        )
 
 
 class TestLoggingRateLimit:

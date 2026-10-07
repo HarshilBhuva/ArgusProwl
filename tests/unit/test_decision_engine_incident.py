@@ -85,7 +85,9 @@ def _detection_result(
             host=host,
             process_name=process_name,
             dst_ip=dst_ip,
-        ) if entity_context else None,
+        )
+        if entity_context
+        else None,
     )
 
     return DetectionResult(
@@ -110,7 +112,9 @@ class TestIncidentCreation:
             host="workstation01",
             dst_ip="10.0.0.1",
         )
-        alert = decision_engine_with_incidents.process_detection_result(result, assessment=assessment)
+        alert = decision_engine_with_incidents.process_detection_result(
+            result, assessment=assessment
+        )
 
         assert alert is not None
         assert alert.incident_id is not None
@@ -133,7 +137,9 @@ class TestIncidentCreation:
             severity=Severity.HIGH,
             entity_context=None,
         )
-        alert = decision_engine_with_incidents.process_detection_result(result, assessment=assessment)
+        alert = decision_engine_with_incidents.process_detection_result(
+            result, assessment=assessment
+        )
 
         assert alert is not None
         assert alert.incident_id is None
@@ -150,7 +156,9 @@ class TestDeterministicEntityAssociation:
             host="workstation01",
             dst_ip="10.0.0.1",
         )
-        alert1 = decision_engine_with_incidents.process_detection_result(result1, assessment=assessment1)
+        alert1 = decision_engine_with_incidents.process_detection_result(
+            result1, assessment=assessment1
+        )
         assert alert1 is not None
         assert alert1.incident_id is not None
 
@@ -162,7 +170,9 @@ class TestDeterministicEntityAssociation:
             dst_ip="10.0.0.1",
             event_id=uuid4(),
         )
-        alert2 = decision_engine_with_incidents.process_detection_result(result2, assessment=assessment2)
+        alert2 = decision_engine_with_incidents.process_detection_result(
+            result2, assessment=assessment2
+        )
         assert alert2 is not None
         assert alert2.incident_id is not None
 
@@ -182,7 +192,9 @@ class TestDeterministicEntityAssociation:
             host="workstation01",
             dst_ip="10.0.0.1",
         )
-        alert1 = decision_engine_with_incidents.process_detection_result(result1, assessment=assessment1)
+        alert1 = decision_engine_with_incidents.process_detection_result(
+            result1, assessment=assessment1
+        )
         assert alert1 is not None
 
         decision_engine_with_incidents._deduplication.clear()
@@ -193,7 +205,9 @@ class TestDeterministicEntityAssociation:
             dst_ip="10.0.0.1",
             event_id=uuid4(),
         )
-        alert2 = decision_engine_with_incidents.process_detection_result(result2, assessment=assessment2)
+        alert2 = decision_engine_with_incidents.process_detection_result(
+            result2, assessment=assessment2
+        )
         assert alert2 is not None
 
         assert alert1.incident_id != alert2.incident_id
@@ -208,7 +222,9 @@ class TestDeterministicEntityAssociation:
             process_name="svchost.exe",
             dst_ip="10.0.0.1",
         )
-        alert1 = decision_engine_with_incidents.process_detection_result(result1, assessment=assessment1)
+        alert1 = decision_engine_with_incidents.process_detection_result(
+            result1, assessment=assessment1
+        )
         assert alert1 is not None
 
         decision_engine_with_incidents._deduplication.clear()
@@ -220,7 +236,9 @@ class TestDeterministicEntityAssociation:
             dst_ip="10.0.0.2",
             event_id=uuid4(),
         )
-        alert2 = decision_engine_with_incidents.process_detection_result(result2, assessment=assessment2)
+        alert2 = decision_engine_with_incidents.process_detection_result(
+            result2, assessment=assessment2
+        )
         assert alert2 is not None
 
         assert alert1.incident_id == alert2.incident_id
@@ -236,7 +254,9 @@ class TestAlertImmutability:
             host="workstation01",
         )
 
-        alert = decision_engine_with_incidents.process_detection_result(result, assessment=assessment)
+        alert = decision_engine_with_incidents.process_detection_result(
+            result, assessment=assessment
+        )
         assert alert is not None
         assert alert.incident_id is not None
 
@@ -248,7 +268,9 @@ class TestAlertImmutability:
             src_ip="192.168.1.100",
             host="workstation01",
         )
-        alert = decision_engine_with_incidents.process_detection_result(result, assessment=assessment)
+        alert = decision_engine_with_incidents.process_detection_result(
+            result, assessment=assessment
+        )
         assert alert is not None
         original_alert_id = alert.alert_id
         original_incident_id = alert.incident_id
@@ -260,7 +282,9 @@ class TestAlertImmutability:
             host="workstation01",
             event_id=uuid4(),
         )
-        alert2 = decision_engine_with_incidents.process_detection_result(result2, assessment=assessment2)
+        alert2 = decision_engine_with_incidents.process_detection_result(
+            result2, assessment=assessment2
+        )
         assert alert2 is not None
 
         assert alert.alert_id == original_alert_id
@@ -278,7 +302,9 @@ class TestSemanticInvariants:
             host="workstation01",
             severity=Severity.CRITICAL,
         )
-        alert = decision_engine_with_incidents.process_detection_result(result, assessment=assessment)
+        alert = decision_engine_with_incidents.process_detection_result(
+            result, assessment=assessment
+        )
 
         assert alert is not None
         assert alert.severity == Severity.CRITICAL
@@ -292,7 +318,9 @@ class TestSemanticInvariants:
             host="workstation01",
             severity=Severity.HIGH,
         )
-        alert = decision_engine_with_incidents.process_detection_result(result, assessment=assessment)
+        alert = decision_engine_with_incidents.process_detection_result(
+            result, assessment=assessment
+        )
 
         assert alert is not None
         assert alert.priority is not None

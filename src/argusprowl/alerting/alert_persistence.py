@@ -160,19 +160,20 @@ class AlertPersistence:
                         value TEXT NOT NULL
                     )
                 """)
-                conn.execute("""
+                conn.execute(
+                    """
                     INSERT OR REPLACE INTO metadata (key, value)
                     VALUES ('schema_version', ?)
-                """, (str(_SCHEMA_VERSION),))
+                """,
+                    (str(_SCHEMA_VERSION),),
+                )
                 conn.commit()
 
                 # Check if database has any alerts
                 count = conn.execute("SELECT COUNT(*) FROM alerts").fetchone()[0]
                 self._initialized = True
                 self._status = (
-                    AlertPersistenceStatus.EMPTY
-                    if count == 0
-                    else AlertPersistenceStatus.AVAILABLE
+                    AlertPersistenceStatus.EMPTY if count == 0 else AlertPersistenceStatus.AVAILABLE
                 )
                 self._status_reason = None
                 logger.info("Alert persistence initialized at %s", self._db_path)
@@ -287,6 +288,7 @@ class AlertPersistence:
                     from dataclasses import replace
 
                     from argusprowl.constants.lifecycle import AlertLifecycleState
+
                     try:
                         persisted_state = AlertLifecycleState(row[1])
                         alert = replace(alert, lifecycle_state=persisted_state)
@@ -317,11 +319,11 @@ class AlertPersistence:
             AlertQueryResult with alerts and status.
         """
         if not self._initialized:
-            return AlertQueryResult(
-                (), AlertPersistenceStatus.UNAVAILABLE, "unavailable"
-            )
+            return AlertQueryResult((), AlertPersistenceStatus.UNAVAILABLE, "unavailable")
 
-        bounded_limit = min(max(1, int(limit) if limit is not None else self._max_alerts), self._max_alerts)
+        bounded_limit = min(
+            max(1, int(limit) if limit is not None else self._max_alerts), self._max_alerts
+        )
 
         try:
             with self._lock:
@@ -345,6 +347,7 @@ class AlertPersistence:
                         from dataclasses import replace
 
                         from argusprowl.constants.lifecycle import AlertLifecycleState
+
                         try:
                             persisted_state = AlertLifecycleState(row[1])
                             alert = replace(alert, lifecycle_state=persisted_state)
@@ -363,17 +366,13 @@ class AlertPersistence:
                 )
 
             status = (
-                AlertPersistenceStatus.EMPTY
-                if not alerts
-                else AlertPersistenceStatus.AVAILABLE
+                AlertPersistenceStatus.EMPTY if not alerts else AlertPersistenceStatus.AVAILABLE
             )
             return AlertQueryResult(tuple(alerts), status)
         except sqlite3.Error as exc:
             logger.warning("Failed to list all alerts: %s", exc)
             self._mark_unavailable("query_failed")
-            return AlertQueryResult(
-                (), AlertPersistenceStatus.UNAVAILABLE, "query_failed"
-            )
+            return AlertQueryResult((), AlertPersistenceStatus.UNAVAILABLE, "query_failed")
 
     def list_recent(self, limit: int = 100) -> AlertQueryResult:
         """Return most-recent alerts.
@@ -385,9 +384,7 @@ class AlertPersistence:
             AlertQueryResult with alerts and status.
         """
         if not self._initialized:
-            return AlertQueryResult(
-                (), AlertPersistenceStatus.UNAVAILABLE, "unavailable"
-            )
+            return AlertQueryResult((), AlertPersistenceStatus.UNAVAILABLE, "unavailable")
 
         bounded_limit = min(max(1, int(limit)), _MAX_QUERY_LIMIT)
 
@@ -420,17 +417,13 @@ class AlertPersistence:
                 )
 
             status = (
-                AlertPersistenceStatus.EMPTY
-                if not alerts
-                else AlertPersistenceStatus.AVAILABLE
+                AlertPersistenceStatus.EMPTY if not alerts else AlertPersistenceStatus.AVAILABLE
             )
             return AlertQueryResult(tuple(alerts), status)
         except sqlite3.Error as exc:
             logger.warning("Failed to list recent alerts: %s", exc)
             self._mark_unavailable("query_failed")
-            return AlertQueryResult(
-                (), AlertPersistenceStatus.UNAVAILABLE, "query_failed"
-            )
+            return AlertQueryResult((), AlertPersistenceStatus.UNAVAILABLE, "query_failed")
 
     def list_by_entity(self, entity_key: str, limit: int = 50) -> AlertQueryResult:
         """Return alerts for a specific entity key.
@@ -445,19 +438,13 @@ class AlertPersistence:
             AlertQueryResult with alerts and status.
         """
         if not self._initialized:
-            return AlertQueryResult(
-                (), AlertPersistenceStatus.UNAVAILABLE, "unavailable"
-            )
+            return AlertQueryResult((), AlertPersistenceStatus.UNAVAILABLE, "unavailable")
 
         # Validate entity key
         if not isinstance(entity_key, str) or not entity_key:
-            return AlertQueryResult(
-                (), AlertPersistenceStatus.UNAVAILABLE, "invalid_entity_key"
-            )
+            return AlertQueryResult((), AlertPersistenceStatus.UNAVAILABLE, "invalid_entity_key")
         if len(entity_key) > _MAX_ENTITY_KEY_LENGTH:
-            return AlertQueryResult(
-                (), AlertPersistenceStatus.UNAVAILABLE, "entity_key_too_long"
-            )
+            return AlertQueryResult((), AlertPersistenceStatus.UNAVAILABLE, "entity_key_too_long")
 
         bounded_limit = min(max(1, int(limit)), _MAX_QUERY_LIMIT)
 
@@ -491,21 +478,15 @@ class AlertPersistence:
                 )
 
             status = (
-                AlertPersistenceStatus.EMPTY
-                if not alerts
-                else AlertPersistenceStatus.AVAILABLE
+                AlertPersistenceStatus.EMPTY if not alerts else AlertPersistenceStatus.AVAILABLE
             )
             return AlertQueryResult(tuple(alerts), status)
         except sqlite3.Error as exc:
             logger.warning("Failed to list alerts by entity %s: %s", entity_key, exc)
             self._mark_unavailable("query_failed")
-            return AlertQueryResult(
-                (), AlertPersistenceStatus.UNAVAILABLE, "query_failed"
-            )
+            return AlertQueryResult((), AlertPersistenceStatus.UNAVAILABLE, "query_failed")
 
-    def list_by_incident(
-        self, incident_id: UUID, limit: int = 100
-    ) -> AlertQueryResult:
+    def list_by_incident(self, incident_id: UUID, limit: int = 100) -> AlertQueryResult:
         """Return alerts for a specific incident.
 
         Args:
@@ -516,9 +497,7 @@ class AlertPersistence:
             AlertQueryResult with alerts and status.
         """
         if not self._initialized:
-            return AlertQueryResult(
-                (), AlertPersistenceStatus.UNAVAILABLE, "unavailable"
-            )
+            return AlertQueryResult((), AlertPersistenceStatus.UNAVAILABLE, "unavailable")
 
         bounded_limit = min(max(1, int(limit)), _MAX_QUERY_LIMIT)
 
@@ -552,17 +531,13 @@ class AlertPersistence:
                 )
 
             status = (
-                AlertPersistenceStatus.EMPTY
-                if not alerts
-                else AlertPersistenceStatus.AVAILABLE
+                AlertPersistenceStatus.EMPTY if not alerts else AlertPersistenceStatus.AVAILABLE
             )
             return AlertQueryResult(tuple(alerts), status)
         except sqlite3.Error as exc:
             logger.warning("Failed to list alerts by incident %s: %s", incident_id, exc)
             self._mark_unavailable("query_failed")
-            return AlertQueryResult(
-                (), AlertPersistenceStatus.UNAVAILABLE, "query_failed"
-            )
+            return AlertQueryResult((), AlertPersistenceStatus.UNAVAILABLE, "query_failed")
 
     def update_lifecycle(self, alert_id: UUID, lifecycle_state: str) -> bool:
         """Update the lifecycle state of a persisted alert.
@@ -591,9 +566,7 @@ class AlertPersistence:
                 conn.commit()
                 return cursor.rowcount > 0
         except sqlite3.Error as exc:
-            logger.warning(
-                "Failed to update lifecycle for alert %s: %s", alert_id, exc
-            )
+            logger.warning("Failed to update lifecycle for alert %s: %s", alert_id, exc)
             self._mark_degraded("lifecycle_update_failure")
             return False
 

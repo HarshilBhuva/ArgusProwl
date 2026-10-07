@@ -28,4 +28,16 @@ from argusprowl.exceptions.exceptions import (
     LifecycleError,
 )
 
-__all__ = ["AlertError", "ConfigurationError", "DependencyError", "DetectionError", "EventError", "LifecycleError", "ParserError", "PluginError", "StorageError", "ThreatHunterError", "ValidationError"]
+__all__ = [
+    "AlertError",
+    "ConfigurationError",
+    "DependencyError",
+    "DetectionError",
+    "EventError",
+    "LifecycleError",
+    "ParserError",
+    "PluginError",
+    "StorageError",
+    "ThreatHunterError",
+    "ValidationError",
+]

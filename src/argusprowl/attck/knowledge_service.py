@@ -477,7 +477,9 @@ class AttckKnowledgeService:
 
     @classmethod
     def _parse_attack_pattern(
-        cls, obj: dict[str, Any], techniques: dict[str, AttckTechnique],
+        cls,
+        obj: dict[str, Any],
+        techniques: dict[str, AttckTechnique],
         seen_ids: set[str],
     ) -> None:
         """Parse one STIX attack-pattern into an AttckTechnique.
@@ -488,25 +490,17 @@ class AttckKnowledgeService:
         # Validate STIX object ID
         obj_id = obj.get("id")
         if not obj_id or not isinstance(obj_id, str):
-            raise ValidationError(
-                "attack-pattern object missing valid 'id' field."
-            )
+            raise ValidationError("attack-pattern object missing valid 'id' field.")
         if not obj_id.startswith("attack-pattern--"):
-            raise ValidationError(
-                f"attack-pattern object has invalid ID format: '{obj_id}'"
-            )
+            raise ValidationError(f"attack-pattern object has invalid ID format: '{obj_id}'")
 
         # Validate external_references structure before using it
         ext_refs = obj.get("external_references")
         if ext_refs is not None and not isinstance(ext_refs, list):
-            raise ValidationError(
-                "external_references must be a list of objects."
-            )
+            raise ValidationError("external_references must be a list of objects.")
         for ref in ext_refs or []:
             if not isinstance(ref, dict):
-                raise ValidationError(
-                    "external_references entries must be objects."
-                )
+                raise ValidationError("external_references entries must be objects.")
 
         technique_id = cls._extract_external_id(obj, "mitre-attack")
         if not technique_id:
@@ -514,9 +508,7 @@ class AttckKnowledgeService:
 
         # Validate technique ID format
         if not re.match(r"^[A-Z]\d{4}(\.\d{3})?$", technique_id):
-            raise ValidationError(
-                f"Technique ID has invalid format: '{technique_id}'"
-            )
+            raise ValidationError(f"Technique ID has invalid format: '{technique_id}'")
 
         if len(technique_id) > _MAX_TECHNIQUE_ID_LEN:
             raise ValidationError(
@@ -525,16 +517,12 @@ class AttckKnowledgeService:
 
         # Detect duplicate technique IDs
         if technique_id in seen_ids:
-            raise ValidationError(
-                f"Duplicate ATT&CK technique ID: '{technique_id}'"
-            )
+            raise ValidationError(f"Duplicate ATT&CK technique ID: '{technique_id}'")
         seen_ids.add(technique_id)
 
         name = obj.get("name")
         if not isinstance(name, str) or not name:
-            raise ValidationError(
-                f"Technique '{technique_id}' has missing or invalid 'name'."
-            )
+            raise ValidationError(f"Technique '{technique_id}' has missing or invalid 'name'.")
         if len(name) > _MAX_NAME_LEN:
             raise ValidationError(
                 f"Technique name too long for {technique_id}: {len(name)} > {_MAX_NAME_LEN}",
@@ -587,7 +575,9 @@ class AttckKnowledgeService:
 
     @classmethod
     def _parse_tactic_object(
-        cls, obj: dict[str, Any], tactics: dict[str, AttckTactic],
+        cls,
+        obj: dict[str, Any],
+        tactics: dict[str, AttckTactic],
         seen_ids: set[str],
     ) -> None:
         """Parse one STIX x-mitre-tactic into an AttckTactic.
@@ -598,13 +588,9 @@ class AttckKnowledgeService:
         # Validate STIX object ID
         obj_id = obj.get("id")
         if not obj_id or not isinstance(obj_id, str):
-            raise ValidationError(
-                "x-mitre-tactic object missing valid 'id' field."
-            )
+            raise ValidationError("x-mitre-tactic object missing valid 'id' field.")
         if not obj_id.startswith("x-mitre-tactic--"):
-            raise ValidationError(
-                f"x-mitre-tactic object has invalid ID format: '{obj_id}'"
-            )
+            raise ValidationError(f"x-mitre-tactic object has invalid ID format: '{obj_id}'")
 
         shortname = obj.get("x_mitre_shortname")
         if shortname is not None and not isinstance(shortname, str):
@@ -619,22 +605,16 @@ class AttckKnowledgeService:
 
         # Validate tactic ID format (lowercase alphanumeric with hyphens)
         if not re.match(r"^[a-z][a-z0-9-]*$", tactic_id):
-            raise ValidationError(
-                f"Tactic ID has invalid format: '{tactic_id}'"
-            )
+            raise ValidationError(f"Tactic ID has invalid format: '{tactic_id}'")
 
         # Detect duplicate tactic IDs
         if tactic_id in seen_ids:
-            raise ValidationError(
-                f"Duplicate ATT&CK tactic ID: '{tactic_id}'"
-            )
+            raise ValidationError(f"Duplicate ATT&CK tactic ID: '{tactic_id}'")
         seen_ids.add(tactic_id)
 
         name = obj.get("name")
         if not isinstance(name, str) or not name:
-            raise ValidationError(
-                f"Tactic '{tactic_id}' has missing or invalid 'name'."
-            )
+            raise ValidationError(f"Tactic '{tactic_id}' has missing or invalid 'name'.")
         if len(name) > _MAX_NAME_LEN:
             raise ValidationError(
                 f"Tactic name too long for {tactic_id}: {len(name)} > {_MAX_NAME_LEN}",
@@ -690,9 +670,7 @@ class AttckKnowledgeService:
                 v = obj.get("x_mitre_version")
                 if isinstance(v, str) and v:
                     if not _ATTCK_VERSION_PATTERN.match(v):
-                        raise ValidationError(
-                            f"Malformed ATT&CK version: '{v}'"
-                        )
+                        raise ValidationError(f"Malformed ATT&CK version: '{v}'")
                     found.append(v)
 
         if not found:

@@ -37,9 +37,7 @@ class AlertPriority(StrEnum):
             return cls[value.upper()]
         except KeyError:
             valid = ", ".join(m.value for m in cls)
-            raise ValueError(
-                f"Unknown alert priority '{value}'. Valid values: {valid}"
-            ) from None
+            raise ValueError(f"Unknown alert priority '{value}'. Valid values: {valid}") from None
 
     @property
     def order(self) -> int:

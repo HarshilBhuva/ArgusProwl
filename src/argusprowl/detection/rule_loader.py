@@ -107,16 +107,22 @@ class RuleLoader:
         technique = data.get("technique")
 
         if not isinstance(rule_id, str) or not rule_id:
-            raise DetectionError("Rule must contain a non-empty rule_id.", details={"path": str(rule_path)})
+            raise DetectionError(
+                "Rule must contain a non-empty rule_id.", details={"path": str(rule_path)}
+            )
         if detector not in self.DETECTORS:
             raise DetectionError(
                 "Rule references an unsupported detector.",
                 details={"path": str(rule_path), "detector": detector},
             )
         if not isinstance(enabled, bool):
-            raise DetectionError("Rule enabled must be a boolean.", details={"path": str(rule_path)})
+            raise DetectionError(
+                "Rule enabled must be a boolean.", details={"path": str(rule_path)}
+            )
         if not isinstance(parameters, dict):
-            raise DetectionError("Rule parameters must be a mapping.", details={"path": str(rule_path)})
+            raise DetectionError(
+                "Rule parameters must be a mapping.", details={"path": str(rule_path)}
+            )
         if not isinstance(confidence, (int, float)) or not 0.0 <= confidence <= 1.0:
             raise DetectionError(
                 "Rule confidence_threshold must be a float in [0.0, 1.0].",
@@ -128,7 +134,17 @@ class RuleLoader:
                 details={"path": str(rule_path), "version": version},
             )
 
-        return RuleDefinition(rule_id, detector, enabled, parameters, rule_path, confidence, version, tactic, technique)
+        return RuleDefinition(
+            rule_id,
+            detector,
+            enabled,
+            parameters,
+            rule_path,
+            confidence,
+            version,
+            tactic,
+            technique,
+        )
 
     def create_detector(self, rule: RuleDefinition) -> Detector:
         """Create the detector selected by *rule* with its YAML parameters."""

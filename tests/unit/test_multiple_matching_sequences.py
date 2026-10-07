@@ -17,6 +17,7 @@ def create_event(timestamp, event_type, **kwargs):
         **kwargs,
     )
 
+
 def test_multiple_matching_partial_sequences():
     """
     Test case:
@@ -33,16 +34,22 @@ def test_multiple_matching_partial_sequences():
 
     # Sequence 1: Step 0
     e1 = create_event(t0, "step0")
-    state.try_advance(e1, [{"event_type": "step0"}, {"event_type": "step1"}, {"event_type": "step2"}])
+    state.try_advance(
+        e1, [{"event_type": "step0"}, {"event_type": "step1"}, {"event_type": "step2"}]
+    )
 
     # Sequence 2: Step 0 (starts a second partial sequence)
     e2 = create_event(t0 + timedelta(seconds=1), "step0")
-    state.try_advance(e2, [{"event_type": "step0"}, {"event_type": "step1"}, {"event_type": "step2"}])
+    state.try_advance(
+        e2, [{"event_type": "step0"}, {"event_type": "step1"}, {"event_type": "step2"}]
+    )
 
     # Now we have two sequences at step 0.
     # Event e3 matches step 1 for BOTH.
     e3 = create_event(t0 + timedelta(seconds=2), "step1")
-    advanced, completed = state.try_advance(e3, [{"event_type": "step0"}, {"event_type": "step1"}, {"event_type": "step2"}])
+    advanced, completed = state.try_advance(
+        e3, [{"event_type": "step0"}, {"event_type": "step1"}, {"event_type": "step2"}]
+    )
 
     assert advanced
     assert completed is None
@@ -52,7 +59,9 @@ def test_multiple_matching_partial_sequences():
 
     # Event e4 matches step 2 for Sequence 1 AND step 1 for Sequence 2.
     e4 = create_event(t0 + timedelta(seconds=3), "step2")
-    advanced, completed = state.try_advance(e4, [{"event_type": "step0"}, {"event_type": "step1"}, {"event_type": "step2"}])
+    advanced, completed = state.try_advance(
+        e4, [{"event_type": "step0"}, {"event_type": "step1"}, {"event_type": "step2"}]
+    )
 
     # Sequence 1 should complete.
     assert advanced
@@ -79,9 +88,13 @@ def test_multiple_matching_partial_sequences():
     )
     t0 = datetime.now(UTC)
     e1 = create_event(t0, "step0")
-    state2.try_advance(e1, [{"event_type": "step0"}, {"event_type": "step1"}, {"event_type": "step2"}])
+    state2.try_advance(
+        e1, [{"event_type": "step0"}, {"event_type": "step1"}, {"event_type": "step2"}]
+    )
     e2 = create_event(t0 + timedelta(seconds=1), "step0")
-    state2.try_advance(e2, [{"event_type": "step0"}, {"event_type": "step1"}, {"event_type": "step2"}])
+    state2.try_advance(
+        e2, [{"event_type": "step0"}, {"event_type": "step1"}, {"event_type": "step2"}]
+    )
 
     # e3 matches step 1 for both.
     e3 = create_event(t0 + timedelta(seconds=2), "step1")
@@ -101,4 +114,6 @@ def test_multiple_matching_partial_sequences():
     # So Seq 1 and Seq 2 both complete on e4.
     # Then e5 will not complete anything because there are no more sequences at step 1.
     # This means the test should expect completion on e4.
-    assert completed is None, "e5 should not complete anything because e4 already completed all sequences"
+    assert completed is None, (
+        "e5 should not complete anything because e4 already completed all sequences"
+    )

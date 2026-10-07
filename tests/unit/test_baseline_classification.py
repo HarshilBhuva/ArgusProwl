@@ -632,6 +632,7 @@ class TestFutureTimestampClamping:
         assert profile.last_seen is not None
         assert profile.last_seen <= processing_time + timedelta(seconds=60)
 
+
 class TestReplayParity:
     """Tests for live/replay parity."""
 
@@ -731,6 +732,7 @@ class TestConcurrentObservations:
             try:
                 if delay:
                     import time
+
                     time.sleep(delay)
                 result, _ = service.classify_and_record(
                     entity_type="hostname",
@@ -925,6 +927,7 @@ class TestSummaryNotClassification:
         import inspect
 
         from argusprowl.behavior.entity_behavior_summary import EntityBehaviorSummary
+
         sig = inspect.signature(EntityBehaviorSummary)
         field_names = list(sig.parameters.keys())
 
@@ -971,9 +974,13 @@ class TestOutOfOrderTimestamps:
         ts = datetime(2026, 9, 4, 10, 0, 0, tzinfo=UTC)
 
         # Newer event
-        _, _p1 = service.classify_and_record("host", "h1", "proc", "a.exe", ts + timedelta(seconds=10), ts + timedelta(seconds=10))
+        _, _p1 = service.classify_and_record(
+            "host", "h1", "proc", "a.exe", ts + timedelta(seconds=10), ts + timedelta(seconds=10)
+        )
         # Older event
-        _, p2 = service.classify_and_record("host", "h1", "proc", "b.exe", ts, ts + timedelta(seconds=11))
+        _, p2 = service.classify_and_record(
+            "host", "h1", "proc", "b.exe", ts, ts + timedelta(seconds=11)
+        )
 
         assert p2.first_seen == ts
         assert p2.last_seen == ts + timedelta(seconds=10)
@@ -985,7 +992,9 @@ class TestOutOfOrderTimestamps:
         # Older event
         _, _p1 = service.classify_and_record("host", "h1", "proc", "a.exe", ts, ts)
         # Newer event
-        _, p2 = service.classify_and_record("host", "h1", "proc", "b.exe", ts + timedelta(seconds=10), ts + timedelta(seconds=10))
+        _, p2 = service.classify_and_record(
+            "host", "h1", "proc", "b.exe", ts + timedelta(seconds=10), ts + timedelta(seconds=10)
+        )
 
         assert p2.first_seen == ts
         assert p2.last_seen == ts + timedelta(seconds=10)
@@ -995,9 +1004,12 @@ class TestOutOfOrderTimestamps:
         ts = datetime(2026, 9, 4, 10, 0, 0, tzinfo=UTC)
 
         events = [
-            (ts + timedelta(seconds=10), ts + timedelta(seconds=10)), # normal
-            (ts + timedelta(hours=2), ts + timedelta(seconds=11)),    # future (clamped to ts + 11s + 60s = ts + 71s)
-            (ts, ts + timedelta(seconds=12)),                         # older
+            (ts + timedelta(seconds=10), ts + timedelta(seconds=10)),  # normal
+            (
+                ts + timedelta(hours=2),
+                ts + timedelta(seconds=11),
+            ),  # future (clamped to ts + 11s + 60s = ts + 71s)
+            (ts, ts + timedelta(seconds=12)),  # older
             (ts + timedelta(seconds=5), ts + timedelta(seconds=13)),  # mixed
         ]
 

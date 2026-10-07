@@ -66,9 +66,7 @@ class TestDecisionEngine:
         assert alert.description == sample_detection_result.description
         assert "port_scan" in alert.tags
 
-    def test_process_non_matched_returns_none(
-        self, decision_engine: DecisionEngine
-    ) -> None:
+    def test_process_non_matched_returns_none(self, decision_engine: DecisionEngine) -> None:
         """Test that non-matched results return None."""
         result = DetectionResult(
             rule_id="test",
@@ -136,13 +134,9 @@ class TestDecisionEngine:
         # the decision engine metadata enrichment.
         assert isinstance(evidence, list)
         assert any(
-            isinstance(item, dict) and "decision_engine_version" in item
-            for item in evidence
+            isinstance(item, dict) and "decision_engine_version" in item for item in evidence
         )
-        assert any(
-            isinstance(item, dict) and "processed_at" in item
-            for item in evidence
-        )
+        assert any(isinstance(item, dict) and "processed_at" in item for item in evidence)
 
     def test_correlation_groups(
         self, decision_engine: DecisionEngine, sample_detection_result: DetectionResult

@@ -99,7 +99,5 @@ class SourceType:
         """
         if not cls.is_valid(source_type):
             valid = ", ".join(sorted(cls.all()))
-            raise ValueError(
-                f"Unknown source_type '{source_type}'. Valid values: {valid}"
-            )
+            raise ValueError(f"Unknown source_type '{source_type}'. Valid values: {valid}")
         return source_type

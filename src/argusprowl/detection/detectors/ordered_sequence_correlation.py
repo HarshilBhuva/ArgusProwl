@@ -132,7 +132,9 @@ class OrderedSequenceDetector(Detector):
             raise ValueError("OrderedSequenceDetector requires at least 2 steps")
 
         if timespan > OrderedSequenceDetector.MAX_ALLOWED_TIMESPAN:
-            raise ValueError(f"Timespan exceeds maximum allowed duration of {OrderedSequenceDetector.MAX_ALLOWED_TIMESPAN}")
+            raise ValueError(
+                f"Timespan exceeds maximum allowed duration of {OrderedSequenceDetector.MAX_ALLOWED_TIMESPAN}"
+            )
 
         self._steps = steps
         self._timespan = timespan
@@ -196,7 +198,9 @@ class OrderedSequenceDetector(Detector):
             key_parts.append(str(value) if value is not None else "")
         return tuple(key_parts)
 
-    def _validate_step_condition(self, condition: dict[str, Any], rule_path: Path | None = None) -> None:
+    def _validate_step_condition(
+        self, condition: dict[str, Any], rule_path: Path | None = None
+    ) -> None:
         """Validate a step condition.
 
         Args:
@@ -309,11 +313,13 @@ class OrderedSequenceDetector(Detector):
 
         # Add step types to evidence (bounded)
         step_types = [s.get("event_type", "unknown") for s in self._steps[:5]]
-        evidence.append({
-            "field": "step_types",
-            "observed": step_types,
-            "condition": "ordered",
-        })
+        evidence.append(
+            {
+                "field": "step_types",
+                "observed": step_types,
+                "condition": "ordered",
+            }
+        )
 
         metadata = {
             "timespan_seconds": completed.get_sequence_timespan() if completed else 0.0,
@@ -325,7 +331,7 @@ class OrderedSequenceDetector(Detector):
         step_descriptions = []
         for i, step in enumerate(self._steps):
             desc = ", ".join(f"{k}={v}" for k, v in step.items())
-            step_descriptions.append(f"Step {i+1}: {desc}")
+            step_descriptions.append(f"Step {i + 1}: {desc}")
 
         description = (
             f"Ordered sequence completed: {len(self._steps)} steps "

@@ -79,6 +79,7 @@ class DecisionEngine:
         self._incident_service = incident_service
         if incident_service is not None and entity_correlation_service is None:
             from argusprowl.correlation.entity_correlation_service import EntityCorrelationService
+
             entity_correlation_service = EntityCorrelationService()
         self._entity_correlation_service = entity_correlation_service
 
@@ -140,12 +141,8 @@ class DecisionEngine:
             detector_confidence = detection_result.confidence
             contextual_confidence = assessment.final_confidence
             contextual_explanation = assessment.explanation
-            supporting_evidence = tuple(
-                ev.to_dict() for ev in assessment.supporting_evidence
-            )
-            contradictory_evidence = tuple(
-                ev.to_dict() for ev in assessment.contradictory_evidence
-            )
+            supporting_evidence = tuple(ev.to_dict() for ev in assessment.supporting_evidence)
+            contradictory_evidence = tuple(ev.to_dict() for ev in assessment.contradictory_evidence)
             investigation_pivots = assessment.investigation_pivots
             if assessment.entity_context is not None:
                 entity_context = assessment.entity_context.to_dict()
@@ -198,7 +195,9 @@ class DecisionEngine:
         # projection. Apply that operator intent to the bounded engine.
         alert_key = self._generate_alert_key(detection_result)
         previous_alert = self._alert_history.get(alert_key)
-        if previous_alert is not None and datetime.now(UTC) - previous_alert >= timedelta(seconds=self._cooldown_seconds):
+        if previous_alert is not None and datetime.now(UTC) - previous_alert >= timedelta(
+            seconds=self._cooldown_seconds
+        ):
             self._deduplication.forget(alert)
         # Alert deduplication is bounded and separate from the event stream.
         # The detection result was still processed; only provider-visible alert
@@ -306,11 +305,13 @@ class DecisionEngine:
             Enriched evidence list.
         """
         enriched = list(evidence) if evidence else []
-        enriched.append({
-            "field": "_decision_engine_metadata",
-            "decision_engine_version": "1.0",
-            "processed_at": datetime.now(UTC).isoformat(),
-        })
+        enriched.append(
+            {
+                "field": "_decision_engine_metadata",
+                "decision_engine_version": "1.0",
+                "processed_at": datetime.now(UTC).isoformat(),
+            }
+        )
         return enriched
 
     def _generate_title(self, detection_result: DetectionResult) -> str:
@@ -530,7 +531,10 @@ class DecisionEngine:
             # Log unexpected errors for observability but never disrupt alert generation
             logger.warning(
                 "Failed to generate baseline evidence for %s/%s[%s]: %s",
-                entity_type, entity_id, dimension, exc,
+                entity_type,
+                entity_id,
+                dimension,
+                exc,
             )
             return None
 
@@ -602,9 +606,8 @@ class DecisionEngine:
             # Log but do not swallow - let the caller know something went wrong
             # This is an operational failure, not a programming error
             import logging
-            logging.getLogger(__name__).warning(
-                "Failed to associate alert with incident: %s", exc
-            )
+
+            logging.getLogger(__name__).warning("Failed to associate alert with incident: %s", exc)
             # Return alert without incident_id - alert processing continues
 
         return alert
@@ -633,7 +636,8 @@ class DecisionEngine:
             "active_cooldowns": len(self._alert_history),
             "correlation_groups": len(self._correlation_groups),
             "suppression_rate": (
-                self._total_alerts_suppressed / (self._total_alerts_created + self._total_alerts_suppressed)
+                self._total_alerts_suppressed
+                / (self._total_alerts_created + self._total_alerts_suppressed)
                 if (self._total_alerts_created + self._total_alerts_suppressed) > 0
                 else 0.0
             ),

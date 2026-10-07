@@ -79,7 +79,10 @@ class AlertManager:
                 self._queue_dropped += 1
                 now = time.time()
                 if now - self._last_queue_full_log_time > 60:
-                    self._logger.warning("Alert queue is full (%d dropped); provider delivery continuing.", self._queue_dropped)
+                    self._logger.warning(
+                        "Alert queue is full (%d dropped); provider delivery continuing.",
+                        self._queue_dropped,
+                    )
                     self._last_queue_full_log_time = now
         if self._alert_persistence is not None:
             try:
@@ -117,7 +120,9 @@ class AlertManager:
         return self._providers.copy()
 
     def get_available_providers(self) -> dict[str, AlertProvider]:
-        return {name: provider for name, provider in self._providers.items() if provider.is_available()}
+        return {
+            name: provider for name, provider in self._providers.items() if provider.is_available()
+        }
 
     @property
     def provider_count(self) -> int:
@@ -142,19 +147,30 @@ class AlertManager:
             "queue_dropped": self._queue_dropped,
         }
         if self._alert_queue is not None:
-            stats.update({
-                "queue_size": len(self._alert_queue),
-                "queue_capacity": self._alert_queue.max_size,
-                "queue_available": self._alert_queue.max_size - len(self._alert_queue),
-                "queue_open": len(self._alert_queue.list(lifecycle_state=None, sort=False)),
-                "queue_acknowledged": len(self._alert_queue.list(lifecycle_state=None, sort=False)),
-                "queue_closed": len(self._alert_queue.list(lifecycle_state=None, sort=False)),
-            })
+            stats.update(
+                {
+                    "queue_size": len(self._alert_queue),
+                    "queue_capacity": self._alert_queue.max_size,
+                    "queue_available": self._alert_queue.max_size - len(self._alert_queue),
+                    "queue_open": len(self._alert_queue.list(lifecycle_state=None, sort=False)),
+                    "queue_acknowledged": len(
+                        self._alert_queue.list(lifecycle_state=None, sort=False)
+                    ),
+                    "queue_closed": len(self._alert_queue.list(lifecycle_state=None, sort=False)),
+                }
+            )
             all_alerts = self._alert_queue.list(sort=False)
             from argusprowl.constants.lifecycle import AlertLifecycleState
-            stats["queue_open"] = sum(1 for a in all_alerts if a.lifecycle_state == AlertLifecycleState.OPEN)
-            stats["queue_acknowledged"] = sum(1 for a in all_alerts if a.lifecycle_state == AlertLifecycleState.ACKNOWLEDGED)
-            stats["queue_closed"] = sum(1 for a in all_alerts if a.lifecycle_state == AlertLifecycleState.CLOSED)
+
+            stats["queue_open"] = sum(
+                1 for a in all_alerts if a.lifecycle_state == AlertLifecycleState.OPEN
+            )
+            stats["queue_acknowledged"] = sum(
+                1 for a in all_alerts if a.lifecycle_state == AlertLifecycleState.ACKNOWLEDGED
+            )
+            stats["queue_closed"] = sum(
+                1 for a in all_alerts if a.lifecycle_state == AlertLifecycleState.CLOSED
+            )
         return stats
 
     def list_alerts(
@@ -227,6 +243,7 @@ class AlertManager:
             AlertSearchService,
             AlertSearchStatus,
         )
+
         alerts = self.list_alerts(
             min_priority=min_priority,
             min_severity=min_severity,
@@ -245,6 +262,7 @@ class AlertManager:
             tactics=AlertSearchService._normalize_strings(tactic, "tactic"),
         )
         from argusprowl.lifecycle.sorting import sort_alerts
+
         return AlertSearchResult(
             alerts=tuple(sort_alerts(filtered)[:limit]),
             status=AlertSearchStatus.AVAILABLE,

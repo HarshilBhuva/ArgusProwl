@@ -113,10 +113,13 @@ class EntityBehaviorPersistence:
                     )
                 """)
                 # Insert schema version
-                conn.execute("""
+                conn.execute(
+                    """
                     INSERT OR REPLACE INTO metadata (key, value)
                     VALUES ('schema_version', ?)
-                """, (str(_SCHEMA_VERSION),))
+                """,
+                    (str(_SCHEMA_VERSION),),
+                )
                 conn.commit()
                 self._initialized = True
                 logger.info("Entity behavior persistence initialized at %s", self._db_path)
@@ -168,9 +171,7 @@ class EntityBehaviorPersistence:
                 profiles[profile_key] = profile
 
             # Load value counts
-            vc_rows = conn.execute(
-                "SELECT profile_key, value, count FROM value_counts"
-            ).fetchall()
+            vc_rows = conn.execute("SELECT profile_key, value, count FROM value_counts").fetchall()
             for row in vc_rows:
                 pk = row[0]
                 if pk not in value_counts:
@@ -197,25 +198,28 @@ class EntityBehaviorPersistence:
         try:
             with self._lock:
                 conn = self._get_connection()
-                conn.execute("""
+                conn.execute(
+                    """
                     INSERT OR REPLACE INTO profiles (
                         profile_key, entity_type, entity_id, dimension,
                         first_seen, last_seen, observation_count,
                         distinct_value_count, maturity, profile_version, last_update
                     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, (
-                    profile.profile_key,
-                    profile.entity_type,
-                    profile.entity_id,
-                    profile.dimension,
-                    profile.first_seen.isoformat() if profile.first_seen else None,
-                    profile.last_seen.isoformat() if profile.last_seen else None,
-                    profile.observation_count,
-                    profile.distinct_value_count,
-                    profile.maturity.value,
-                    profile.profile_version,
-                    profile.last_update.isoformat(),
-                ))
+                """,
+                    (
+                        profile.profile_key,
+                        profile.entity_type,
+                        profile.entity_id,
+                        profile.dimension,
+                        profile.first_seen.isoformat() if profile.first_seen else None,
+                        profile.last_seen.isoformat() if profile.last_seen else None,
+                        profile.observation_count,
+                        profile.distinct_value_count,
+                        profile.maturity.value,
+                        profile.profile_version,
+                        profile.last_update.isoformat(),
+                    ),
+                )
 
                 # Save value counts
                 conn.execute(
@@ -251,25 +255,28 @@ class EntityBehaviorPersistence:
             conn = self._get_connection()
             try:
                 for profile_key, profile in profiles.items():
-                    conn.execute("""
+                    conn.execute(
+                        """
                         INSERT OR REPLACE INTO profiles (
                             profile_key, entity_type, entity_id, dimension,
                             first_seen, last_seen, observation_count,
                             distinct_value_count, maturity, profile_version, last_update
                         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """, (
-                        profile.profile_key,
-                        profile.entity_type,
-                        profile.entity_id,
-                        profile.dimension,
-                        profile.first_seen.isoformat() if profile.first_seen else None,
-                        profile.last_seen.isoformat() if profile.last_seen else None,
-                        profile.observation_count,
-                        profile.distinct_value_count,
-                        profile.maturity.value,
-                        profile.profile_version,
-                        profile.last_update.isoformat(),
-                    ))
+                    """,
+                        (
+                            profile.profile_key,
+                            profile.entity_type,
+                            profile.entity_id,
+                            profile.dimension,
+                            profile.first_seen.isoformat() if profile.first_seen else None,
+                            profile.last_seen.isoformat() if profile.last_seen else None,
+                            profile.observation_count,
+                            profile.distinct_value_count,
+                            profile.maturity.value,
+                            profile.profile_version,
+                            profile.last_update.isoformat(),
+                        ),
+                    )
 
                     # Delete old value counts
                     conn.execute(

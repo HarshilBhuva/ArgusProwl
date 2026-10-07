@@ -118,7 +118,9 @@ class TestGroupAlertsByEntity:
         groups2 = service.group_alerts_by_entity(alerts2)
         assert set(groups1.keys()) == set(groups2.keys())
         for key in groups1:
-            assert {str(a.alert_id) for a in groups1[key]} == {str(a.alert_id) for a in groups2[key]}
+            assert {str(a.alert_id) for a in groups1[key]} == {
+                str(a.alert_id) for a in groups2[key]
+            }
 
     def test_alerts_without_entity_context(self, service: EntityCorrelationService) -> None:
         """Alerts without entity context should use fallback key."""

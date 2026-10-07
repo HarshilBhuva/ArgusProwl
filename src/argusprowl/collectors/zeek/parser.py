@@ -1,5 +1,4 @@
-"""Zeek conn.log parser implementation (canonical).
-"""
+"""Zeek conn.log parser implementation (canonical)."""
 
 from datetime import UTC, datetime
 
@@ -109,9 +108,7 @@ class ZeekConnLogParser(Parser):
             # Timestamp
             ts_str = record.get("ts", "0")
             ts_val = self._parse_float(ts_str, default=0.0)
-            event_ts = (
-                datetime.fromtimestamp(ts_val, tz=UTC) if ts_val > 0 else datetime.now(UTC)
-            )
+            event_ts = datetime.fromtimestamp(ts_val, tz=UTC) if ts_val > 0 else datetime.now(UTC)
 
             uid = record.get("uid", "-")
             src_ip = record.get("id.orig_h", "")

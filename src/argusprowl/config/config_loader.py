@@ -76,7 +76,6 @@ class ConfigLoader:
                     "max_delay": 5.0,
                     "jitter": False,
                 },
-
                 "deduplication": {
                     "enabled": True,
                     "default_cooldown": 300.0,

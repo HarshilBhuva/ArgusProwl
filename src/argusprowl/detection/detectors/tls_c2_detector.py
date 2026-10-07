@@ -66,13 +66,10 @@ class TLSC2Detector(BaseDetector):
         """
         if not 0.0 <= probability_threshold <= 1.0:
             raise ValueError(
-                "probability_threshold must be in [0.0, 1.0], "
-                f"got {probability_threshold}"
+                f"probability_threshold must be in [0.0, 1.0], got {probability_threshold}"
             )
         if lookback_minutes <= 0:
-            raise ValueError(
-                f"lookback_minutes must be positive, got {lookback_minutes}"
-            )
+            raise ValueError(f"lookback_minutes must be positive, got {lookback_minutes}")
 
         # RuleLoader requires detector.name == rule_id.
         super().__init__(

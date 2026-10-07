@@ -29,6 +29,7 @@ from argusprowl.models.alert import Alert
 # Fixtures
 # ---------------------------------------------------------------------------
 
+
 def make_alert(
     *,
     title: str = "Test Alert",
@@ -123,6 +124,7 @@ def fingerprint() -> AlertFingerprint:
 # Queue Basics
 # ---------------------------------------------------------------------------
 
+
 class TestQueueBasics:
     """Tests for basic queue operations."""
 
@@ -194,6 +196,7 @@ class TestQueueBasics:
 # Lifecycle Workflow
 # ---------------------------------------------------------------------------
 
+
 class TestLifecycleWorkflow:
     """Tests for lifecycle transitions through the queue."""
 
@@ -262,6 +265,7 @@ class TestLifecycleWorkflow:
 # Filtering Integration
 # ---------------------------------------------------------------------------
 
+
 class TestFilteringIntegration:
     """Tests for filtering integration with 4.7.5B."""
 
@@ -308,7 +312,9 @@ class TestFilteringIntegration:
         result = queue.list(lifecycle_state=AlertLifecycleState.OPEN)
         assert len(result) == len(alert_collection)
 
-    def test_combined_filters_and_semantics(self, queue: AlertQueue, alert_collection: list[Alert]) -> None:
+    def test_combined_filters_and_semantics(
+        self, queue: AlertQueue, alert_collection: list[Alert]
+    ) -> None:
         """Combined filters should use AND semantics."""
         for alert in alert_collection:
             queue.enqueue(alert)
@@ -324,6 +330,7 @@ class TestFilteringIntegration:
 # ---------------------------------------------------------------------------
 # Sorting Integration
 # ---------------------------------------------------------------------------
+
 
 class TestSortingIntegration:
     """Tests for sorting integration with 4.7.5B."""
@@ -378,8 +385,16 @@ class TestSortingIntegration:
         if id1 > id2:
             id1, id2 = id2, id1
         alerts = [
-            make_alert(title="Alert 1", alert_id=id1, created_at=datetime(2026, 8, 31, 12, 0, 0, tzinfo=UTC)),
-            make_alert(title="Alert 2", alert_id=id2, created_at=datetime(2026, 8, 31, 12, 0, 0, tzinfo=UTC)),
+            make_alert(
+                title="Alert 1",
+                alert_id=id1,
+                created_at=datetime(2026, 8, 31, 12, 0, 0, tzinfo=UTC),
+            ),
+            make_alert(
+                title="Alert 2",
+                alert_id=id2,
+                created_at=datetime(2026, 8, 31, 12, 0, 0, tzinfo=UTC),
+            ),
         ]
         for alert in alerts:
             queue.enqueue(alert)
@@ -403,6 +418,7 @@ class TestSortingIntegration:
 # ---------------------------------------------------------------------------
 # Immutability
 # ---------------------------------------------------------------------------
+
 
 class TestImmutability:
     """Tests verifying that queue operations never mutate stored alerts."""
@@ -432,7 +448,9 @@ class TestImmutability:
         assert alert.lifecycle_state == AlertLifecycleState.OPEN
         assert alert.to_dict() == original_dict
 
-    def test_list_does_not_mutate_alerts(self, queue: AlertQueue, alert_collection: list[Alert]) -> None:
+    def test_list_does_not_mutate_alerts(
+        self, queue: AlertQueue, alert_collection: list[Alert]
+    ) -> None:
         """list() should not mutate any stored alerts."""
         for alert in alert_collection:
             queue.enqueue(alert)
@@ -445,6 +463,7 @@ class TestImmutability:
 # ---------------------------------------------------------------------------
 # Deduplication Invariants
 # ---------------------------------------------------------------------------
+
 
 class TestDeduplicationInvariants:
     """Tests proving queue operations don't affect fingerprint identity."""
@@ -479,6 +498,7 @@ class TestDeduplicationInvariants:
         alert = make_alert()
         original_fp = fingerprint.create(alert)
         from dataclasses import replace
+
         modified = replace(alert, priority=AlertPriority.CRITICAL)
         assert fingerprint.create(modified) == original_fp
 
@@ -489,6 +509,7 @@ class TestDeduplicationInvariants:
         alert = make_alert()
         original_fp = fingerprint.create(alert)
         from dataclasses import replace
+
         modified = replace(alert, contextual_confidence=0.99)
         assert fingerprint.create(modified) == original_fp
 
@@ -496,6 +517,7 @@ class TestDeduplicationInvariants:
 # ---------------------------------------------------------------------------
 # Backward Compatibility
 # ---------------------------------------------------------------------------
+
 
 class TestBackwardCompatibility:
     """Tests for backward compatibility with legacy alerts."""
@@ -529,7 +551,9 @@ class TestBackwardCompatibility:
         result = queue.list()
         assert len(result) == 1
 
-    def test_legacy_alert_without_contextual_confidence_sorts_deterministically(self, queue: AlertQueue) -> None:
+    def test_legacy_alert_without_contextual_confidence_sorts_deterministically(
+        self, queue: AlertQueue
+    ) -> None:
         """Legacy alerts without contextual confidence should sort deterministically."""
         alerts = [
             Alert(
@@ -564,10 +588,13 @@ class TestBackwardCompatibility:
 # Determinism
 # ---------------------------------------------------------------------------
 
+
 class TestDeterminism:
     """Tests for deterministic behavior."""
 
-    def test_repeated_list_operations_return_same_ordering(self, queue: AlertQueue, alert_collection: list[Alert]) -> None:
+    def test_repeated_list_operations_return_same_ordering(
+        self, queue: AlertQueue, alert_collection: list[Alert]
+    ) -> None:
         """Repeated list() calls should return identical ordering."""
         for alert in alert_collection:
             queue.enqueue(alert)
@@ -589,6 +616,7 @@ class TestDeterminism:
 # ---------------------------------------------------------------------------
 # Bulk Helpers
 # ---------------------------------------------------------------------------
+
 
 class TestBulkHelpers:
     """Tests for bulk enqueue operations."""
@@ -627,6 +655,7 @@ class TestBulkHelpers:
 # ---------------------------------------------------------------------------
 # Edge Cases
 # ---------------------------------------------------------------------------
+
 
 class TestEdgeCases:
     """Edge case tests for AlertQueue."""

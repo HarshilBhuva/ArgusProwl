@@ -157,7 +157,9 @@ class ContextualIntelligenceService:
         reputation: ThreatIntelReputation | None = None
         if entity_ctx.domain:
             reputation = self.threat_intel_provider.lookup_domain(entity_ctx.domain)
-            if (reputation is None or reputation.verdict == ThreatIntelVerdict.UNKNOWN) and entity_ctx.dst_ip:
+            if (
+                reputation is None or reputation.verdict == ThreatIntelVerdict.UNKNOWN
+            ) and entity_ctx.dst_ip:
                 ip_rep = self.threat_intel_provider.lookup_ip(entity_ctx.dst_ip)
                 if ip_rep.verdict != ThreatIntelVerdict.UNKNOWN:
                     reputation = ip_rep

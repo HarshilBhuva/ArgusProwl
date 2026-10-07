@@ -123,8 +123,7 @@ class IncidentService:
         """
         # Remove entity mappings pointing to this incident
         keys_to_remove = [
-            key for key, iid in self._entity_incident_map.items()
-            if iid == incident_id
+            key for key, iid in self._entity_incident_map.items() if iid == incident_id
         ]
         for key in keys_to_remove:
             del self._entity_incident_map[key]
@@ -422,4 +421,6 @@ class IncidentService:
         descriptions = [a.description for a in alerts if a.description]
         if not descriptions:
             return f"Correlated incident with {len(alerts)} alerts"
-        return f"Correlated incident containing {len(alerts)} alerts. First alert: {descriptions[0]}"
+        return (
+            f"Correlated incident containing {len(alerts)} alerts. First alert: {descriptions[0]}"
+        )

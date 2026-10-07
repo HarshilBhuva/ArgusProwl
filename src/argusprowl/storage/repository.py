@@ -1,4 +1,5 @@
 """Repository boundary keeping persistence details out of use cases."""
+
 from dataclasses import asdict, is_dataclass
 from typing import TypeVar
 from uuid import UUID
@@ -6,6 +7,7 @@ from uuid import UUID
 from argusprowl.interfaces.storage import Storage
 
 T = TypeVar("T")
+
 
 class Repository[T]:
     def __init__(self, storage: Storage, collection: str) -> None:

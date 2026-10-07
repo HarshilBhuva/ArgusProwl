@@ -225,7 +225,9 @@ class TestInvestigationTimelineService:
         assert result["returned_count"] == 0
         assert result["truncated"] is False
 
-    def test_alert_only_timeline(self, timeline_service: InvestigationTimelineService, now: datetime) -> None:
+    def test_alert_only_timeline(
+        self, timeline_service: InvestigationTimelineService, now: datetime
+    ) -> None:
         """Test timeline with only alert items."""
         alert = _make_alert(
             entity_context={"host": "workstation01"},
@@ -235,14 +237,18 @@ class TestInvestigationTimelineService:
         timeline_service._alert_search.search = MagicMock(
             return_value=AlertSearchResult(alerts=(alert,), status=AlertSearchStatus.AVAILABLE)
         )
-        timeline_service._ecs.get_observed_correlation_keys = MagicMock(return_value=["workstation01:*"])
+        timeline_service._ecs.get_observed_correlation_keys = MagicMock(
+            return_value=["workstation01:*"]
+        )
 
         result = timeline_service.get_timeline("hostname", "workstation01")
         assert result["returned_count"] == 1
         assert result["items"][0]["item_type"] == "ALERT"
         assert result["items"][0]["title"] == "Alert 1"
 
-    def test_annotation_only_timeline(self, timeline_service: InvestigationTimelineService, now: datetime) -> None:
+    def test_annotation_only_timeline(
+        self, timeline_service: InvestigationTimelineService, now: datetime
+    ) -> None:
         """Test timeline with only annotation items."""
         ann = _make_annotation(
             target_key="entity:hostname:workstation01",
@@ -257,7 +263,9 @@ class TestInvestigationTimelineService:
         assert result["items"][0]["item_type"] == "ANNOTATION"
         assert result["items"][0]["title"] == "Annotation by analyst1"
 
-    def test_incident_timeline_with_timestamp(self, timeline_service: InvestigationTimelineService, now: datetime) -> None:
+    def test_incident_timeline_with_timestamp(
+        self, timeline_service: InvestigationTimelineService, now: datetime
+    ) -> None:
         """Test incident timeline when reliable timestamp exists."""
         incident = Incident(
             title="Test Incident",
@@ -268,48 +276,62 @@ class TestInvestigationTimelineService:
             created_at=now,
             updated_at=now,
         )
-        timeline_service._ecs.get_observed_correlation_keys = MagicMock(return_value=["workstation01:*"])
-        timeline_service._incident_service.get_incident_for_entity = MagicMock(return_value=incident.incident_id)
+        timeline_service._ecs.get_observed_correlation_keys = MagicMock(
+            return_value=["workstation01:*"]
+        )
+        timeline_service._incident_service.get_incident_for_entity = MagicMock(
+            return_value=incident.incident_id
+        )
         timeline_service._incident_service.get_incident = MagicMock(return_value=incident)
 
         result = timeline_service.get_timeline("hostname", "workstation01")
-        assert result["returned_count"] >= 0  # Incident may or may not be included depending on implementation
+        assert (
+            result["returned_count"] >= 0
+        )  # Incident may or may not be included depending on implementation
 
-    def test_behavior_timeline_only_when_reliable(self, timeline_service: InvestigationTimelineService, now: datetime) -> None:
+    def test_behavior_timeline_only_when_reliable(
+        self, timeline_service: InvestigationTimelineService, now: datetime
+    ) -> None:
         """Test behavior timeline only when temporally defensible."""
         # Profile with valid timestamps
-        timeline_service._behavior_service.get_entity_behavior = MagicMock(return_value=[
-            {
-                "dimension": "process_name",
-                "observation_count": 10,
-                "distinct_value_count": 3,
-                "first_seen": now.isoformat(),
-                "last_seen": now.isoformat(),
-                "maturity": "mature",
-            }
-        ])
+        timeline_service._behavior_service.get_entity_behavior = MagicMock(
+            return_value=[
+                {
+                    "dimension": "process_name",
+                    "observation_count": 10,
+                    "distinct_value_count": 3,
+                    "first_seen": now.isoformat(),
+                    "last_seen": now.isoformat(),
+                    "maturity": "mature",
+                }
+            ]
+        )
 
         result = timeline_service.get_timeline("hostname", "workstation01")
         behavior_items = [item for item in result["items"] if item["item_type"] == "BEHAVIOR"]
         assert len(behavior_items) == 1
 
         # Profile without timestamps should be excluded
-        timeline_service._behavior_service.get_entity_behavior = MagicMock(return_value=[
-            {
-                "dimension": "process_name",
-                "observation_count": 10,
-                "distinct_value_count": 3,
-                "first_seen": None,
-                "last_seen": None,
-                "maturity": "empty",
-            }
-        ])
+        timeline_service._behavior_service.get_entity_behavior = MagicMock(
+            return_value=[
+                {
+                    "dimension": "process_name",
+                    "observation_count": 10,
+                    "distinct_value_count": 3,
+                    "first_seen": None,
+                    "last_seen": None,
+                    "maturity": "empty",
+                }
+            ]
+        )
 
         result = timeline_service.get_timeline("hostname", "workstation01")
         behavior_items = [item for item in result["items"] if item["item_type"] == "BEHAVIOR"]
         assert len(behavior_items) == 0
 
-    def test_mixed_item_types(self, timeline_service: InvestigationTimelineService, now: datetime) -> None:
+    def test_mixed_item_types(
+        self, timeline_service: InvestigationTimelineService, now: datetime
+    ) -> None:
         """Test timeline with mixed item types."""
         # Setup alert
         alert = _make_alert(
@@ -320,7 +342,9 @@ class TestInvestigationTimelineService:
         timeline_service._alert_search.search = MagicMock(
             return_value=AlertSearchResult(alerts=(alert,), status=AlertSearchStatus.AVAILABLE)
         )
-        timeline_service._ecs.get_observed_correlation_keys = MagicMock(return_value=["workstation01:*"])
+        timeline_service._ecs.get_observed_correlation_keys = MagicMock(
+            return_value=["workstation01:*"]
+        )
 
         # Setup annotation
         ann = _make_annotation(
@@ -332,16 +356,18 @@ class TestInvestigationTimelineService:
         timeline_service._annotation_service.get_annotations = MagicMock(return_value=[ann])
 
         # Setup behavior
-        timeline_service._behavior_service.get_entity_behavior = MagicMock(return_value=[
-            {
-                "dimension": "process_name",
-                "observation_count": 10,
-                "distinct_value_count": 3,
-                "first_seen": (now - timedelta(hours=1)).isoformat(),
-                "last_seen": now.isoformat(),
-                "maturity": "mature",
-            }
-        ])
+        timeline_service._behavior_service.get_entity_behavior = MagicMock(
+            return_value=[
+                {
+                    "dimension": "process_name",
+                    "observation_count": 10,
+                    "distinct_value_count": 3,
+                    "first_seen": (now - timedelta(hours=1)).isoformat(),
+                    "last_seen": now.isoformat(),
+                    "maturity": "mature",
+                }
+            ]
+        )
 
         result = timeline_service.get_timeline("hostname", "workstation01")
         types = {item["item_type"] for item in result["items"]}
@@ -349,7 +375,9 @@ class TestInvestigationTimelineService:
         assert "ANNOTATION" in types
         assert "BEHAVIOR" in types
 
-    def test_chronological_ordering(self, timeline_service: InvestigationTimelineService, now: datetime) -> None:
+    def test_chronological_ordering(
+        self, timeline_service: InvestigationTimelineService, now: datetime
+    ) -> None:
         """Test that timeline items are ordered newest first."""
         # Setup with different timestamps
         alert1 = _make_alert(
@@ -364,9 +392,13 @@ class TestInvestigationTimelineService:
         )
 
         timeline_service._alert_search.search = MagicMock(
-            return_value=AlertSearchResult(alerts=(alert1, alert2), status=AlertSearchStatus.AVAILABLE)
+            return_value=AlertSearchResult(
+                alerts=(alert1, alert2), status=AlertSearchStatus.AVAILABLE
+            )
         )
-        timeline_service._ecs.get_observed_correlation_keys = MagicMock(return_value=["workstation01:*"])
+        timeline_service._ecs.get_observed_correlation_keys = MagicMock(
+            return_value=["workstation01:*"]
+        )
 
         result = timeline_service.get_timeline("hostname", "workstation01")
         timestamps = [item["timestamp"] for item in result["items"]]
@@ -374,7 +406,9 @@ class TestInvestigationTimelineService:
         for i in range(len(timestamps) - 1):
             assert timestamps[i] >= timestamps[i + 1]
 
-    def test_equal_timestamp_deterministic_ordering(self, timeline_service: InvestigationTimelineService, now: datetime) -> None:
+    def test_equal_timestamp_deterministic_ordering(
+        self, timeline_service: InvestigationTimelineService, now: datetime
+    ) -> None:
         """Test deterministic ordering when timestamps are equal."""
         alert1 = _make_alert(
             entity_context={"host": "workstation01"},
@@ -388,18 +422,26 @@ class TestInvestigationTimelineService:
         )
 
         timeline_service._alert_search.search = MagicMock(
-            return_value=AlertSearchResult(alerts=(alert1, alert2), status=AlertSearchStatus.AVAILABLE)
+            return_value=AlertSearchResult(
+                alerts=(alert1, alert2), status=AlertSearchStatus.AVAILABLE
+            )
         )
-        timeline_service._ecs.get_observed_correlation_keys = MagicMock(return_value=["workstation01:*"])
+        timeline_service._ecs.get_observed_correlation_keys = MagicMock(
+            return_value=["workstation01:*"]
+        )
 
         result = timeline_service.get_timeline("hostname", "workstation01")
         # Should have exactly 2 items
         assert result["returned_count"] == 2
         # Order should be deterministic (based on sort key)
         item_ids = [item["timeline_item_id"] for item in result["items"]]
-        assert item_ids == sorted(item_ids), "Items with equal timestamps should be deterministically ordered"
+        assert item_ids == sorted(item_ids), (
+            "Items with equal timestamps should be deterministically ordered"
+        )
 
-    def test_alert_deduplication(self, timeline_service: InvestigationTimelineService, now: datetime) -> None:
+    def test_alert_deduplication(
+        self, timeline_service: InvestigationTimelineService, now: datetime
+    ) -> None:
         """Test that same alert appears only once across multiple correlation keys."""
         alert = _make_alert(
             entity_context={"host": "workstation01"},
@@ -414,14 +456,18 @@ class TestInvestigationTimelineService:
                 AlertSearchResult(alerts=(alert,), status=AlertSearchStatus.AVAILABLE),
             ]
         )
-        timeline_service._ecs.get_observed_correlation_keys = MagicMock(return_value=["workstation01:*", "workstation01:svchost.exe"])
+        timeline_service._ecs.get_observed_correlation_keys = MagicMock(
+            return_value=["workstation01:*", "workstation01:svchost.exe"]
+        )
 
         result = timeline_service.get_timeline("hostname", "workstation01")
         # Should only have one alert item despite two keys
         alert_items = [item for item in result["items"] if item["item_type"] == "ALERT"]
         assert len(alert_items) == 1
 
-    def test_hostname_partial_correlation(self, timeline_service: InvestigationTimelineService) -> None:
+    def test_hostname_partial_correlation(
+        self, timeline_service: InvestigationTimelineService
+    ) -> None:
         """Test hostname entity has partial correlation."""
         timeline_service._ecs.get_observed_correlation_keys = MagicMock(return_value=[])
         # _get_correlation_status catches exceptions and returns default
@@ -431,14 +477,18 @@ class TestInvestigationTimelineService:
         # Default correlation status when ECS methods fail or return empty
         assert result["correlation_status"] in ("PARTIAL", "UNSUPPORTED")
 
-    def test_dst_ip_partial_correlation(self, timeline_service: InvestigationTimelineService) -> None:
+    def test_dst_ip_partial_correlation(
+        self, timeline_service: InvestigationTimelineService
+    ) -> None:
         """Test dst_ip entity has partial correlation."""
         timeline_service._ecs.get_observed_correlation_keys = MagicMock(return_value=[])
 
         result = timeline_service.get_timeline("dst_ip", "203.0.113.50")
         assert result["correlation_status"] in ("PARTIAL", "UNSUPPORTED")
 
-    def test_process_host_context_limitation(self, timeline_service: InvestigationTimelineService) -> None:
+    def test_process_host_context_limitation(
+        self, timeline_service: InvestigationTimelineService
+    ) -> None:
         """Test process entity requires host context."""
         timeline_service._ecs.get_observed_correlation_keys = MagicMock(return_value=[])
 
@@ -447,7 +497,9 @@ class TestInvestigationTimelineService:
         assert result["entity_type"] == "process"
         assert result["entity_id"] == "svchost.exe"
 
-    def test_src_ip_unsupported_correlation(self, timeline_service: InvestigationTimelineService) -> None:
+    def test_src_ip_unsupported_correlation(
+        self, timeline_service: InvestigationTimelineService
+    ) -> None:
         """Test src_ip entity has unsupported correlation."""
         timeline_service._ecs.get_observed_correlation_keys = MagicMock(return_value=[])
 
@@ -455,7 +507,9 @@ class TestInvestigationTimelineService:
         # Default status when ECS fails
         assert result["correlation_status"] in ("PARTIAL", "UNSUPPORTED")
 
-    def test_username_unsupported_correlation(self, timeline_service: InvestigationTimelineService) -> None:
+    def test_username_unsupported_correlation(
+        self, timeline_service: InvestigationTimelineService
+    ) -> None:
         """Test username entity has unsupported correlation."""
         timeline_service._ecs.get_observed_correlation_keys = MagicMock(return_value=[])
 
@@ -463,7 +517,9 @@ class TestInvestigationTimelineService:
         # Default status when ECS fails
         assert result["correlation_status"] in ("PARTIAL", "UNSUPPORTED")
 
-    def test_annotation_target_correctness(self, timeline_service: InvestigationTimelineService, now: datetime) -> None:
+    def test_annotation_target_correctness(
+        self, timeline_service: InvestigationTimelineService, now: datetime
+    ) -> None:
         """Test annotation target key format."""
         ann = _make_annotation(
             target_key="entity:hostname:workstation01",
@@ -475,9 +531,13 @@ class TestInvestigationTimelineService:
 
         timeline_service.get_timeline("hostname", "workstation01")
         # Verify the annotation was fetched with correct target key
-        timeline_service._annotation_service.get_annotations.assert_called_once_with("entity:hostname:workstation01", limit=50)
+        timeline_service._annotation_service.get_annotations.assert_called_once_with(
+            "entity:hostname:workstation01", limit=50
+        )
 
-    def test_bounded_limit(self, timeline_service: InvestigationTimelineService, now: datetime) -> None:
+    def test_bounded_limit(
+        self, timeline_service: InvestigationTimelineService, now: datetime
+    ) -> None:
         """Test that limit is respected."""
         # Create 10 alerts
         alerts = [
@@ -491,13 +551,17 @@ class TestInvestigationTimelineService:
         timeline_service._alert_search.search = MagicMock(
             return_value=AlertSearchResult(alerts=tuple(alerts), status=AlertSearchStatus.AVAILABLE)
         )
-        timeline_service._ecs.get_observed_correlation_keys = MagicMock(return_value=["workstation01:*"])
+        timeline_service._ecs.get_observed_correlation_keys = MagicMock(
+            return_value=["workstation01:*"]
+        )
 
         result = timeline_service.get_timeline("hostname", "workstation01", limit=5)
         assert result["returned_count"] == 5
         assert result["truncated"] is True
 
-    def test_truncation_semantics(self, timeline_service: InvestigationTimelineService, now: datetime) -> None:
+    def test_truncation_semantics(
+        self, timeline_service: InvestigationTimelineService, now: datetime
+    ) -> None:
         """Test truncation flag is set correctly."""
         alerts = [
             _make_alert(
@@ -510,7 +574,9 @@ class TestInvestigationTimelineService:
         timeline_service._alert_search.search = MagicMock(
             return_value=AlertSearchResult(alerts=tuple(alerts), status=AlertSearchStatus.AVAILABLE)
         )
-        timeline_service._ecs.get_observed_correlation_keys = MagicMock(return_value=["workstation01:*"])
+        timeline_service._ecs.get_observed_correlation_keys = MagicMock(
+            return_value=["workstation01:*"]
+        )
 
         result = timeline_service.get_timeline("hostname", "workstation01", limit=50)
         assert result["truncated"] is True
@@ -533,7 +599,9 @@ class TestInvestigationTimelineService:
         with pytest.raises(ValueError, match="limit must be"):
             timeline_service.get_timeline("hostname", "workstation01", limit=-1)
 
-    def test_no_mutation_of_source_data(self, timeline_service: InvestigationTimelineService, now: datetime) -> None:
+    def test_no_mutation_of_source_data(
+        self, timeline_service: InvestigationTimelineService, now: datetime
+    ) -> None:
         """Test that timeline service does not mutate source data."""
         alert = _make_alert(
             entity_context={"host": "workstation01"},
@@ -543,7 +611,9 @@ class TestInvestigationTimelineService:
         timeline_service._alert_search.search = MagicMock(
             return_value=AlertSearchResult(alerts=(alert,), status=AlertSearchStatus.AVAILABLE)
         )
-        timeline_service._ecs.get_observed_correlation_keys = MagicMock(return_value=["workstation01:*"])
+        timeline_service._ecs.get_observed_correlation_keys = MagicMock(
+            return_value=["workstation01:*"]
+        )
 
         # Get timeline
         timeline_service.get_timeline("hostname", "workstation01")
@@ -552,7 +622,9 @@ class TestInvestigationTimelineService:
         assert alert.title == "Original"
         assert alert.entity_context == {"host": "workstation01"}
 
-    def test_stable_timeline_item_ids(self, timeline_service: InvestigationTimelineService, now: datetime) -> None:
+    def test_stable_timeline_item_ids(
+        self, timeline_service: InvestigationTimelineService, now: datetime
+    ) -> None:
         """Test that timeline item IDs are stable for same source."""
         alert = _make_alert(
             entity_context={"host": "workstation01"},
@@ -562,14 +634,18 @@ class TestInvestigationTimelineService:
         timeline_service._alert_search.search = MagicMock(
             return_value=AlertSearchResult(alerts=(alert,), status=AlertSearchStatus.AVAILABLE)
         )
-        timeline_service._ecs.get_observed_correlation_keys = MagicMock(return_value=["workstation01:*"])
+        timeline_service._ecs.get_observed_correlation_keys = MagicMock(
+            return_value=["workstation01:*"]
+        )
 
         result1 = timeline_service.get_timeline("hostname", "workstation01")
         result2 = timeline_service.get_timeline("hostname", "workstation01")
 
         assert result1["items"][0]["timeline_item_id"] == result2["items"][0]["timeline_item_id"]
 
-    def test_no_fabricated_timestamps(self, timeline_service: InvestigationTimelineService, now: datetime) -> None:
+    def test_no_fabricated_timestamps(
+        self, timeline_service: InvestigationTimelineService, now: datetime
+    ) -> None:
         """Test that all timestamps come from source evidence."""
         alert = _make_alert(
             entity_context={"host": "workstation01"},
@@ -579,7 +655,9 @@ class TestInvestigationTimelineService:
         timeline_service._alert_search.search = MagicMock(
             return_value=AlertSearchResult(alerts=(alert,), status=AlertSearchStatus.AVAILABLE)
         )
-        timeline_service._ecs.get_observed_correlation_keys = MagicMock(return_value=["workstation01:*"])
+        timeline_service._ecs.get_observed_correlation_keys = MagicMock(
+            return_value=["workstation01:*"]
+        )
 
         result = timeline_service.get_timeline("hostname", "workstation01")
         for item in result["items"]:
@@ -589,7 +667,9 @@ class TestInvestigationTimelineService:
             if item["item_type"] == "ALERT":
                 assert now.isoformat() in item["timestamp"] or item["timestamp"].startswith("20")
 
-    def test_no_fabricated_entity_relationships(self, timeline_service: InvestigationTimelineService) -> None:
+    def test_no_fabricated_entity_relationships(
+        self, timeline_service: InvestigationTimelineService
+    ) -> None:
         """Test that entity relationships are derived from actual data."""
         timeline_service._ecs.get_observed_correlation_keys = MagicMock(return_value=[])
 

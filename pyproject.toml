@@ -6,7 +6,7 @@ readme = "README.md"
 requires-python = ">=3.13"
 license = "MIT"
 authors = [
-    {name = "Threat Hunter Team"},
+    {name = "Harshil Bhuva"},
 ]
 keywords = ["cybersecurity", "threat-detection", "security", "monitoring"]
 classifiers = [

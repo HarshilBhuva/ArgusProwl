@@ -37,6 +37,7 @@ from argusprowl.models.alert import Alert
 # Fixtures
 # ---------------------------------------------------------------------------
 
+
 def make_alert(
     *,
     title: str = "Test Alert",
@@ -100,6 +101,7 @@ def alert_manager_with_queue(
 # DI Tests
 # ---------------------------------------------------------------------------
 
+
 class TestDIContainer:
     """Tests for AlertQueue DI registration."""
 
@@ -115,6 +117,7 @@ class TestDIContainer:
 
             container = ServiceContainer()
             from argusprowl.lifecycle.queue import AlertQueue
+
             container.register_singleton(
                 AlertQueue,
                 lambda: AlertQueue(max_size=config.reliability.alert_queue.max_size),
@@ -136,6 +139,7 @@ class TestDIContainer:
 
             container = ServiceContainer()
             from argusprowl.lifecycle.queue import AlertQueue
+
             container.register_singleton(
                 AlertQueue,
                 lambda: AlertQueue(max_size=config.reliability.alert_queue.max_size),
@@ -159,6 +163,7 @@ class TestDIContainer:
 
             container = ServiceContainer()
             from argusprowl.lifecycle.queue import AlertQueue
+
             container.register_singleton(
                 AlertQueue,
                 lambda: AlertQueue(max_size=config.reliability.alert_queue.max_size),
@@ -182,6 +187,7 @@ class TestDIContainer:
 
             container = ServiceContainer()
             from argusprowl.lifecycle.queue import AlertQueue
+
             container.register_singleton(
                 AlertQueue,
                 lambda: AlertQueue(max_size=config.reliability.alert_queue.max_size),
@@ -206,6 +212,7 @@ class TestDIContainer:
 # ---------------------------------------------------------------------------
 # AlertManager Backward Compatibility
 # ---------------------------------------------------------------------------
+
 
 class TestAlertManagerBackwardCompatibility:
     """Tests for AlertManager backward compatibility without queue."""
@@ -233,9 +240,7 @@ class TestAlertManagerBackwardCompatibility:
         with pytest.raises(AlertQueueError, match="queue is not available"):
             alert_manager_no_queue.acknowledge_alert(uuid4())
 
-    def test_close_alert_without_queue_raises(
-        self, alert_manager_no_queue: AlertManager
-    ) -> None:
+    def test_close_alert_without_queue_raises(self, alert_manager_no_queue: AlertManager) -> None:
         """close_alert() should raise when no queue is configured."""
         with pytest.raises(AlertQueueError, match="queue is not available"):
             alert_manager_no_queue.close_alert(uuid4())
@@ -244,6 +249,7 @@ class TestAlertManagerBackwardCompatibility:
 # ---------------------------------------------------------------------------
 # Queue Integration in send_alert
 # ---------------------------------------------------------------------------
+
 
 class TestQueueIntegration:
     """Tests for queue integration in AlertManager.send_alert."""
@@ -271,6 +277,7 @@ class TestQueueIntegration:
         # Capture output
         import io
         import sys
+
         captured = io.StringIO()
         sys.stdout = captured
         try:
@@ -298,6 +305,7 @@ class TestQueueIntegration:
 # ---------------------------------------------------------------------------
 # Queue Full Handling
 # ---------------------------------------------------------------------------
+
 
 class TestQueueFullHandling:
     """Tests for queue-full behavior."""
@@ -372,9 +380,7 @@ class TestQueueFullHandling:
         # Queue remains bounded at max_size
         assert len(small_queue) <= 2
 
-    def test_no_unbounded_fallback(
-        self, deduplication_engine: AlertDeduplicationEngine
-    ) -> None:
+    def test_no_unbounded_fallback(self, deduplication_engine: AlertDeduplicationEngine) -> None:
         """No unbounded fallback should occur on queue full."""
         small_queue = AlertQueue(max_size=1)
         manager = AlertManager(
@@ -393,6 +399,7 @@ class TestQueueFullHandling:
 # ---------------------------------------------------------------------------
 # Queue Identity and Deduplication Invariants
 # ---------------------------------------------------------------------------
+
 
 class TestQueueIdentityAndDeduplication:
     """Tests for queue identity and deduplication invariants."""
@@ -442,6 +449,7 @@ class TestQueueIdentityAndDeduplication:
 # ---------------------------------------------------------------------------
 # Lifecycle Delegation
 # ---------------------------------------------------------------------------
+
 
 class TestLifecycleDelegation:
     """Tests for lifecycle operations through AlertManager."""
@@ -508,6 +516,7 @@ class TestLifecycleDelegation:
 # Filtering/Sorting Delegation
 # ---------------------------------------------------------------------------
 
+
 class TestFilteringSortingDelegation:
     """Tests for filtering and sorting delegation."""
 
@@ -552,9 +561,7 @@ class TestFilteringSortingDelegation:
         alert_manager_with_queue.send_alert(open_alert)
         alert_manager_with_queue.send_alert(closed_alert)
 
-        result = alert_manager_with_queue.list_alerts(
-            lifecycle_state=AlertLifecycleState.OPEN
-        )
+        result = alert_manager_with_queue.list_alerts(lifecycle_state=AlertLifecycleState.OPEN)
         assert len(result) == 1
         assert result[0].alert_id == open_alert.alert_id
 
@@ -584,6 +591,7 @@ class TestFilteringSortingDelegation:
 # ---------------------------------------------------------------------------
 # Queue Statistics
 # ---------------------------------------------------------------------------
+
 
 class TestQueueStatistics:
     """Tests for queue statistics in get_statistics()."""
@@ -651,6 +659,7 @@ class TestQueueStatistics:
 # Configuration Tests
 # ---------------------------------------------------------------------------
 
+
 class TestConfigurationValidation:
     """Tests for queue configuration validation."""
 
@@ -658,10 +667,7 @@ class TestConfigurationValidation:
         """Valid queue capacity should be accepted."""
         cfg_file = temp_dir / "test_config.yaml"
         cfg_file.write_text(
-            "app_name: 'Test App'\n"
-            "reliability:\n"
-            "  alert_queue:\n"
-            "    max_size: 5000\n"
+            "app_name: 'Test App'\nreliability:\n  alert_queue:\n    max_size: 5000\n"
         )
         ConfigManager.reset_instance()
         ServiceContainer.reset_instance()
@@ -690,12 +696,7 @@ class TestConfigurationValidation:
     def test_invalid_queue_capacity_zero(self, temp_dir: Path) -> None:
         """Zero queue capacity should be rejected."""
         cfg_file = temp_dir / "test_config.yaml"
-        cfg_file.write_text(
-            "app_name: 'Test App'\n"
-            "reliability:\n"
-            "  alert_queue:\n"
-            "    max_size: 0\n"
-        )
+        cfg_file.write_text("app_name: 'Test App'\nreliability:\n  alert_queue:\n    max_size: 0\n")
         ConfigManager.reset_instance()
         ServiceContainer.reset_instance()
         try:
@@ -710,10 +711,7 @@ class TestConfigurationValidation:
         """Negative queue capacity should be rejected."""
         cfg_file = temp_dir / "test_config.yaml"
         cfg_file.write_text(
-            "app_name: 'Test App'\n"
-            "reliability:\n"
-            "  alert_queue:\n"
-            "    max_size: -100\n"
+            "app_name: 'Test App'\nreliability:\n  alert_queue:\n    max_size: -100\n"
         )
         ConfigManager.reset_instance()
         ServiceContainer.reset_instance()
@@ -729,6 +727,7 @@ class TestConfigurationValidation:
 # ---------------------------------------------------------------------------
 # Replay Semantics
 # ---------------------------------------------------------------------------
+
 
 class TestReplaySemantics:
     """Tests for replay/live semantics."""
@@ -775,19 +774,16 @@ class TestReplaySemantics:
 # Edge Cases
 # ---------------------------------------------------------------------------
 
+
 class TestEdgeCases:
     """Edge case tests."""
 
-    def test_acknowledge_unknown_alert_raises(
-        self, alert_manager_with_queue: AlertManager
-    ) -> None:
+    def test_acknowledge_unknown_alert_raises(self, alert_manager_with_queue: AlertManager) -> None:
         """Acknowledging unknown alert should raise AlertNotFoundError."""
         with pytest.raises(AlertNotFoundError):
             alert_manager_with_queue.acknowledge_alert(uuid4())
 
-    def test_close_unknown_alert_raises(
-        self, alert_manager_with_queue: AlertManager
-    ) -> None:
+    def test_close_unknown_alert_raises(self, alert_manager_with_queue: AlertManager) -> None:
         """Closing unknown alert should raise AlertNotFoundError."""
         with pytest.raises(AlertNotFoundError):
             alert_manager_with_queue.close_alert(uuid4())

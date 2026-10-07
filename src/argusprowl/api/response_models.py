@@ -26,7 +26,9 @@ class HealthResponse(BaseModel):
     version: str = Field(..., description="Application version string.")
     uptime_seconds: float = Field(..., description="Seconds since application start.")
     checked_at: datetime = Field(..., description="UTC timestamp of this health check.")
-    components: list[HealthComponent] = Field(default_factory=list, description="Per-component health details.")
+    components: list[HealthComponent] = Field(
+        default_factory=list, description="Per-component health details."
+    )
 
 
 class MetricItem(BaseModel):
@@ -52,33 +54,61 @@ class AlertResponse(BaseModel):
     title: str = Field(..., description="Short human-readable summary.")
     description: str = Field(..., description="Detailed explanation of the alert.")
     severity: str = Field(..., description="Assessed severity level.")
-    priority: str | None = Field(default=None, description="Operational priority derived from severity.")
+    priority: str | None = Field(
+        default=None, description="Operational priority derived from severity."
+    )
     lifecycle_state: str = Field(..., description="Current lifecycle state.")
     source: str = Field(..., description="Identifier of the component that generated this alert.")
     created_at: str = Field(..., description="UTC timestamp of alert creation (ISO 8601).")
     tags: list[str] = Field(default_factory=list, description="Classification tags.")
-    metadata: dict[str, Any] = Field(default_factory=dict, description="Additional key-value context.")
+    metadata: dict[str, Any] = Field(
+        default_factory=dict, description="Additional key-value context."
+    )
     schema_version: int = Field(..., description="Alert schema version.")
     assessment_id: str | None = Field(default=None, description="UUID of the ContextualAssessment.")
-    detector_confidence: float | None = Field(default=None, description="Original detector confidence.")
-    contextual_confidence: float | None = Field(default=None, description="Final confidence from contextual assessment.")
-    contextual_explanation: str = Field(default="", description="Analyst-facing explanation of contextual adjustments.")
-    supporting_evidence: list[dict[str, Any]] = Field(default_factory=list, description="Structured evidence that increased suspicion.")
-    contradictory_evidence: list[dict[str, Any]] = Field(default_factory=list, description="Structured evidence that decreased suspicion.")
-    investigation_pivots: list[str] = Field(default_factory=list, description="Recommended next investigation steps.")
-    entity_context: dict[str, Any] | None = Field(default=None, description="Serialized entity attribution.")
+    detector_confidence: float | None = Field(
+        default=None, description="Original detector confidence."
+    )
+    contextual_confidence: float | None = Field(
+        default=None, description="Final confidence from contextual assessment."
+    )
+    contextual_explanation: str = Field(
+        default="", description="Analyst-facing explanation of contextual adjustments."
+    )
+    supporting_evidence: list[dict[str, Any]] = Field(
+        default_factory=list, description="Structured evidence that increased suspicion."
+    )
+    contradictory_evidence: list[dict[str, Any]] = Field(
+        default_factory=list, description="Structured evidence that decreased suspicion."
+    )
+    investigation_pivots: list[str] = Field(
+        default_factory=list, description="Recommended next investigation steps."
+    )
+    entity_context: dict[str, Any] | None = Field(
+        default=None, description="Serialized entity attribution."
+    )
     incident_id: str | None = Field(default=None, description="Associated incident ID.")
-    detection_source_event_id: str | None = Field(default=None, description="Event ID that directly triggered the detection.")
-    contributing_event_ids: list[str] = Field(default_factory=list, description="Event IDs that contributed to the detection.")
-    contributing_event_status: dict[str, str] = Field(default_factory=dict, description="Per-event status: 'AVAILABLE' or 'EVICTED'.")
+    detection_source_event_id: str | None = Field(
+        default=None, description="Event ID that directly triggered the detection."
+    )
+    contributing_event_ids: list[str] = Field(
+        default_factory=list, description="Event IDs that contributed to the detection."
+    )
+    contributing_event_status: dict[str, str] = Field(
+        default_factory=dict, description="Per-event status: 'AVAILABLE' or 'EVICTED'."
+    )
 
 
 class AlertSearchResponse(BaseModel):
     """Response for alert search endpoint."""
 
-    alerts: list[AlertResponse] = Field(default_factory=list, description="List of matching alerts.")
+    alerts: list[AlertResponse] = Field(
+        default_factory=list, description="List of matching alerts."
+    )
     status: str = Field(..., description="Search status: 'AVAILABLE' or 'DEGRADED'.")
-    reason: str | None = Field(default=None, description="Optional explanation for DEGRADED status.")
+    reason: str | None = Field(
+        default=None, description="Optional explanation for DEGRADED status."
+    )
     total_count: int = Field(..., description="Total number of alerts returned.")
 
 
@@ -109,16 +139,22 @@ class EntityItemResponse(BaseModel):
 
     entity_type: str = Field(..., description="Type of entity (e.g., 'hostname', 'src_ip').")
     entity_id: str = Field(..., description="Unique entity identifier.")
-    has_correlation_support: bool = Field(..., description="Whether alert correlation is supported for this entity type.")
+    has_correlation_support: bool = Field(
+        ..., description="Whether alert correlation is supported for this entity type."
+    )
     maturity: str = Field(..., description="Behavioral baseline maturity state.")
     observation_count: int = Field(..., description="Total observation count.")
-    last_seen: str | None = Field(default=None, description="ISO 8601 timestamp of last observation.")
+    last_seen: str | None = Field(
+        default=None, description="ISO 8601 timestamp of last observation."
+    )
 
 
 class EntityListResponse(BaseModel):
     """Response for entity listing endpoint."""
 
-    entities: list[EntityItemResponse] = Field(default_factory=list, description="List of entity summaries.")
+    entities: list[EntityItemResponse] = Field(
+        default_factory=list, description="List of entity summaries."
+    )
     total_count: int = Field(..., description="Total count of entities returned.")
 
 
@@ -127,13 +163,28 @@ class EntityDetailResponse(BaseModel):
 
     entity_type: str = Field(..., description="Type of entity.")
     entity_id: str = Field(..., description="Unique entity identifier.")
-    observed_correlation_keys: list[str] = Field(default_factory=list, description="Canonical correlation keys observed in alert data.")
-    correlation_status: str = Field(..., description="Correlation status ('PARTIAL' or 'UNSUPPORTED').")
-    correlation_note: str = Field(..., description="Analyst note describing correlation limitations.")
-    behavior: list[dict[str, Any]] = Field(default_factory=list, description="Bounded behavioral profiles.")
-    alerts: dict[str, list[AlertResponse]] = Field(default_factory=dict, description="Alerts grouped by observed canonical correlation key.")
-    annotations: list[dict[str, Any]] = Field(default_factory=list, description="Analyst annotations for entity target.")
-    incidents: list[dict[str, Any]] = Field(default_factory=list, description="Associated incidents resolved from observed correlation keys.")
+    observed_correlation_keys: list[str] = Field(
+        default_factory=list, description="Canonical correlation keys observed in alert data."
+    )
+    correlation_status: str = Field(
+        ..., description="Correlation status ('PARTIAL' or 'UNSUPPORTED')."
+    )
+    correlation_note: str = Field(
+        ..., description="Analyst note describing correlation limitations."
+    )
+    behavior: list[dict[str, Any]] = Field(
+        default_factory=list, description="Bounded behavioral profiles."
+    )
+    alerts: dict[str, list[AlertResponse]] = Field(
+        default_factory=dict, description="Alerts grouped by observed canonical correlation key."
+    )
+    annotations: list[dict[str, Any]] = Field(
+        default_factory=list, description="Analyst annotations for entity target."
+    )
+    incidents: list[dict[str, Any]] = Field(
+        default_factory=list,
+        description="Associated incidents resolved from observed correlation keys.",
+    )
     incident_status: str = Field(..., description="Incident status ('PARTIAL' or 'UNSUPPORTED').")
     incident_note: str = Field(..., description="Analyst note describing incident limitations.")
 
@@ -143,13 +194,17 @@ class TimelineItemResponse(BaseModel):
 
     timeline_item_id: str = Field(..., description="Stable identifier for this timeline item.")
     timestamp: str = Field(..., description="UTC timestamp (ISO 8601).")
-    item_type: str = Field(..., description="Source type: ALERT, INCIDENT, ANNOTATION, or BEHAVIOR.")
+    item_type: str = Field(
+        ..., description="Source type: ALERT, INCIDENT, ANNOTATION, or BEHAVIOR."
+    )
     title: str = Field(..., description="Short human-readable summary.")
     summary: str = Field(..., description="Brief description or commentary.")
     entity_type: str = Field(..., description="The investigated entity type.")
     entity_id: str = Field(..., description="The investigated entity identifier.")
     source_id: str | None = Field(default=None, description="Originating source ID.")
-    severity_or_priority: str | None = Field(default=None, description="Severity for alerts/incidents.")
+    severity_or_priority: str | None = Field(
+        default=None, description="Severity for alerts/incidents."
+    )
     metadata: dict[str, str] = Field(default_factory=dict, description="Bounded key-value context.")
 
 
@@ -158,11 +213,15 @@ class TimelineResponse(BaseModel):
 
     entity_type: str = Field(..., description="The investigated entity type.")
     entity_id: str = Field(..., description="The investigated entity identifier.")
-    items: list[TimelineItemResponse] = Field(default_factory=list, description="Timeline items, newest-first.")
+    items: list[TimelineItemResponse] = Field(
+        default_factory=list, description="Timeline items, newest-first."
+    )
     returned_count: int = Field(..., description="Number of items returned.")
     truncated: bool = Field(..., description="Whether the timeline was truncated due to limits.")
     correlation_status: str = Field(..., description="Correlation status: PARTIAL or UNSUPPORTED.")
-    correlation_note: str = Field(..., description="Analyst note describing correlation limitations.")
+    correlation_note: str = Field(
+        ..., description="Analyst note describing correlation limitations."
+    )
 
 
 class AnnotationCreateRequest(BaseModel):
@@ -181,6 +240,7 @@ class AnnotationResponse(BaseModel):
     created_at: str = Field(..., description="ISO 8601 creation timestamp.")
     comment: str = Field(..., description="Annotation commentary.")
     tombstoned: bool = Field(default=False, description="Tombstone status.")
+
 
 class RuleItemResponse(BaseModel):
     """A single detection rule summary."""
@@ -220,8 +280,12 @@ class RuleDetailResponse(BaseModel):
     detector_class: str = Field(..., description="Underlying detector implementation class.")
     version: int = Field(..., description="Rule logic version.")
     confidence: float = Field(..., description="Base confidence assigned to alerts from this rule.")
-    parameters: dict[str, Any] = Field(default_factory=dict, description="JSON-safe bounded configuration parameters.")
-    attck_mappings: list[AttckMappingResponse] = Field(default_factory=list, description="Associated ATT&CK mappings if available.")
+    parameters: dict[str, Any] = Field(
+        default_factory=dict, description="JSON-safe bounded configuration parameters."
+    )
+    attck_mappings: list[AttckMappingResponse] = Field(
+        default_factory=list, description="Associated ATT&CK mappings if available."
+    )
 
 
 class IocObservationResponse(BaseModel):
@@ -249,8 +313,12 @@ class IocTimelineItemResponse(BaseModel):
     """A single item in the IOC investigation timeline."""
 
     timeline_item_id: str = Field(..., description="Stable identifier for this timeline item.")
-    timestamp: str | None = Field(default=None, description="ISO 8601 UTC timestamp. Omitted for static context items.")
-    item_type: str = Field(..., description="Source type: OBSERVATION, ALERT, INTELLIGENCE, or RELATED_IOC.")
+    timestamp: str | None = Field(
+        default=None, description="ISO 8601 UTC timestamp. Omitted for static context items."
+    )
+    item_type: str = Field(
+        ..., description="Source type: OBSERVATION, ALERT, INTELLIGENCE, or RELATED_IOC."
+    )
     title: str = Field(..., description="Short human-readable summary.")
     summary: str = Field(..., description="Brief description.")
     source_id: str | None = Field(default=None, description="Originating source ID.")
@@ -275,7 +343,9 @@ class IncidentResponse(BaseModel):
 class IncidentListResponse(BaseModel):
     """Response for incident listing endpoint."""
 
-    incidents: list[IncidentResponse] = Field(default_factory=list, description="List of incidents.")
+    incidents: list[IncidentResponse] = Field(
+        default_factory=list, description="List of incidents."
+    )
     total_count: int = Field(..., description="Total count of incidents.")
 
 
@@ -285,17 +355,29 @@ class IocInvestigationResponse(BaseModel):
     indicator: str = Field(..., description="Normalized IOC indicator.")
     ioc_type: str = Field(..., description="Indicator type: 'ip' or 'domain'.")
     reputation: dict[str, Any] = Field(..., description="Threat intelligence reputation.")
-    observations: list[IocObservationResponse] = Field(default_factory=list, description="Observations from retained alert evidence.")
+    observations: list[IocObservationResponse] = Field(
+        default_factory=list, description="Observations from retained alert evidence."
+    )
     first_observed: str | None = Field(default=None, description="Earliest observation timestamp.")
     last_observed: str | None = Field(default=None, description="Latest observation timestamp.")
-    associated_alert_ids: list[str] = Field(default_factory=list, description="Associated alert IDs.")
+    associated_alert_ids: list[str] = Field(
+        default_factory=list, description="Associated alert IDs."
+    )
     associated_hosts: list[str] = Field(default_factory=list, description="Associated hostnames.")
     associated_rule_ids: list[str] = Field(default_factory=list, description="Associated rule IDs.")
-    related_iocs: list[RelatedIocResponse] = Field(default_factory=list, description="Co-observed related IOCs.")
-    timeline: list[IocTimelineItemResponse] = Field(default_factory=list, description="Investigation timeline.")
-    prevalence: dict[str, Any] | None = Field(default=None, description="Environmental prevalence if destination-attributable.")
+    related_iocs: list[RelatedIocResponse] = Field(
+        default_factory=list, description="Co-observed related IOCs."
+    )
+    timeline: list[IocTimelineItemResponse] = Field(
+        default_factory=list, description="Investigation timeline."
+    )
+    prevalence: dict[str, Any] | None = Field(
+        default=None, description="Environmental prevalence if destination-attributable."
+    )
     status: str = Field(..., description="Investigation status: AVAILABLE, DEGRADED, or EMPTY.")
-    reason: str | None = Field(default=None, description="Optional explanation for DEGRADED status.")
+    reason: str | None = Field(
+        default=None, description="Optional explanation for DEGRADED status."
+    )
     truncated: bool = Field(..., description="Whether results were truncated by bounds.")
     inspected_alert_count: int = Field(..., description="Number of alerts inspected.")
     observation_note: str = Field(..., description="Provenance note for observations.")
@@ -305,9 +387,16 @@ class EvidenceRecordResponse(BaseModel):
     """Single evidence record from the telemetry evidence store."""
 
     event_id: str = Field(..., description="Unique event identifier.")
-    provenance: str = Field(..., description="Provenance label: DETECTION_SOURCE, CONTRIBUTING_EVENT, or OBSERVED_CONTEXT.")
-    detection_result_id: str | None = Field(default=None, description="UUID of the triggering DetectionResult.")
-    contributing_event_ids: list[str] = Field(default_factory=list, description="UUIDs of contributing events.")
+    provenance: str = Field(
+        ...,
+        description="Provenance label: DETECTION_SOURCE, CONTRIBUTING_EVENT, or OBSERVED_CONTEXT.",
+    )
+    detection_result_id: str | None = Field(
+        default=None, description="UUID of the triggering DetectionResult."
+    )
+    contributing_event_ids: list[str] = Field(
+        default_factory=list, description="UUIDs of contributing events."
+    )
 
 
 class EvidenceEventResponse(BaseModel):
@@ -327,10 +416,16 @@ class EvidenceEventResponse(BaseModel):
 class EvidenceSearchResponse(BaseModel):
     """Response for telemetry evidence search endpoint."""
 
-    records: list[EvidenceRecordResponse] = Field(default_factory=list, description="Evidence records matching the query.")
-    events: dict[str, EvidenceEventResponse] = Field(default_factory=dict, description="Event details keyed by event_id.")
+    records: list[EvidenceRecordResponse] = Field(
+        default_factory=list, description="Evidence records matching the query."
+    )
+    events: dict[str, EvidenceEventResponse] = Field(
+        default_factory=dict, description="Event details keyed by event_id."
+    )
     status: str = Field(..., description="Search status: 'AVAILABLE' or 'DEGRADED'.")
-    reason: str | None = Field(default=None, description="Optional explanation for DEGRADED status.")
+    reason: str | None = Field(
+        default=None, description="Optional explanation for DEGRADED status."
+    )
     truncated: bool = Field(..., description="Whether results were truncated by the limit.")
     total_count: int = Field(..., description="Total matching events in the store.")
     returned_count: int = Field(..., description="Number of records returned in this response.")
@@ -341,9 +436,15 @@ class EvidenceDetailResponse(BaseModel):
 
     event_id: str = Field(..., description="Requested event identifier.")
     status: str = Field(..., description="Evidence availability: AVAILABLE or EVICTED.")
-    reason: str | None = Field(default=None, description="Explanation when retained telemetry is unavailable.")
-    event: EvidenceEventResponse | None = Field(default=None, description="Retained telemetry event; absent when evicted.")
-    record: EvidenceRecordResponse | None = Field(default=None, description="Known provenance record, if available.")
+    reason: str | None = Field(
+        default=None, description="Explanation when retained telemetry is unavailable."
+    )
+    event: EvidenceEventResponse | None = Field(
+        default=None, description="Retained telemetry event; absent when evicted."
+    )
+    record: EvidenceRecordResponse | None = Field(
+        default=None, description="Known provenance record, if available."
+    )
 
 
 class EvidenceStatsResponse(BaseModel):
@@ -352,4 +453,6 @@ class EvidenceStatsResponse(BaseModel):
     retained_events: int = Field(..., description="Number of events currently retained.")
     max_retained_events: int = Field(..., description="Maximum capacity of the store.")
     eviction_count: int = Field(..., description="Total events evicted since startup.")
-    capacity_used_pct: float = Field(..., description="Percentage of store capacity currently used.")
+    capacity_used_pct: float = Field(
+        ..., description="Percentage of store capacity currently used."
+    )

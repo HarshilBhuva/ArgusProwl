@@ -10,6 +10,11 @@ from argusprowl.deduplication.fingerprint import AlertFingerprint, FingerprintCo
 from argusprowl.deduplication.models import DeduplicationState
 
 __all__ = [
-    "AlertDeduplicationEngine", "AlertFingerprint", "DeduplicationCache",
-    "DeduplicationResult", "DeduplicationState", "FingerprintConfig", "InMemoryDeduplicationCache",
+    "AlertDeduplicationEngine",
+    "AlertFingerprint",
+    "DeduplicationCache",
+    "DeduplicationResult",
+    "DeduplicationState",
+    "FingerprintConfig",
+    "InMemoryDeduplicationCache",
 ]

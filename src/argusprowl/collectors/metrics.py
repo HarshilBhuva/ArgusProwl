@@ -66,7 +66,18 @@ class CollectorMetrics:
 
     # Histogram bucket boundaries for collect() call durations (seconds).
     _DURATION_BUCKETS: ClassVar[list[float]] = [
-        0.0005, 0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 5.0, 10.0,
+        0.0005,
+        0.001,
+        0.005,
+        0.01,
+        0.025,
+        0.05,
+        0.1,
+        0.25,
+        0.5,
+        1.0,
+        5.0,
+        10.0,
     ]
 
     def __init__(self, collector_name: str) -> None:
@@ -217,9 +228,7 @@ class CollectorMetrics:
                 if cumulative + bucket_count >= target_count:
                     # Linear interpolation within bucket
                     fraction = (
-                        (target_count - cumulative) / bucket_count
-                        if bucket_count > 0
-                        else 0.0
+                        (target_count - cumulative) / bucket_count if bucket_count > 0 else 0.0
                     )
                     return prev_bound + fraction * (bound - prev_bound)
                 cumulative += bucket_count

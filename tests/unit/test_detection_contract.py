@@ -96,9 +96,7 @@ def test_and_composition_is_representable() -> None:
         operator=LogicOperator.AND,
         children=(
             LogicalExpression(condition=_condition()),
-            LogicalExpression(
-                condition=Condition("command_line", Operator.CONTAINS, "-enc")
-            ),
+            LogicalExpression(condition=Condition("command_line", Operator.CONTAINS, "-enc")),
         ),
     )
 

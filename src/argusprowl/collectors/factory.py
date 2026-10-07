@@ -60,9 +60,7 @@ class CollectorFactory:
             CollectorError: If *name* is already registered as a type.
         """
         if not (isinstance(cls, type) and issubclass(cls, BaseCollector)):
-            raise TypeError(
-                f"cls must be a BaseCollector subclass, got {cls!r}."
-            )
+            raise TypeError(f"cls must be a BaseCollector subclass, got {cls!r}.")
         if name in self._types:
             raise CollectorError(
                 f"Collector type '{name}' is already registered.",
@@ -81,9 +79,7 @@ class CollectorFactory:
             CollectorError: If a collector with the same name is already registered.
         """
         if not isinstance(collector, BaseCollector):
-            raise TypeError(
-                f"Expected BaseCollector instance, got {type(collector).__name__!r}."
-            )
+            raise TypeError(f"Expected BaseCollector instance, got {type(collector).__name__!r}.")
         if collector.name in self._instances:
             raise CollectorError(
                 f"Collector instance '{collector.name}' is already registered.",
@@ -109,8 +105,7 @@ class CollectorFactory:
         """
         if name not in self._types:
             raise CollectorError(
-                f"Collector type '{name}' is not registered. "
-                f"Available: {sorted(self._types)}",
+                f"Collector type '{name}' is not registered. Available: {sorted(self._types)}",
                 {"name": name},
             )
         cls, default_cfg = self._types[name]
@@ -134,8 +129,7 @@ class CollectorFactory:
         """
         if name not in self._instances:
             raise CollectorError(
-                f"No collector instance '{name}' registered. "
-                f"Available: {sorted(self._instances)}",
+                f"No collector instance '{name}' registered. Available: {sorted(self._instances)}",
                 {"name": name},
             )
         return self._instances[name]

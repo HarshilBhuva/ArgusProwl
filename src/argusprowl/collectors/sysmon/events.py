@@ -56,4 +56,10 @@ class ReplaySysmonEventSource(SysmonEventSource):
     def read(self, after_record_id: int | None, limit: int) -> Iterable[SysmonRawRecord]:
         if not self._open:
             raise SysmonSourceError("replay source is not open")
-        return tuple(record for record in self._records if record.record_id is None or after_record_id is None or record.record_id > after_record_id)[:limit]
+        return tuple(
+            record
+            for record in self._records
+            if record.record_id is None
+            or after_record_id is None
+            or record.record_id > after_record_id
+        )[:limit]

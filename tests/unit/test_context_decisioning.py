@@ -24,6 +24,7 @@ from argusprowl.models.detection_result import DetectionResult
 # Fixtures
 # ---------------------------------------------------------------------------
 
+
 @pytest.fixture
 def decision_engine() -> DecisionEngine:
     """Fresh DecisionEngine with short cooldown for test isolation."""
@@ -105,6 +106,7 @@ def _make_assessment(
 # ===========================================================================
 # SECTION 1 — Legacy behaviour (no assessment)
 # ===========================================================================
+
 
 class TestLegacyBehaviour:
     """DecisionEngine must behave identically when no assessment is provided."""
@@ -191,6 +193,7 @@ class TestLegacyBehaviour:
 # ===========================================================================
 # SECTION 2 — Contextual behaviour (assessment provided)
 # ===========================================================================
+
 
 class TestContextualBehaviour:
     """DecisionEngine uses ContextualAssessment when provided."""
@@ -375,6 +378,7 @@ class TestContextualBehaviour:
 # SECTION 3 — Critical scenarios
 # ===========================================================================
 
+
 class TestCriticalScenarios:
     """Scenarios that validate the core architectural invariants."""
 
@@ -391,7 +395,11 @@ class TestCriticalScenarios:
             description="Beaconing from 10.0.0.5",
             evidence=[
                 {"field": "src_ip", "observed": "10.0.0.5", "condition": "equals"},
-                {"field": "periodicity_score", "observed": 0.92, "condition": "greater_than_or_equal"},
+                {
+                    "field": "periodicity_score",
+                    "observed": 0.92,
+                    "condition": "greater_than_or_equal",
+                },
             ],
         )
         contradictory = (
@@ -463,9 +471,7 @@ class TestCriticalScenarios:
         assert alert.severity == Severity.CRITICAL
         assert alert.contextual_confidence == 0.95
 
-    def test_unknown_ti_no_artificial_adjustment(
-        self, decision_engine: DecisionEngine
-    ) -> None:
+    def test_unknown_ti_no_artificial_adjustment(self, decision_engine: DecisionEngine) -> None:
         """UNKNOWN TI → no artificial confidence adjustment."""
         result = DetectionResult(
             rule_id="beaconing_c2",
@@ -507,9 +513,7 @@ class TestCriticalScenarios:
         )
         # High contextual confidence → CRITICAL (fusion mapping, not detector HIGH)
         assessment_high = _make_assessment(result1, final_confidence=0.90)
-        alert_high = decision_engine.process_detection_result(
-            result1, assessment=assessment_high
-        )
+        alert_high = decision_engine.process_detection_result(result1, assessment=assessment_high)
         assert alert_high is not None
         assert alert_high.severity == Severity.CRITICAL
 
@@ -526,9 +530,7 @@ class TestCriticalScenarios:
             ],
         )
         assessment_low = _make_assessment(result2, final_confidence=0.20)
-        alert_low = decision_engine.process_detection_result(
-            result2, assessment=assessment_low
-        )
+        alert_low = decision_engine.process_detection_result(result2, assessment=assessment_low)
         assert alert_low is not None
         assert alert_low.severity == Severity.INFO
 
@@ -584,9 +586,11 @@ class TestCriticalScenarios:
             assert alert.severity == expected
             assert alert.contextual_confidence == confidence
 
+
 # ===========================================================================
 # SECTION 4 — Alert contract validation
 # ===========================================================================
+
 
 class TestAlertContract:
     """Validate the extended Alert model."""
@@ -663,7 +667,12 @@ class TestAlertContract:
             contextual_confidence=0.95,
             contextual_explanation="Rare destination with malicious TI",
             supporting_evidence=(
-                {"evidence_type": "SUPPORTING", "category": "rare_destination", "description": "Rare dest", "weight": 0.15},
+                {
+                    "evidence_type": "SUPPORTING",
+                    "category": "rare_destination",
+                    "description": "Rare dest",
+                    "weight": 0.15,
+                },
             ),
             contradictory_evidence=(),
             investigation_pivots=("Check DNS logs",),
@@ -698,7 +707,12 @@ class TestAlertContract:
             contextual_confidence=0.95,
             contextual_explanation="Rare destination with malicious TI",
             supporting_evidence=(
-                {"evidence_type": "SUPPORTING", "category": "rare_destination", "description": "Rare dest", "weight": 0.15},
+                {
+                    "evidence_type": "SUPPORTING",
+                    "category": "rare_destination",
+                    "description": "Rare dest",
+                    "weight": 0.15,
+                },
             ),
             contradictory_evidence=(),
             investigation_pivots=("Check DNS logs",),
@@ -724,6 +738,7 @@ class TestAlertContract:
 # ===========================================================================
 # SECTION 5 — Batch processing with assessment
 # ===========================================================================
+
 
 class TestBatchProcessing:
     """Verify process_batch still works (legacy, no assessment)."""

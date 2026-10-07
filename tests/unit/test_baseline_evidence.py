@@ -36,7 +36,10 @@ class TestBaselineEvidenceModels:
         assert BaselineReasonCode.VALUE_ESTABLISHED.value == "value_established"
         assert BaselineReasonCode.VALUE_COUNT_AT_THRESHOLD.value == "value_count_at_threshold"
         assert BaselineReasonCode.VALUE_COUNT_BELOW_THRESHOLD.value == "value_count_below_threshold"
-        assert BaselineReasonCode.MATURITY_INSUFFICIENT_OBSERVATIONS.value == "maturity_insufficient_observations"
+        assert (
+            BaselineReasonCode.MATURITY_INSUFFICIENT_OBSERVATIONS.value
+            == "maturity_insufficient_observations"
+        )
         assert BaselineReasonCode.MATURITY_INSUFFICIENT_AGE.value == "maturity_insufficient_age"
 
     def test_evidence_immutability(self) -> None:

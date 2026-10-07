@@ -161,7 +161,9 @@ class SuricataParser(Parser):
                 source_record_id=source_record_id,
             )
         except ValueError as exc:
-            raise ParserError(f"NormalizedEvent validation failed for Suricata event: {exc}") from exc
+            raise ParserError(
+                f"NormalizedEvent validation failed for Suricata event: {exc}"
+            ) from exc
 
     def _parse_alert(self, data: dict[str, Any], attributes: dict[str, Any]) -> None:
         alert_data = data.get("alert")
@@ -308,7 +310,13 @@ class SuricataParser(Parser):
                 return fallback.astimezone(UTC)
             try:
                 # Standardize ISO-8601 string timezone formatting if needed (+0000 -> +00:00)
-                if len(ts_str) >= 5 and (ts_str[-5] in ("+", "-")) and ts_str[-3:] != ":00" and ts_str[-2:].isdigit() and ts_str[-4:-2].isdigit():
+                if (
+                    len(ts_str) >= 5
+                    and (ts_str[-5] in ("+", "-"))
+                    and ts_str[-3:] != ":00"
+                    and ts_str[-2:].isdigit()
+                    and ts_str[-4:-2].isdigit()
+                ):
                     ts_str = ts_str[:-2] + ":" + ts_str[-2:]
                 dt = datetime.fromisoformat(ts_str)
                 return dt.astimezone(UTC)

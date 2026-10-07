@@ -36,9 +36,7 @@ class CollectorRegistry:
             CollectorError: If a collector with the same name is already registered.
         """
         if not isinstance(collector, BaseCollector):
-            raise TypeError(
-                f"Expected BaseCollector, got {type(collector).__name__!r}."
-            )
+            raise TypeError(f"Expected BaseCollector, got {type(collector).__name__!r}.")
         with self._lock:
             if collector.name in self._collectors:
                 raise CollectorError(
@@ -99,11 +97,7 @@ class CollectorRegistry:
             Dict mapping names to instances whose current state equals *state*.
         """
         with self._lock:
-            return {
-                name: c
-                for name, c in self._collectors.items()
-                if c.state == state
-            }
+            return {name: c for name, c in self._collectors.items() if c.state == state}
 
     def names(self) -> list[str]:
         """Return a sorted list of all registered collector names.

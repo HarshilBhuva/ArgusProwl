@@ -66,14 +66,18 @@ class LogicalExpression:
             if self.operator is LogicOperator.NOT and len(self.children) != 1:
                 raise ValueError("NOT expression requires exactly one child.")
             if self.operator in (LogicOperator.AND, LogicOperator.OR) and not self.children:
-                raise ValueError(f"{self.operator.value.upper()} expression requires at least one child.")
+                raise ValueError(
+                    f"{self.operator.value.upper()} expression requires at least one child."
+                )
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize the tree to plain YAML/JSON-friendly mappings."""
         if self.condition is not None:
             return {"condition": self.condition.to_dict()}
         return {
-            "operator": self.operator.value if isinstance(self.operator, LogicOperator) else str(self.operator),
+            "operator": self.operator.value
+            if isinstance(self.operator, LogicOperator)
+            else str(self.operator),
             "children": [child.to_dict() for child in self.children],
         }
 

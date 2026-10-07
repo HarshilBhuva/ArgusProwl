@@ -17,6 +17,7 @@ def create_event(timestamp, event_type, **kwargs):
         **kwargs,
     )
 
+
 def test_sequence_rearm():
     """
     Test that completion does not suppress a genuinely new sequence.
@@ -43,6 +44,7 @@ def test_sequence_rearm():
     detector.observe(e4)
     res2 = detector.detect(e4)
     assert res2.matched
+
 
 def test_overlapping_sequences():
     """

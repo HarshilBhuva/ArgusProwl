@@ -25,9 +25,7 @@ class EveFileSource(SuricataEventSource):
     def close(self) -> None:
         self._open = False
 
-    def read(
-        self, checkpoint: dict[str, int] | None, limit: int
-    ) -> Iterable[SuricataRawRecord]:
+    def read(self, checkpoint: dict[str, int] | None, limit: int) -> Iterable[SuricataRawRecord]:
         if not self._open:
             raise SuricataSourceError("Suricata EVE log source is not open")
         if not isinstance(limit, int) or isinstance(limit, bool) or limit <= 0:

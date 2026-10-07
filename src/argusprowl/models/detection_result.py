@@ -52,9 +52,7 @@ class DetectionResult:
         if not self.rule_id.strip():
             raise ValueError("DetectionResult rule_id must not be empty.")
         if not 0.0 <= self.confidence <= 1.0:
-            raise ValueError(
-                f"Confidence must be between 0.0 and 1.0, got {self.confidence}"
-            )
+            raise ValueError(f"Confidence must be between 0.0 and 1.0, got {self.confidence}")
         if self.schema_version < 1:
             raise ValueError("DetectionResult schema_version must be positive.")
         if self.version < 1:
@@ -129,8 +127,7 @@ class DetectionResult:
                 schema_version=int(data["schema_version"]),
                 version=int(data["version"]),
                 contributing_event_ids=tuple(
-                    UUID(str(event_id))
-                    for event_id in data.get("contributing_event_ids", ())
+                    UUID(str(event_id)) for event_id in data.get("contributing_event_ids", ())
                 ),
                 metadata=dict(data.get("metadata", {})),
             )

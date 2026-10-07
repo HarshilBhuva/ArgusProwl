@@ -90,8 +90,11 @@ class FeatureExtractor:
             window_start = events[0].timestamp
 
         import dataclasses
+
         valid_fields = {f.name for f in dataclasses.fields(FeatureVector)}
-        main_features = {k: v for k, v in features_dict.items() if k in valid_fields and k != "features"}
+        main_features = {
+            k: v for k, v in features_dict.items() if k in valid_fields and k != "features"
+        }
         extra_features = {k: v for k, v in features_dict.items() if k not in valid_fields}
 
         # Create and return FeatureVector

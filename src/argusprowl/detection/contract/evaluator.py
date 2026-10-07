@@ -315,6 +315,7 @@ class ConditionEvaluator:
 
         try:
             import re as regex_module
+
             return bool(regex_module.search(pattern, container))
         except re.error:
             return False

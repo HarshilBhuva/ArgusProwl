@@ -25,6 +25,7 @@ from argusprowl.models.alert import Alert
 # Fixtures
 # ---------------------------------------------------------------------------
 
+
 @pytest.fixture
 def sample_alert() -> Alert:
     """Create a minimal Alert with default lifecycle state."""
@@ -49,6 +50,7 @@ def fingerprint() -> AlertFingerprint:
 # ---------------------------------------------------------------------------
 # Enum Tests
 # ---------------------------------------------------------------------------
+
 
 class TestAlertLifecycleStateEnum:
     """Tests for the AlertLifecycleState enum."""
@@ -98,6 +100,7 @@ class TestAlertLifecycleStateEnum:
 # Default State Tests
 # ---------------------------------------------------------------------------
 
+
 class TestDefaultLifecycleState:
     """Tests for default lifecycle state on Alert."""
 
@@ -143,6 +146,7 @@ class TestDefaultLifecycleState:
 # Valid Transition Tests
 # ---------------------------------------------------------------------------
 
+
 class TestValidTransitions:
     """Tests for valid lifecycle transitions."""
 
@@ -173,6 +177,7 @@ class TestValidTransitions:
 # ---------------------------------------------------------------------------
 # Invalid Transition Tests
 # ---------------------------------------------------------------------------
+
 
 class TestInvalidTransitions:
     """Tests for invalid lifecycle transitions."""
@@ -217,6 +222,7 @@ class TestInvalidTransitions:
 # Immutability Tests
 # ---------------------------------------------------------------------------
 
+
 class TestImmutability:
     """Tests for Alert immutability during lifecycle transitions."""
 
@@ -251,6 +257,7 @@ class TestImmutability:
 # ---------------------------------------------------------------------------
 # Serialization Tests
 # ---------------------------------------------------------------------------
+
 
 class TestSerialization:
     """Tests for Alert serialization with lifecycle state."""
@@ -300,6 +307,7 @@ class TestSerialization:
 # ---------------------------------------------------------------------------
 # Backward Compatibility Tests
 # ---------------------------------------------------------------------------
+
 
 class TestBackwardCompatibility:
     """Tests for backward compatibility with legacy alerts."""
@@ -362,6 +370,7 @@ class TestBackwardCompatibility:
 # ---------------------------------------------------------------------------
 # Deduplication Invariance Tests
 # ---------------------------------------------------------------------------
+
 
 class TestDeduplicationInvariance:
     """Tests that lifecycle state does not affect fingerprint identity."""
@@ -440,6 +449,7 @@ class TestDeduplicationInvariance:
 # ---------------------------------------------------------------------------
 # Transition Function Tests
 # ---------------------------------------------------------------------------
+
 
 class TestTransitionFunction:
     """Tests for the transition_lifecycle function."""

@@ -92,6 +92,7 @@ def create_api_app(
     # Configure CORS
     if cors_origins:
         from fastapi.middleware.cors import CORSMiddleware
+
         app.add_middleware(
             CORSMiddleware,
             allow_origins=cors_origins,
@@ -105,6 +106,7 @@ def create_api_app(
 
     # Import and include routes
     from argusprowl.api.routes import operational_router, router
+
     app.include_router(router)
     app.include_router(operational_router)
 
@@ -123,7 +125,9 @@ def create_api_app(
     if os.path.exists(static_dir):
         # Mount the hashed Vite asset bundles under /assets/.
         if os.path.exists(os.path.join(static_dir, "assets")):
-            app.mount("/assets", StaticFiles(directory=os.path.join(static_dir, "assets")), name="assets")
+            app.mount(
+                "/assets", StaticFiles(directory=os.path.join(static_dir, "assets")), name="assets"
+            )
 
         # Capture *static_dir* in the closure so the route body references the
         # same resolved path used at app-creation time (needed when callers
@@ -154,7 +158,9 @@ def create_api_app(
 
     # Custom error handlers
     @app.exception_handler(RequestValidationError)
-    async def validation_exception_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+    async def validation_exception_handler(
+        request: Request, exc: RequestValidationError
+    ) -> JSONResponse:
         """Handle validation errors with structured response."""
         logger.debug("Validation error: %s", exc.errors())
         return JSONResponse(

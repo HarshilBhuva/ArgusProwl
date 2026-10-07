@@ -34,11 +34,17 @@ def behavior_service() -> EntityBehaviorService:
     base_time = datetime(2026, 9, 4, 10, 0, 0, tzinfo=UTC)
     for i in range(5):
         service.record_observation(
-            "hostname", "server01", "process_name", "python",
+            "hostname",
+            "server01",
+            "process_name",
+            "python",
             base_time + timedelta(minutes=i),
         )
         service.record_observation(
-            "hostname", "server01", "process_name", "java",
+            "hostname",
+            "server01",
+            "process_name",
+            "java",
             base_time + timedelta(minutes=i + 1),
         )
     return service
@@ -186,13 +192,9 @@ class TestConsoleBehavioralOutput:
 
         lines = output.split("\n")
         behavioral_idx = next(
-            (i for i, line in enumerate(lines) if "BEHAVIORAL CONTEXT:" in line),
-            -1
+            (i for i, line in enumerate(lines) if "BEHAVIORAL CONTEXT:" in line), -1
         )
-        evidence_idx = next(
-            (i for i, line in enumerate(lines) if "EVIDENCE:" in line),
-            -1
-        )
+        evidence_idx = next((i for i, line in enumerate(lines) if "EVIDENCE:" in line), -1)
 
         assert behavioral_idx != -1
         assert evidence_idx != -1
@@ -225,7 +227,9 @@ class TestConsoleBehavioralOutput:
         behavioral_section = "\n".join(behavioral_lines).lower()
         forbidden = ["anomaly", "deviation", "risk score", "suspicious", "threat"]
         for term in forbidden:
-            assert term not in behavioral_section, f"Found forbidden term in behavioral section: {term}"
+            assert term not in behavioral_section, (
+                f"Found forbidden term in behavioral section: {term}"
+            )
 
     def test_console_behavioral_summary_with_empty_profile(
         self,
@@ -236,18 +240,20 @@ class TestConsoleBehavioralOutput:
             description="Test description",
             severity=Severity.INFO,
             source="test_rule",
-            metadata={"behavioral_summary": {
-                "entity_type": "hostname",
-                "entity_id": "empty_host",
-                "dimension": "process_name",
-                "observation_count": 0,
-                "distinct_value_count": 0,
-                "first_seen": None,
-                "last_seen": None,
-                "maturity": "empty",
-                "top_values": [],
-                "narrative": "No observations recorded.",
-            }},
+            metadata={
+                "behavioral_summary": {
+                    "entity_type": "hostname",
+                    "entity_id": "empty_host",
+                    "dimension": "process_name",
+                    "observation_count": 0,
+                    "distinct_value_count": 0,
+                    "first_seen": None,
+                    "last_seen": None,
+                    "maturity": "empty",
+                    "top_values": [],
+                    "narrative": "No observations recorded.",
+                }
+            },
         )
 
         provider = ConsoleAlertProvider(use_colors=False, include_timestamp=False)
@@ -269,10 +275,12 @@ class TestConsoleBehavioralOutput:
             description="Test description",
             severity=Severity.INFO,
             source="test_rule",
-            metadata={"behavioral_summary": {
-                "entity_type": "hostname",
-                "entity_id": "test_host",
-            }},
+            metadata={
+                "behavioral_summary": {
+                    "entity_type": "hostname",
+                    "entity_id": "test_host",
+                }
+            },
         )
 
         provider = ConsoleAlertProvider(use_colors=False, include_timestamp=False)
@@ -445,18 +453,20 @@ class TestJsonBehavioralOutput:
             description="Test description",
             severity=Severity.INFO,
             source="test_rule",
-            metadata={"behavioral_summary": {
-                "entity_type": "hostname",
-                "entity_id": "test_host",
-                "dimension": "process_name",
-                "observation_count": 1,
-                "distinct_value_count": 1,
-                "first_seen": "2026-09-04T10:00:00+00:00",
-                "last_seen": "2026-09-04T10:00:00+00:00",
-                "maturity": "warming",
-                "top_values": [(expected_hash, 1)],
-                "narrative": f"Observed 1 time across 1 distinct value. Most frequently observed values: {expected_hash}.",
-            }},
+            metadata={
+                "behavioral_summary": {
+                    "entity_type": "hostname",
+                    "entity_id": "test_host",
+                    "dimension": "process_name",
+                    "observation_count": 1,
+                    "distinct_value_count": 1,
+                    "first_seen": "2026-09-04T10:00:00+00:00",
+                    "last_seen": "2026-09-04T10:00:00+00:00",
+                    "maturity": "warming",
+                    "top_values": [(expected_hash, 1)],
+                    "narrative": f"Observed 1 time across 1 distinct value. Most frequently observed values: {expected_hash}.",
+                }
+            },
         )
 
         json_path = tmp_path / "test_alerts.jsonl"
@@ -514,6 +524,7 @@ class TestDecisionNeutrality:
     ) -> None:
         """Alert lifecycle state is unchanged by output formatting."""
         from argusprowl.constants.lifecycle import AlertLifecycleState
+
         assert sample_alert_with_summary.lifecycle_state == AlertLifecycleState.OPEN
 
     def test_incident_unchanged_with_output(
@@ -549,7 +560,9 @@ class TestReplayLiveParity:
 
         assert live_alert is not None
         assert replay_alert is not None
-        assert live_alert.metadata.get("behavioral_summary") == replay_alert.metadata.get("behavioral_summary")
+        assert live_alert.metadata.get("behavioral_summary") == replay_alert.metadata.get(
+            "behavioral_summary"
+        )
 
 
 # ── Test: Bounded Values ──────────────────────────────────────────────────────
@@ -567,18 +580,20 @@ class TestBoundedValues:
             description="Test description",
             severity=Severity.INFO,
             source="test_rule",
-            metadata={"behavioral_summary": {
-                "entity_type": "hostname",
-                "entity_id": "test_host",
-                "dimension": "process_name",
-                "observation_count": 100,
-                "distinct_value_count": 50,
-                "first_seen": "2026-09-04T00:00:00+00:00",
-                "last_seen": "2026-09-04T10:00:00+00:00",
-                "maturity": "mature",
-                "top_values": [(f"proc_{i}", 10 - i) for i in range(20)],
-                "narrative": "Test narrative",
-            }},
+            metadata={
+                "behavioral_summary": {
+                    "entity_type": "hostname",
+                    "entity_id": "test_host",
+                    "dimension": "process_name",
+                    "observation_count": 100,
+                    "distinct_value_count": 50,
+                    "first_seen": "2026-09-04T00:00:00+00:00",
+                    "last_seen": "2026-09-04T10:00:00+00:00",
+                    "maturity": "mature",
+                    "top_values": [(f"proc_{i}", 10 - i) for i in range(20)],
+                    "narrative": "Test narrative",
+                }
+            },
         )
 
         provider = ConsoleAlertProvider(use_colors=False, include_timestamp=False)
@@ -599,18 +614,20 @@ class TestBoundedValues:
             description="Test description",
             severity=Severity.INFO,
             source="test_rule",
-            metadata={"behavioral_summary": {
-                "entity_type": "hostname",
-                "entity_id": "test_host",
-                "dimension": "process_name",
-                "observation_count": 100,
-                "distinct_value_count": 50,
-                "first_seen": "2026-09-04T00:00:00+00:00",
-                "last_seen": "2026-09-04T10:00:00+00:00",
-                "maturity": "mature",
-                "top_values": [(f"proc_{i}", 10 - i) for i in range(20)],
-                "narrative": "Test narrative",
-            }},
+            metadata={
+                "behavioral_summary": {
+                    "entity_type": "hostname",
+                    "entity_id": "test_host",
+                    "dimension": "process_name",
+                    "observation_count": 100,
+                    "distinct_value_count": 50,
+                    "first_seen": "2026-09-04T00:00:00+00:00",
+                    "last_seen": "2026-09-04T10:00:00+00:00",
+                    "maturity": "mature",
+                    "top_values": [(f"proc_{i}", 10 - i) for i in range(20)],
+                    "narrative": "Test narrative",
+                }
+            },
         )
 
         json_path = tmp_path / "test_alerts.jsonl"

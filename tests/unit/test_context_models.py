@@ -24,6 +24,7 @@ from argusprowl.models.detection_result import DetectionResult
 
 # --- ThreatIntelVerdict & EvidenceType Enums ---
 
+
 def test_threat_intel_verdict_from_string():
     """Verify verdict parsing from case-insensitive strings."""
     assert ThreatIntelVerdict.from_string("malicious") == ThreatIntelVerdict.MALICIOUS
@@ -41,6 +42,7 @@ def test_evidence_type_from_string():
 
 
 # --- EntityContext ---
+
 
 def test_entity_context_valid_construction():
     """Verify valid construction and defaults of EntityContext."""
@@ -107,6 +109,7 @@ def test_entity_context_serialization():
 
 # --- ThreatIntelReputation ---
 
+
 def test_threat_intel_reputation_valid():
     """Verify valid construction of ThreatIntelReputation."""
     rep = ThreatIntelReputation(
@@ -167,6 +170,7 @@ def test_threat_intel_reputation_serialization():
 
 # --- PrevalenceResult ---
 
+
 def test_prevalence_result_valid_and_boundaries():
     """Verify PrevalenceResult metrics validation."""
     res = PrevalenceResult(
@@ -206,6 +210,7 @@ def test_prevalence_result_serialization():
 
 
 # --- FusionEvidence ---
+
 
 def test_fusion_evidence_valid_and_boundaries():
     """Verify FusionEvidence construction and weight bounds [-1.0, 1.0]."""
@@ -304,6 +309,7 @@ def test_fusion_evidence_serialization():
 
 # --- ContextualAssessment ---
 
+
 def test_contextual_assessment_valid_construction():
     """Verify valid construction of ContextualAssessment with nested elements."""
     det_res = DetectionResult(
@@ -381,14 +387,18 @@ def test_contextual_assessment_validation():
     )
 
     # Passing contradictory evidence in supporting tuple
-    with pytest.raises(ValueError, match="supporting_evidence items must have evidence_type SUPPORTING"):
+    with pytest.raises(
+        ValueError, match="supporting_evidence items must have evidence_type SUPPORTING"
+    ):
         ContextualAssessment(
             detection_result=det_res,
             supporting_evidence=(con_ev,),
         )
 
     # Passing supporting evidence in contradictory tuple
-    with pytest.raises(ValueError, match="contradictory_evidence items must have evidence_type CONTRADICTORY"):
+    with pytest.raises(
+        ValueError, match="contradictory_evidence items must have evidence_type CONTRADICTORY"
+    ):
         ContextualAssessment(
             detection_result=det_res,
             contradictory_evidence=(sup_ev,),
@@ -460,5 +470,8 @@ def test_contextual_assessment_serialization_roundtrip():
     assert deserialized.entity_context == entity_ctx
     assert deserialized.supporting_evidence == (sup_ev,)
     assert deserialized.contradictory_evidence == (con_ev,)
-    assert deserialized.investigation_pivots == ("Decode base64 command line", "Check parent process PID 4820")
+    assert deserialized.investigation_pivots == (
+        "Decode base64 command line",
+        "Check parent process PID 4820",
+    )
     assert deserialized.created_at == assessment.created_at

@@ -72,8 +72,7 @@ class FailedConnectionsDetector(BaseDetector):
 
         # Detection logic
         matched = (
-            failed_connections >= self._min_failed_count
-            and failure_ratio >= self._min_failed_ratio
+            failed_connections >= self._min_failed_count and failure_ratio >= self._min_failed_ratio
         )
 
         if matched:
@@ -83,14 +82,14 @@ class FailedConnectionsDetector(BaseDetector):
             description = (
                 f"High failed connection rate from {feature_vector.src_ip}: "
                 f"{failed_connections} failed connections "
-                f"({failure_ratio*100:.1f}% failure rate)"
+                f"({failure_ratio * 100:.1f}% failure rate)"
             )
 
             explanation = (
                 f"High failed connection rate detected. "
                 f"Observed {failed_connections} failed connections "
-                f"({failure_ratio*100:.1f}% failure rate), exceeding thresholds of "
-                f"{self._min_failed_count} failures and {self._min_failed_ratio*100:.1f}% failure ratio."
+                f"({failure_ratio * 100:.1f}% failure rate), exceeding thresholds of "
+                f"{self._min_failed_count} failures and {self._min_failed_ratio * 100:.1f}% failure ratio."
             )
 
             evidence = [
@@ -125,8 +124,8 @@ class FailedConnectionsDetector(BaseDetector):
         explanation = (
             f"No abnormal failed connection rate detected. "
             f"Observed {failed_connections} failed connections "
-            f"({failure_ratio*100:.1f}% failure rate), below thresholds of "
-            f"{self._min_failed_count} failures and {self._min_failed_ratio*100:.1f}% failure ratio."
+            f"({failure_ratio * 100:.1f}% failure rate), below thresholds of "
+            f"{self._min_failed_count} failures and {self._min_failed_ratio * 100:.1f}% failure ratio."
         )
 
         evidence = [

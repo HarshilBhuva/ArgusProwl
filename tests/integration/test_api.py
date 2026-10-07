@@ -467,6 +467,7 @@ class TestServiceIdentity:
         # The API routes resolve from the existing container
         # rather than creating new instances
         from argusprowl.api.routes import router
+
         assert router is not None
 
 
@@ -530,6 +531,7 @@ class TestResponseModels:
     def test_health_response_model(self, sample_health_status: SystemStatus) -> None:
         """HealthResponse model serializes correctly."""
         from argusprowl.api.routes import _build_health_response
+
         response = _build_health_response(sample_health_status)
         assert isinstance(response, HealthResponse)
         assert response.status == "healthy"
@@ -538,6 +540,7 @@ class TestResponseModels:
     def test_metrics_response_model(self, sample_metrics_snapshot: MetricsSnapshot) -> None:
         """MetricsResponse model serializes correctly."""
         from argusprowl.api.routes import _build_metrics_response
+
         response = _build_metrics_response(sample_metrics_snapshot)
         assert isinstance(response, MetricsResponse)
         assert len(response.metrics) == 2
@@ -545,6 +548,7 @@ class TestResponseModels:
     def test_alert_response_model(self, sample_alert: Alert) -> None:
         """AlertResponse model serializes correctly."""
         from argusprowl.api.routes import _build_alert_response
+
         response = _build_alert_response(sample_alert)
         assert isinstance(response, AlertResponse)
         assert response.alert_id == str(sample_alert.alert_id)

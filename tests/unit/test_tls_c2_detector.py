@@ -98,7 +98,9 @@ def _detector(tmp_path: Path, extractor: _RecordingExtractor | None = None) -> T
     )
 
 
-def test_missing_model_file_initializes_without_scoring(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+def test_missing_model_file_initializes_without_scoring(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
     """A missing artifact disables scoring instead of raising at startup."""
     with caplog.at_level("WARNING"):
         detector = _detector(tmp_path)

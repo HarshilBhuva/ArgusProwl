@@ -40,7 +40,9 @@ class ThreatIntelVerdict(Enum):
             return cls[value.strip().upper()]
         except KeyError:
             valid = ", ".join(m.name for m in cls)
-            raise ValueError(f"Unknown threat intel verdict '{value}'. Valid values: {valid}") from None
+            raise ValueError(
+                f"Unknown threat intel verdict '{value}'. Valid values: {valid}"
+            ) from None
 
 
 class EvidenceType(Enum):
@@ -92,8 +94,12 @@ class EntityContext:
                     ip_address(value)
                 except ValueError as exc:
                     raise ValueError(f"EntityContext {label} must be a valid IP address.") from exc
-        if self.dst_port is not None and (not isinstance(self.dst_port, int) or not 0 <= self.dst_port <= 65535):
-            raise ValueError(f"EntityContext dst_port must be between 0 and 65535, got {self.dst_port}")
+        if self.dst_port is not None and (
+            not isinstance(self.dst_port, int) or not 0 <= self.dst_port <= 65535
+        ):
+            raise ValueError(
+                f"EntityContext dst_port must be between 0 and 65535, got {self.dst_port}"
+            )
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize EntityContext to a plain dictionary."""
@@ -141,9 +147,16 @@ class ThreatIntelReputation:
         if not isinstance(self.indicator, str) or not self.indicator.strip():
             raise ValueError("ThreatIntelReputation indicator must be a non-empty string.")
         if not isinstance(self.verdict, ThreatIntelVerdict):
-            raise ValueError(f"ThreatIntelReputation verdict must be ThreatIntelVerdict, got {type(self.verdict)}")
-        if not isinstance(self.confidence, (int, float)) or not 0.0 <= float(self.confidence) <= 1.0:
-            raise ValueError(f"ThreatIntelReputation confidence must be between 0.0 and 1.0, got {self.confidence}")
+            raise ValueError(
+                f"ThreatIntelReputation verdict must be ThreatIntelVerdict, got {type(self.verdict)}"
+            )
+        if (
+            not isinstance(self.confidence, (int, float))
+            or not 0.0 <= float(self.confidence) <= 1.0
+        ):
+            raise ValueError(
+                f"ThreatIntelReputation confidence must be between 0.0 and 1.0, got {self.confidence}"
+            )
         if not isinstance(self.categories, tuple):
             raise ValueError("ThreatIntelReputation categories must be a tuple of strings.")
         if any(not isinstance(cat, str) or not cat.strip() for cat in self.categories):
@@ -167,7 +180,9 @@ class ThreatIntelReputation:
         try:
             return cls(
                 indicator=str(data["indicator"]),
-                verdict=ThreatIntelVerdict.from_string(str(data.get("verdict", ThreatIntelVerdict.UNKNOWN.value))),
+                verdict=ThreatIntelVerdict.from_string(
+                    str(data.get("verdict", ThreatIntelVerdict.UNKNOWN.value))
+                ),
                 confidence=float(data.get("confidence", 0.0)),
                 categories=tuple(str(c) for c in data.get("categories", ())),
                 source=str(data.get("source", "")),
@@ -188,9 +203,13 @@ class PrevalenceResult:
     def __post_init__(self) -> None:
         """Validate prevalence result metrics."""
         if not isinstance(self.dest_host_count, int) or self.dest_host_count < 0:
-            raise ValueError(f"dest_host_count must be a non-negative integer, got {self.dest_host_count}")
+            raise ValueError(
+                f"dest_host_count must be a non-negative integer, got {self.dest_host_count}"
+            )
         if not isinstance(self.process_dest_count, int) or self.process_dest_count < 0:
-            raise ValueError(f"process_dest_count must be a non-negative integer, got {self.process_dest_count}")
+            raise ValueError(
+                f"process_dest_count must be a non-negative integer, got {self.process_dest_count}"
+            )
         if not isinstance(self.is_rare_destination, bool):
             raise ValueError("is_rare_destination must be a boolean.")
         if not isinstance(self.is_environment_wide, bool):
@@ -238,7 +257,9 @@ class FusionEvidence:
         if not isinstance(self.description, str) or not self.description.strip():
             raise ValueError("FusionEvidence description must be a non-empty string.")
         if not isinstance(self.weight, (int, float)) or not -1.0 <= float(self.weight) <= 1.0:
-            raise ValueError(f"FusionEvidence weight must be between -1.0 and 1.0, got {self.weight}")
+            raise ValueError(
+                f"FusionEvidence weight must be between -1.0 and 1.0, got {self.weight}"
+            )
         if not isinstance(self.metadata, dict):
             raise ValueError("FusionEvidence metadata must be a dictionary.")
 
@@ -285,11 +306,20 @@ class ContextualAssessment:
     def __post_init__(self) -> None:
         """Validate assessment attributes."""
         if not isinstance(self.detection_result, DetectionResult):
-            raise ValueError("ContextualAssessment detection_result must be a DetectionResult instance.")
-        if not isinstance(self.final_confidence, (int, float)) or not 0.0 <= float(self.final_confidence) <= 1.0:
-            raise ValueError(f"final_confidence must be between 0.0 and 1.0, got {self.final_confidence}")
+            raise ValueError(
+                "ContextualAssessment detection_result must be a DetectionResult instance."
+            )
+        if (
+            not isinstance(self.final_confidence, (int, float))
+            or not 0.0 <= float(self.final_confidence) <= 1.0
+        ):
+            raise ValueError(
+                f"final_confidence must be between 0.0 and 1.0, got {self.final_confidence}"
+            )
         if not isinstance(self.severity, Severity):
-            raise ValueError(f"severity must be a Severity enum instance, got {type(self.severity)}")
+            raise ValueError(
+                f"severity must be a Severity enum instance, got {type(self.severity)}"
+            )
         if self.entity_context is not None and not isinstance(self.entity_context, EntityContext):
             raise ValueError("entity_context must be an EntityContext instance or None.")
         if not isinstance(self.supporting_evidence, tuple):
@@ -305,12 +335,16 @@ class ContextualAssessment:
             if not isinstance(item, FusionEvidence):
                 raise ValueError("contradictory_evidence items must be FusionEvidence instances.")
             if item.evidence_type != EvidenceType.CONTRADICTORY:
-                raise ValueError("contradictory_evidence items must have evidence_type CONTRADICTORY.")
+                raise ValueError(
+                    "contradictory_evidence items must have evidence_type CONTRADICTORY."
+                )
         if not isinstance(self.explanation, str):
             raise ValueError("explanation must be a string.")
         if not isinstance(self.investigation_pivots, tuple):
             raise ValueError("investigation_pivots must be a tuple of strings.")
-        if any(not isinstance(pivot, str) or not pivot.strip() for pivot in self.investigation_pivots):
+        if any(
+            not isinstance(pivot, str) or not pivot.strip() for pivot in self.investigation_pivots
+        ):
             raise ValueError("investigation_pivots must contain non-empty strings.")
         if not isinstance(self.assessment_id, UUID):
             raise ValueError("assessment_id must be a UUID.")
@@ -349,7 +383,8 @@ class ContextualAssessment:
                     FusionEvidence.from_dict(dict(ev)) for ev in data.get("supporting_evidence", [])
                 ),
                 contradictory_evidence=tuple(
-                    FusionEvidence.from_dict(dict(ev)) for ev in data.get("contradictory_evidence", [])
+                    FusionEvidence.from_dict(dict(ev))
+                    for ev in data.get("contradictory_evidence", [])
                 ),
                 explanation=str(data.get("explanation", "")),
                 investigation_pivots=tuple(str(p) for p in data.get("investigation_pivots", [])),

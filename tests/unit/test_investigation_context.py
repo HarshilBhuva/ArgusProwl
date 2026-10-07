@@ -329,9 +329,7 @@ class TestEntityWithAlerts:
 
         service.get_investigation_context("host", "server01")
 
-        mock_alert_queue.list_by_entity.assert_called_once_with(
-            "server01:*", sort=True
-        )
+        mock_alert_queue.list_by_entity.assert_called_once_with("server01:*", sort=True)
 
 
 # ── Test: Entity with Behavior ──────────────────────────────────────────────
@@ -563,9 +561,7 @@ class TestEntityWithIncident:
 
         service.get_investigation_context("host", "server01")
 
-        mock_incident_service.get_incident_for_entity.assert_called_once_with(
-            "server01:*"
-        )
+        mock_incident_service.get_incident_for_entity.assert_called_once_with("server01:*")
 
 
 # ── Test: Entity with All Evidence ─────────────────────────────────────────
@@ -1007,8 +1003,7 @@ class TestEntityInvestigationContextModel:
     ) -> None:
         """Context fields are read-only after construction."""
         context = EntityInvestigationContext.empty(
-            "host", "server01",
-            "entity:host:server01", "server01:*"
+            "host", "server01", "entity:host:server01", "server01:*"
         )
 
         with pytest.raises(AttributeError):
@@ -1071,8 +1066,7 @@ class TestEntityInvestigationContextModel:
         assert isinstance(context.source_status, tuple)
         assert all(isinstance(item, tuple) for item in context.source_status)
         assert all(
-            isinstance(k, str) and isinstance(v, SourceStatus)
-            for k, v in context.source_status
+            isinstance(k, str) and isinstance(v, SourceStatus) for k, v in context.source_status
         )
 
     def test_source_status_enum_values(
@@ -1208,9 +1202,7 @@ class TestPartialContextBehavior:
         from argusprowl.lifecycle.queue import AlertQueueError
 
         mock_alert_queue.list_by_entity.side_effect = AlertQueueError("queue down")
-        mock_annotation_service.get_annotations_by_target.side_effect = RuntimeError(
-            "storage down"
-        )
+        mock_annotation_service.get_annotations_by_target.side_effect = RuntimeError("storage down")
         mock_incident_service.get_incident_for_entity.return_value = None
 
         service = InvestigationContextService(
@@ -1480,9 +1472,16 @@ class TestNonHostEntityTypes:
 
         alert = make_alert(host="server01")
         behavior = [{"dimension": "process_name", "top_values": [("powershell.exe", 10)]}]
-        annotations = [{"annotation_id": str(uuid4()), "target_key": "entity:host:server01",
-                       "author": "analyst", "created_at": datetime.now(UTC).isoformat(),
-                       "comment": "Test", "tombstoned": False}]
+        annotations = [
+            {
+                "annotation_id": str(uuid4()),
+                "target_key": "entity:host:server01",
+                "author": "analyst",
+                "created_at": datetime.now(UTC).isoformat(),
+                "comment": "Test",
+                "tombstoned": False,
+            }
+        ]
         incident = make_incident()
 
         mock_alert_queue.list_by_entity.return_value = [alert]

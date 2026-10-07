@@ -232,7 +232,9 @@ class TestBackwardCompatibility:
         alert = _alert(host="host1")
         assert alert.incident_id is None
 
-    def test_create_incident_with_alerts_without_incident_id(self, service: IncidentService) -> None:
+    def test_create_incident_with_alerts_without_incident_id(
+        self, service: IncidentService
+    ) -> None:
         """Test creating incident from alerts without incident_id."""
         alerts = [_alert(host="host1")]
         incident = service.create_incident(alerts)
@@ -325,7 +327,9 @@ class TestGetOrCreateIncidentForEntity:
 
         assert incident_id1 != incident_id2
 
-    def test_get_incident_for_entity_returns_none_when_missing(self, service: IncidentService) -> None:
+    def test_get_incident_for_entity_returns_none_when_missing(
+        self, service: IncidentService
+    ) -> None:
         """Test that get_incident_for_entity returns None for unknown entity."""
         entity_key = "unknown_host:*"
         result = service.get_incident_for_entity(entity_key)
@@ -365,5 +369,7 @@ class TestEvictionCleanup:
         assert len(small_service._entity_incident_map) == 2
         # Verify that the evicted incident's entity mapping is cleaned up
         # (we don't know which one was evicted, but at least one should be gone)
-        assert small_service.get_incident_for_entity(entity_key1) is None or \
-               small_service.get_incident_for_entity(entity_key2) is None
+        assert (
+            small_service.get_incident_for_entity(entity_key1) is None
+            or small_service.get_incident_for_entity(entity_key2) is None
+        )

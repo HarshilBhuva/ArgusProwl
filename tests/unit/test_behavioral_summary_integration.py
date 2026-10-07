@@ -27,11 +27,17 @@ def behavior_service() -> EntityBehaviorService:
     base_time = datetime(2026, 9, 4, 10, 0, 0, tzinfo=UTC)
     for i in range(5):
         service.record_observation(
-            "hostname", "server01", "process_name", "python",
+            "hostname",
+            "server01",
+            "process_name",
+            "python",
             base_time + timedelta(minutes=i),
         )
         service.record_observation(
-            "hostname", "server01", "process_name", "java",
+            "hostname",
+            "server01",
+            "process_name",
+            "java",
             base_time + timedelta(minutes=i + 1),
         )
     return service
@@ -119,14 +125,21 @@ class TestBehavioralSummaryIsContextOnly:
         narrative = alert.metadata["behavioral_summary"]["narrative"]
         # Must not contain any of these forbidden terms
         forbidden_terms = [
-            "anomaly", "deviation", "risk", "score", "ML", "baseline",
-            "unusual", "abnormal", "suspicious", "threat", "danger",
+            "anomaly",
+            "deviation",
+            "risk",
+            "score",
+            "ML",
+            "baseline",
+            "unusual",
+            "abnormal",
+            "suspicious",
+            "threat",
+            "danger",
         ]
         narrative_lower = narrative.lower()
         for term in forbidden_terms:
-            assert term not in narrative_lower, (
-                f"Summary narrative contains forbidden term: {term}"
-            )
+            assert term not in narrative_lower, f"Summary narrative contains forbidden term: {term}"
 
     def test_summary_no_baseline_comparison(
         self,
@@ -231,9 +244,7 @@ class TestBehavioralSummaryIsDecisionNeutral:
             description=sample_detection_result.description,
             evidence=sample_detection_result.evidence,
         )
-        alert2 = decision_engine_with_behavior.process_detection_result(
-            result2, event=sample_event
-        )
+        alert2 = decision_engine_with_behavior.process_detection_result(result2, event=sample_event)
         # Both should have same metadata structure (including summary)
         if alert1 is not None and alert2 is not None:
             assert "behavioral_summary" in alert1.metadata
@@ -251,6 +262,7 @@ class TestBehavioralSummaryIsDecisionNeutral:
         )
         assert alert is not None
         from argusprowl.constants.lifecycle import AlertLifecycleState
+
         assert alert.lifecycle_state == AlertLifecycleState.OPEN
 
     def test_incident_correlation_unchanged_with_summary(
@@ -289,9 +301,7 @@ class TestBehavioralSummaryIsDecisionNeutral:
             description=sample_detection_result.description,
             evidence=sample_detection_result.evidence,
         )
-        alert2 = decision_engine_with_behavior.process_detection_result(
-            result2, event=sample_event
-        )
+        alert2 = decision_engine_with_behavior.process_detection_result(result2, event=sample_event)
         # Should be suppressed due to cooldown
         assert alert2 is None
 
@@ -479,7 +489,10 @@ class TestReplayParity:
         base_time = datetime(2026, 9, 4, 10, 0, 0, tzinfo=UTC)
         for i in range(3):
             behavior_service.record_observation(
-                "hostname", "workstation01", "process_name", "chrome",
+                "hostname",
+                "workstation01",
+                "process_name",
+                "chrome",
                 base_time + timedelta(minutes=i),
             )
 
@@ -497,11 +510,17 @@ class TestReplayParity:
         base_time = datetime(2026, 9, 4, 10, 0, 0, tzinfo=UTC)
         for _ in range(5):
             behavior_service.record_observation(
-                "hostname", "server01", "process_name", "python",
+                "hostname",
+                "server01",
+                "process_name",
+                "python",
                 base_time,
             )
             behavior_service.record_observation(
-                "hostname", "server01", "process_name", "java",
+                "hostname",
+                "server01",
+                "process_name",
+                "java",
                 base_time + timedelta(seconds=1),
             )
 

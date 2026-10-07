@@ -174,10 +174,15 @@ class AttckInvestigationContextService:
             # Add evidence references (bounded)
             evidence = obs.get("evidence")
             if evidence:
-                if isinstance(evidence, dict) and len(entry["evidence_refs"]) < _MAX_EVIDENCE_PER_TECHNIQUE:
+                if (
+                    isinstance(evidence, dict)
+                    and len(entry["evidence_refs"]) < _MAX_EVIDENCE_PER_TECHNIQUE
+                ):
                     entry["evidence_refs"].append(evidence)
                 elif isinstance(evidence, list):
-                    for ref in evidence[: _MAX_EVIDENCE_PER_TECHNIQUE - len(entry["evidence_refs"])]:
+                    for ref in evidence[
+                        : _MAX_EVIDENCE_PER_TECHNIQUE - len(entry["evidence_refs"])
+                    ]:
                         if isinstance(ref, dict):
                             entry["evidence_refs"].append(ref)
 

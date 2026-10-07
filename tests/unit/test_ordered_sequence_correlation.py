@@ -45,13 +45,17 @@ class TestOrderedSequenceState:
 
         # Step 1: login event
         event1 = create_event(t0, event_type="login")
-        advanced, completed = state.try_advance(event1, [{"event_type": "login"}, {"event_type": "data_access"}])
+        advanced, completed = state.try_advance(
+            event1, [{"event_type": "login"}, {"event_type": "data_access"}]
+        )
         assert advanced
         assert completed is None
 
         # Step 2: data_access event completes the sequence
         event2 = create_event(t0 + timedelta(seconds=1), event_type="data_access")
-        advanced, completed = state.try_advance(event2, [{"event_type": "login"}, {"event_type": "data_access"}])
+        advanced, completed = state.try_advance(
+            event2, [{"event_type": "login"}, {"event_type": "data_access"}]
+        )
         assert advanced
         assert completed is not None
         assert len(completed.steps) == 2
@@ -67,13 +71,17 @@ class TestOrderedSequenceState:
 
         # Step 1: login event starts sequence 1
         event1 = create_event(t0, event_type="login")
-        advanced, completed = state.try_advance(event1, [{"event_type": "login"}, {"event_type": "login"}])
+        advanced, completed = state.try_advance(
+            event1, [{"event_type": "login"}, {"event_type": "login"}]
+        )
         assert advanced
         assert completed is None
 
         # Step 2: login event completes sequence 1 AND starts sequence 2
         event2 = create_event(t0 + timedelta(seconds=1), event_type="login")
-        advanced, completed = state.try_advance(event2, [{"event_type": "login"}, {"event_type": "login"}])
+        advanced, completed = state.try_advance(
+            event2, [{"event_type": "login"}, {"event_type": "login"}]
+        )
         assert advanced
         assert completed is not None
         assert len(completed.steps) == 2
@@ -85,7 +93,9 @@ class TestOrderedSequenceState:
 
         # Step 3: login event completes sequence 2 AND starts sequence 3
         event3 = create_event(t0 + timedelta(seconds=2), event_type="login")
-        advanced, completed = state.try_advance(event3, [{"event_type": "login"}, {"event_type": "login"}])
+        advanced, completed = state.try_advance(
+            event3, [{"event_type": "login"}, {"event_type": "login"}]
+        )
         assert advanced
         assert completed is not None
         assert len(completed.steps) == 2
@@ -103,11 +113,17 @@ class TestOrderedSequenceState:
 
         # Start sequence 1
         event1 = create_event(t0, event_type="login")
-        state.try_advance(event1, [{"event_type": "login"}, {"event_type": "login"}, {"event_type": "data_access"}])
+        state.try_advance(
+            event1,
+            [{"event_type": "login"}, {"event_type": "login"}, {"event_type": "data_access"}],
+        )
 
         # Start sequence 2 and advance sequence 1
         event2 = create_event(t0 + timedelta(seconds=1), event_type="login")
-        state.try_advance(event2, [{"event_type": "login"}, {"event_type": "login"}, {"event_type": "data_access"}])
+        state.try_advance(
+            event2,
+            [{"event_type": "login"}, {"event_type": "login"}, {"event_type": "data_access"}],
+        )
 
         # Now we have two sequences:
         # Seq 1 is at step 2 (waiting for data_access)
@@ -115,7 +131,10 @@ class TestOrderedSequenceState:
 
         # Start sequence 3 and advance sequence 2
         event3 = create_event(t0 + timedelta(seconds=2), event_type="login")
-        state.try_advance(event3, [{"event_type": "login"}, {"event_type": "login"}, {"event_type": "data_access"}])
+        state.try_advance(
+            event3,
+            [{"event_type": "login"}, {"event_type": "login"}, {"event_type": "data_access"}],
+        )
 
         # Now we have three sequences:
         # Seq 1 is at step 2 (waiting for data_access)
@@ -124,7 +143,10 @@ class TestOrderedSequenceState:
 
         # This single event should complete BOTH Seq 1 and Seq 2
         event4 = create_event(t0 + timedelta(seconds=3), event_type="data_access")
-        advanced, completed = state.try_advance(event4, [{"event_type": "login"}, {"event_type": "login"}, {"event_type": "data_access"}])
+        advanced, completed = state.try_advance(
+            event4,
+            [{"event_type": "login"}, {"event_type": "login"}, {"event_type": "data_access"}],
+        )
 
         assert advanced
         assert completed is not None
@@ -143,13 +165,17 @@ class TestOrderedSequenceState:
 
         # Step 1: data_access event (wrong order)
         event1 = create_event(t0, event_type="data_access")
-        advanced, completed = state.try_advance(event1, [{"event_type": "login"}, {"event_type": "data_access"}])
+        advanced, completed = state.try_advance(
+            event1, [{"event_type": "login"}, {"event_type": "data_access"}]
+        )
         # Should start a new sequence that can't advance
         assert not advanced  # Doesn't match step 0
 
         # Step 2: login event (but we're still waiting for step 0)
         event2 = create_event(t0 + timedelta(seconds=1), event_type="login")
-        advanced, completed = state.try_advance(event2, [{"event_type": "login"}, {"event_type": "data_access"}])
+        advanced, completed = state.try_advance(
+            event2, [{"event_type": "login"}, {"event_type": "data_access"}]
+        )
         assert advanced  # Matches step 0, starts new sequence
         assert completed is None
 
@@ -164,19 +190,28 @@ class TestOrderedSequenceState:
 
         # Step 1
         event1 = create_event(t0, event_type="scan")
-        advanced, completed = state.try_advance(event1, [{"event_type": "scan"}, {"event_type": "exploit"}, {"event_type": "data_access"}])
+        advanced, completed = state.try_advance(
+            event1,
+            [{"event_type": "scan"}, {"event_type": "exploit"}, {"event_type": "data_access"}],
+        )
         assert advanced
         assert completed is None
 
         # Step 2
         event2 = create_event(t0 + timedelta(seconds=1), event_type="exploit")
-        advanced, completed = state.try_advance(event2, [{"event_type": "scan"}, {"event_type": "exploit"}, {"event_type": "data_access"}])
+        advanced, completed = state.try_advance(
+            event2,
+            [{"event_type": "scan"}, {"event_type": "exploit"}, {"event_type": "data_access"}],
+        )
         assert advanced
         assert completed is None
 
         # Step 3 completes
         event3 = create_event(t0 + timedelta(seconds=2), event_type="data_access")
-        advanced, completed = state.try_advance(event3, [{"event_type": "scan"}, {"event_type": "exploit"}, {"event_type": "data_access"}])
+        advanced, completed = state.try_advance(
+            event3,
+            [{"event_type": "scan"}, {"event_type": "exploit"}, {"event_type": "data_access"}],
+        )
         assert advanced
         assert completed is not None
         assert len(completed.steps) == 3
@@ -192,14 +227,18 @@ class TestOrderedSequenceState:
 
         # Step 1
         event1 = create_event(t0, event_type="login")
-        advanced, completed = state.try_advance(event1, [{"event_type": "login"}, {"event_type": "data_access"}])
+        advanced, completed = state.try_advance(
+            event1, [{"event_type": "login"}, {"event_type": "data_access"}]
+        )
         assert advanced
         assert completed is None
 
         # Step 2 comes 6 minutes later - outside window
         # The sequence expires, but this event starts a new one
         event2 = create_event(t0 + timedelta(minutes=6), event_type="data_access")
-        advanced, completed = state.try_advance(event2, [{"event_type": "login"}, {"event_type": "data_access"}])
+        advanced, completed = state.try_advance(
+            event2, [{"event_type": "login"}, {"event_type": "data_access"}]
+        )
         # Does NOT match step 0 (data_access != login), so no new sequence started
         # and the old sequence expired
         assert not advanced
@@ -233,8 +272,12 @@ class TestOrderedSequenceState:
         # Group 2: Complete sequence
         event2 = create_event(t0, src_ip="192.168.1.2", event_type="login")
         state2.try_advance(event2, [{"event_type": "login"}, {"event_type": "data_access"}])
-        event3 = create_event(t0 + timedelta(seconds=1), src_ip="192.168.1.2", event_type="data_access")
-        _advanced, completed = state2.try_advance(event3, [{"event_type": "login"}, {"event_type": "data_access"}])
+        event3 = create_event(
+            t0 + timedelta(seconds=1), src_ip="192.168.1.2", event_type="data_access"
+        )
+        _advanced, completed = state2.try_advance(
+            event3, [{"event_type": "login"}, {"event_type": "data_access"}]
+        )
 
         assert completed is not None
         assert len(completed.steps) == 2
@@ -276,11 +319,20 @@ class TestOrderedSequenceState:
         t0 = datetime.now(UTC)
 
         event1 = create_event(t0, event_type="scan")
-        state.try_advance(event1, [{"event_type": "scan"}, {"event_type": "exploit"}, {"event_type": "data_access"}])
+        state.try_advance(
+            event1,
+            [{"event_type": "scan"}, {"event_type": "exploit"}, {"event_type": "data_access"}],
+        )
         event2 = create_event(t0 + timedelta(seconds=1), event_type="exploit")
-        state.try_advance(event2, [{"event_type": "scan"}, {"event_type": "exploit"}, {"event_type": "data_access"}])
+        state.try_advance(
+            event2,
+            [{"event_type": "scan"}, {"event_type": "exploit"}, {"event_type": "data_access"}],
+        )
         event3 = create_event(t0 + timedelta(seconds=2), event_type="data_access")
-        state.try_advance(event3, [{"event_type": "scan"}, {"event_type": "exploit"}, {"event_type": "data_access"}])
+        state.try_advance(
+            event3,
+            [{"event_type": "scan"}, {"event_type": "exploit"}, {"event_type": "data_access"}],
+        )
 
         was_triggered, completed = state.check_and_clear_trigger(event3)
         assert was_triggered
@@ -390,7 +442,9 @@ class TestOrderedSequenceDetector:
 
         # Group 2: completes sequence
         detector.observe(create_event(t0, src_ip="192.168.1.2", event_type="login"))
-        event2 = create_event(t0 + timedelta(seconds=1), src_ip="192.168.1.2", event_type="data_access")
+        event2 = create_event(
+            t0 + timedelta(seconds=1), src_ip="192.168.1.2", event_type="data_access"
+        )
         detector.observe(event2)
 
         # Group 2 should trigger
@@ -398,7 +452,9 @@ class TestOrderedSequenceDetector:
         assert res.matched
 
         # Group 1 should NOT trigger even when we send data_access
-        event3 = create_event(t0 + timedelta(seconds=2), src_ip="192.168.1.1", event_type="data_access")
+        event3 = create_event(
+            t0 + timedelta(seconds=2), src_ip="192.168.1.1", event_type="data_access"
+        )
         detector.observe(event3)
         res = detector.detect(event3)
         assert res.matched  # This starts a new sequence for group 1!
@@ -413,11 +469,20 @@ class TestOrderedSequenceDetector:
         t0 = datetime.now(UTC)
 
         # Different src_ip, same hostname - different groups
-        detector.observe(create_event(t0, src_ip="192.168.1.1", hostname="host1", event_type="login"))
-        detector.observe(create_event(t0, src_ip="192.168.1.2", hostname="host1", event_type="login"))
+        detector.observe(
+            create_event(t0, src_ip="192.168.1.1", hostname="host1", event_type="login")
+        )
+        detector.observe(
+            create_event(t0, src_ip="192.168.1.2", hostname="host1", event_type="login")
+        )
 
         # Complete for group 2
-        event2 = create_event(t0 + timedelta(seconds=1), src_ip="192.168.1.2", hostname="host1", event_type="data_access")
+        event2 = create_event(
+            t0 + timedelta(seconds=1),
+            src_ip="192.168.1.2",
+            hostname="host1",
+            event_type="data_access",
+        )
         detector.observe(event2)
 
         res = detector.detect(event2)
@@ -576,7 +641,9 @@ class TestOrderedSequenceDetector:
         # Create 5 different groups
         for i in range(5):
             detector.observe(create_event(t0, src_ip=f"192.168.1.{i}", event_type="login"))
-            event = create_event(t0 + timedelta(seconds=1), src_ip=f"192.168.1.{i}", event_type="data_access")
+            event = create_event(
+                t0 + timedelta(seconds=1), src_ip=f"192.168.1.{i}", event_type="data_access"
+            )
             detector.observe(event)
 
         # State should be limited to max_keys
@@ -611,7 +678,7 @@ parameters:
         - src_ip
       timespan: 5m
 """
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.yaml', delete=False) as f:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".yaml", delete=False) as f:
             f.write(rule_yaml)
             temp_path = f.name
 
@@ -648,7 +715,7 @@ parameters:
         - src_ip
       timespan: 5m
 """
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.yaml', delete=False) as f:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".yaml", delete=False) as f:
             f.write(rule_yaml)
             temp_path = f.name
 
@@ -682,7 +749,7 @@ parameters:
         - src_ip
       timespan: 5m
 """
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.yaml', delete=False) as f:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".yaml", delete=False) as f:
             f.write(rule_yaml)
             temp_path = f.name
 
@@ -717,7 +784,7 @@ parameters:
         - src_ip
       timespan: invalid
 """
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.yaml', delete=False) as f:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".yaml", delete=False) as f:
             f.write(rule_yaml)
             temp_path = f.name
 
@@ -752,7 +819,7 @@ parameters:
         - invalid_field
       timespan: 5m
 """
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.yaml', delete=False) as f:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".yaml", delete=False) as f:
             f.write(rule_yaml)
             temp_path = f.name
 
@@ -787,7 +854,7 @@ parameters:
         - src_ip
       timespan: 5m
 """
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.yaml', delete=False) as f:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".yaml", delete=False) as f:
             f.write(rule_yaml)
             temp_path = f.name
 
@@ -814,20 +881,39 @@ class TestOrderedSequenceReplay:
         # Create events for a 3-step sequence
         events = [
             create_event(timestamp=base_time, src_ip="10.0.0.1", event_type="scan"),
-            create_event(timestamp=base_time + timedelta(seconds=1), src_ip="10.0.0.1", event_type="exploit"),
-            create_event(timestamp=base_time + timedelta(seconds=2), src_ip="10.0.0.1", event_type="data_access"),
+            create_event(
+                timestamp=base_time + timedelta(seconds=1), src_ip="10.0.0.1", event_type="exploit"
+            ),
+            create_event(
+                timestamp=base_time + timedelta(seconds=2),
+                src_ip="10.0.0.1",
+                event_type="data_access",
+            ),
         ]
 
         # Add a second sequence for same IP after window expires
-        events.extend([
-            create_event(timestamp=base_time + timedelta(minutes=6), src_ip="10.0.0.1", event_type="scan"),
-            create_event(timestamp=base_time + timedelta(minutes=6, seconds=1), src_ip="10.0.0.1", event_type="exploit"),
-            create_event(timestamp=base_time + timedelta(minutes=6, seconds=2), src_ip="10.0.0.1", event_type="data_access"),
-        ])
+        events.extend(
+            [
+                create_event(
+                    timestamp=base_time + timedelta(minutes=6), src_ip="10.0.0.1", event_type="scan"
+                ),
+                create_event(
+                    timestamp=base_time + timedelta(minutes=6, seconds=1),
+                    src_ip="10.0.0.1",
+                    event_type="exploit",
+                ),
+                create_event(
+                    timestamp=base_time + timedelta(minutes=6, seconds=2),
+                    src_ip="10.0.0.1",
+                    event_type="data_access",
+                ),
+            ]
+        )
 
         class MockReplayReader:
             def __init__(self, log_path):
                 self._log_path = log_path
+
             def read_events(self):
                 yield from events
 

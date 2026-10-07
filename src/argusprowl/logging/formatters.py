@@ -18,11 +18,11 @@ class ColoredConsoleFormatter(logging.Formatter):
 
     RESET: str = "\033[0m"
     COLORS: ClassVar[dict[int, str]] = {
-        logging.DEBUG: "\033[36m",     # Cyan
-        logging.INFO: "\033[32m",      # Green
-        logging.WARNING: "\033[33m",   # Yellow
-        logging.ERROR: "\033[31m",     # Red
-        logging.CRITICAL: "\033[35;1m", # Magenta Bold
+        logging.DEBUG: "\033[36m",  # Cyan
+        logging.INFO: "\033[32m",  # Green
+        logging.WARNING: "\033[33m",  # Yellow
+        logging.ERROR: "\033[31m",  # Red
+        logging.CRITICAL: "\033[35;1m",  # Magenta Bold
     }
 
     def __init__(self, fmt: str | None = None, datefmt: str | None = None) -> None:

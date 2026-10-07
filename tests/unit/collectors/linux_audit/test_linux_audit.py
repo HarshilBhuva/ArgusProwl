@@ -39,7 +39,8 @@ def test_parser_maps_supported_audit_types(record_type: str) -> None:
         _record(record_type, serial=15, fields='acct="alice" exe="/usr/bin/id" addr=10.1.2.3')
     )
     assert (
-        event.source_type == SourceType.LINUX_AUDIT and event.attributes["audit_record_type"] == record_type
+        event.source_type == SourceType.LINUX_AUDIT
+        and event.attributes["audit_record_type"] == record_type
     )
     assert event.source_record_id == "15"
     assert event.username == "alice" and event.process_name == "/usr/bin/id"
@@ -79,7 +80,9 @@ def test_grouping_reconstructs_execve_and_is_bounded() -> None:
     assert not assembler.add("10", "SYSCALL", syscall, 0)
     assert not assembler.add("10", "EXECVE", execve, 0)
     event = parser.parse_group(assembler.flush()[0])
-    assert event.event_type == EventType.PROCESS_EXECUTION and event.command_line == "python --version"
+    assert (
+        event.event_type == EventType.PROCESS_EXECUTION and event.command_line == "python --version"
+    )
     assert event.source_record_id == "10"
     assert event.attributes["execve_arguments"] == {"0": "python", "1": "--version"}
     assert assembler.add("11", "SYSCALL", syscall, 0) == []
@@ -109,13 +112,19 @@ def test_username_vs_uid_semantics() -> None:
     parser = LinuxAuditParser()
     # Test D: Record with acct="alice", auid=1000, uid=0 -> username == "alice"
     event_with_acct = parser.parse(
-        _record("USER_LOGIN", fields='acct="alice" auid=1000 uid=0 euid=0 suid=0 fsuid=0 gid=100 egid=100 ses=5')
+        _record(
+            "USER_LOGIN",
+            fields='acct="alice" auid=1000 uid=0 euid=0 suid=0 fsuid=0 gid=100 egid=100 ses=5',
+        )
     )
     assert event_with_acct.username == "alice"
 
     # Test E: Record with auid=1000, uid=0 but no textual username -> username is None
     event_numeric_only = parser.parse(
-        _record("SYSCALL", fields='syscall=execve auid=1000 uid=0 euid=0 suid=0 fsuid=0 gid=100 egid=100 ses=5')
+        _record(
+            "SYSCALL",
+            fields="syscall=execve auid=1000 uid=0 euid=0 suid=0 fsuid=0 gid=100 egid=100 ses=5",
+        )
     )
     assert event_numeric_only.username is None
 

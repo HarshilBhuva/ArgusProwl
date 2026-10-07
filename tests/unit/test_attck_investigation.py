@@ -167,9 +167,7 @@ class TestBasicAggregation:
         attck_service: AttckInvestigationContextService,
     ) -> None:
         """One DIRECT technique is aggregated correctly."""
-        alert = make_alert(
-            observations=[make_observation(mapping_type="DIRECT")]
-        )
+        alert = make_alert(observations=[make_observation(mapping_type="DIRECT")])
         summaries = attck_service.aggregate((alert,))
 
         assert len(summaries) == 1
@@ -201,14 +199,8 @@ class TestBasicAggregation:
         attck_service: AttckInvestigationContextService,
     ) -> None:
         """Multiple alerts producing the same technique are merged."""
-        alert1 = make_alert(
-            alert_id="alert-1",
-            observations=[make_observation("T1046", "DIRECT")]
-        )
-        alert2 = make_alert(
-            alert_id="alert-2",
-            observations=[make_observation("T1046", "DIRECT")]
-        )
+        alert1 = make_alert(alert_id="alert-1", observations=[make_observation("T1046", "DIRECT")])
+        alert2 = make_alert(alert_id="alert-2", observations=[make_observation("T1046", "DIRECT")])
         summaries = attck_service.aggregate((alert1, alert2))
 
         assert len(summaries) == 1
@@ -247,12 +239,8 @@ class TestProvenance:
         attck_service: AttckInvestigationContextService,
     ) -> None:
         """Source alert IDs are preserved in technique summary."""
-        alert1 = make_alert(
-            observations=[make_observation("T1046", "DIRECT")]
-        )
-        alert2 = make_alert(
-            observations=[make_observation("T1046", "DIRECT")]
-        )
+        alert1 = make_alert(observations=[make_observation("T1046", "DIRECT")])
+        alert2 = make_alert(observations=[make_observation("T1046", "DIRECT")])
         summaries = attck_service.aggregate((alert1, alert2))
 
         assert len(summaries) == 1
@@ -267,9 +255,7 @@ class TestProvenance:
     ) -> None:
         """Evidence references are preserved in technique summary."""
         evidence = {"field": "destination", "observed": "203.0.113.50"}
-        alert = make_alert(
-            observations=[make_observation("T1046", "DIRECT", evidence=evidence)]
-        )
+        alert = make_alert(observations=[make_observation("T1046", "DIRECT", evidence=evidence)])
         summaries = attck_service.aggregate((alert,))
 
         assert len(summaries) == 1
@@ -282,10 +268,7 @@ class TestProvenance:
     ) -> None:
         """Source alert lists are bounded."""
         alerts = [
-            make_alert(
-                alert_id=f"alert-{i}",
-                observations=[make_observation("T1046", "DIRECT")]
-            )
+            make_alert(alert_id=f"alert-{i}", observations=[make_observation("T1046", "DIRECT")])
             for i in range(20)
         ]
         summaries = attck_service.aggregate(tuple(alerts))
@@ -298,10 +281,7 @@ class TestProvenance:
         attck_service: AttckInvestigationContextService,
     ) -> None:
         """Evidence lists are bounded."""
-        evidence_list = [
-            {"field": f"field-{i}", "observed": f"value-{i}"}
-            for i in range(20)
-        ]
+        evidence_list = [{"field": f"field-{i}", "observed": f"value-{i}"} for i in range(20)]
         alert = make_alert(
             observations=[make_observation("T1046", "DIRECT", evidence=evidence_list)]
         )
@@ -322,9 +302,7 @@ class TestMappingSemantics:
         attck_service: AttckInvestigationContextService,
     ) -> None:
         """DIRECT mapping appears as observed technique."""
-        alert = make_alert(
-            observations=[make_observation("T1046", "DIRECT")]
-        )
+        alert = make_alert(observations=[make_observation("T1046", "DIRECT")])
         summaries = attck_service.aggregate((alert,))
 
         assert len(summaries) == 1
@@ -337,9 +315,7 @@ class TestMappingSemantics:
         attck_service: AttckInvestigationContextService,
     ) -> None:
         """SUPPORTED mapping appears as supporting evidence."""
-        alert = make_alert(
-            observations=[make_observation("T1046", "SUPPORTED")]
-        )
+        alert = make_alert(observations=[make_observation("T1046", "SUPPORTED")])
         summaries = attck_service.aggregate((alert,))
 
         assert len(summaries) == 1
@@ -352,9 +328,7 @@ class TestMappingSemantics:
         attck_service: AttckInvestigationContextService,
     ) -> None:
         """CONTEXTUAL mapping remains contextual."""
-        alert = make_alert(
-            observations=[make_observation("T1046", "CONTEXTUAL")]
-        )
+        alert = make_alert(observations=[make_observation("T1046", "CONTEXTUAL")])
         summaries = attck_service.aggregate((alert,))
 
         assert len(summaries) == 1
@@ -367,9 +341,7 @@ class TestMappingSemantics:
         attck_service: AttckInvestigationContextService,
     ) -> None:
         """NONE mapping produces no assertion."""
-        alert = make_alert(
-            observations=[make_observation("T1046", "NONE")]
-        )
+        alert = make_alert(observations=[make_observation("T1046", "NONE")])
         summaries = attck_service.aggregate((alert,))
 
         assert len(summaries) == 0
@@ -387,10 +359,7 @@ class TestInvestigationContextIntegration:
         mock_alert_queue: MagicMock,
     ) -> None:
         """ATT&CK enrichment appears in investigation context."""
-        alert = make_alert(
-            host="server01",
-            observations=[make_observation("T1046", "DIRECT")]
-        )
+        alert = make_alert(host="server01", observations=[make_observation("T1046", "DIRECT")])
         mock_alert_queue.list_by_entity.return_value = [alert]
 
         context = investigation_service.get_investigation_context("host", "server01")
@@ -419,10 +388,7 @@ class TestInvestigationContextIntegration:
         mock_alert_queue: MagicMock,
     ) -> None:
         """Malformed observation is skipped safely."""
-        alert = make_alert(
-            host="server01",
-            observations=["malformed", None, {"invalid": True}]
-        )
+        alert = make_alert(host="server01", observations=["malformed", None, {"invalid": True}])
         mock_alert_queue.list_by_entity.return_value = [alert]
 
         context = investigation_service.get_investigation_context("host", "server01")
@@ -436,10 +402,7 @@ class TestInvestigationContextIntegration:
         mock_alert_queue: MagicMock,
     ) -> None:
         """Existing investigation status remains correct."""
-        alert = make_alert(
-            host="server01",
-            observations=[make_observation("T1046", "DIRECT")]
-        )
+        alert = make_alert(host="server01", observations=[make_observation("T1046", "DIRECT")])
         mock_alert_queue.list_by_entity.return_value = [alert]
 
         context = investigation_service.get_investigation_context("host", "server01")
@@ -539,12 +502,8 @@ class TestIncidentIntegration:
         attck_service: AttckInvestigationContextService,
     ) -> None:
         """Alert A v14.0 and Alert B v15.0 both remain represented."""
-        alert_a = make_alert(
-            observations=[make_observation("T1046", "DIRECT", version="14.0")]
-        )
-        alert_b = make_alert(
-            observations=[make_observation("T1046", "DIRECT", version="15.0")]
-        )
+        alert_a = make_alert(observations=[make_observation("T1046", "DIRECT", version="14.0")])
+        alert_b = make_alert(observations=[make_observation("T1046", "DIRECT", version="15.0")])
         summaries = attck_service.aggregate((alert_a, alert_b))
 
         assert len(summaries) == 2
@@ -567,12 +526,8 @@ class TestIncidentIntegration:
         attck_service: AttckInvestigationContextService,
     ) -> None:
         """Same technique/mapping/version still merges into one summary."""
-        alert1 = make_alert(
-            observations=[make_observation("T1046", "DIRECT", version="14.0")]
-        )
-        alert2 = make_alert(
-            observations=[make_observation("T1046", "DIRECT", version="14.0")]
-        )
+        alert1 = make_alert(observations=[make_observation("T1046", "DIRECT", version="14.0")])
+        alert2 = make_alert(observations=[make_observation("T1046", "DIRECT", version="14.0")])
         summaries = attck_service.aggregate((alert1, alert2))
 
         assert len(summaries) == 1
@@ -615,9 +570,7 @@ class TestVersionHandling:
         attck_service: AttckInvestigationContextService,
     ) -> None:
         """Observation version is preserved."""
-        alert = make_alert(
-            observations=[make_observation("T1046", "DIRECT", version="13.0")]
-        )
+        alert = make_alert(observations=[make_observation("T1046", "DIRECT", version="13.0")])
         summaries = attck_service.aggregate((alert,))
 
         assert len(summaries) == 1
@@ -628,12 +581,8 @@ class TestVersionHandling:
         attck_service: AttckInvestigationContextService,
     ) -> None:
         """Multiple versions remain separate; neither is silently discarded."""
-        alert1 = make_alert(
-            observations=[make_observation("T1046", "DIRECT", version="13.0")]
-        )
-        alert2 = make_alert(
-            observations=[make_observation("T1046", "DIRECT", version="14.0")]
-        )
+        alert1 = make_alert(observations=[make_observation("T1046", "DIRECT", version="13.0")])
+        alert2 = make_alert(observations=[make_observation("T1046", "DIRECT", version="14.0")])
         summaries = attck_service.aggregate((alert1, alert2))
 
         versions = {s.version for s in summaries}
@@ -651,9 +600,7 @@ class TestIsolation:
         attck_service: AttckInvestigationContextService,
     ) -> None:
         """Investigation does not mutate alerts."""
-        alert = make_alert(
-            observations=[make_observation("T1046", "DIRECT")]
-        )
+        alert = make_alert(observations=[make_observation("T1046", "DIRECT")])
         original_metadata = dict(alert.metadata)
 
         attck_service.aggregate((alert,))
@@ -667,9 +614,7 @@ class TestIsolation:
         """Investigation does not trigger detection."""
         # This is implicitly tested by the fact that we only read from
         # alert.metadata, not from any detection pipeline
-        alert = make_alert(
-            observations=[make_observation("T1046", "DIRECT")]
-        )
+        alert = make_alert(observations=[make_observation("T1046", "DIRECT")])
         summaries = attck_service.aggregate((alert,))
 
         assert len(summaries) == 1
@@ -680,9 +625,7 @@ class TestIsolation:
     ) -> None:
         """Investigation does not invoke DecisionEngine."""
         # This is implicitly tested by the read-only nature of the service
-        alert = make_alert(
-            observations=[make_observation("T1046", "DIRECT")]
-        )
+        alert = make_alert(observations=[make_observation("T1046", "DIRECT")])
         summaries = attck_service.aggregate((alert,))
 
         assert len(summaries) == 1
@@ -694,9 +637,7 @@ class TestIsolation:
         """Investigation does not perform ATT&CK network access."""
         # This is implicitly tested by the fact that we only read from
         # alert.metadata, not from any network service
-        alert = make_alert(
-            observations=[make_observation("T1046", "DIRECT")]
-        )
+        alert = make_alert(observations=[make_observation("T1046", "DIRECT")])
         summaries = attck_service.aggregate((alert,))
 
         assert len(summaries) == 1
@@ -714,10 +655,7 @@ class TestBounds:
     ) -> None:
         """Technique count is bounded."""
         alerts = [
-            make_alert(
-                observations=[make_observation(f"T{i:04d}", "DIRECT")]
-            )
-            for i in range(200)
+            make_alert(observations=[make_observation(f"T{i:04d}", "DIRECT")]) for i in range(200)
         ]
         summaries = attck_service.aggregate(tuple(alerts))
 
@@ -729,10 +667,7 @@ class TestBounds:
     ) -> None:
         """Source alert count is bounded."""
         alerts = [
-            make_alert(
-                alert_id=f"alert-{i}",
-                observations=[make_observation("T1046", "DIRECT")]
-            )
+            make_alert(alert_id=f"alert-{i}", observations=[make_observation("T1046", "DIRECT")])
             for i in range(20)
         ]
         summaries = attck_service.aggregate(tuple(alerts))
@@ -745,10 +680,7 @@ class TestBounds:
         attck_service: AttckInvestigationContextService,
     ) -> None:
         """Evidence count is bounded."""
-        evidence_list = [
-            {"field": f"field-{i}", "observed": f"value-{i}"}
-            for i in range(20)
-        ]
+        evidence_list = [{"field": f"field-{i}", "observed": f"value-{i}"} for i in range(20)]
         alert = make_alert(
             observations=[make_observation("T1046", "DIRECT", evidence=evidence_list)]
         )
@@ -762,10 +694,7 @@ class TestBounds:
         attck_service: AttckInvestigationContextService,
     ) -> None:
         """Malformed metadata cannot create unbounded processing."""
-        alerts = [
-            make_alert(observations=["malformed"] * 1000)
-            for _ in range(100)
-        ]
+        alerts = [make_alert(observations=["malformed"] * 1000) for _ in range(100)]
         summaries = attck_service.aggregate(tuple(alerts))
 
         # Should not crash and should return empty or bounded results

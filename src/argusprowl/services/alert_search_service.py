@@ -35,7 +35,9 @@ _MAX_ATTCK_OBSERVATIONS = 256
 _MAX_ATTCK_FILTER_VALUE_LENGTH = 128
 _MAX_ATTCK_FILTER_VALUES = 32
 _MAX_ATTCK_STRING_LENGTH = 512
-_OBSERVABLE_MAPPING_TYPES = frozenset({MappingType.DIRECT, MappingType.SUPPORTED, MappingType.CONTEXTUAL})
+_OBSERVABLE_MAPPING_TYPES = frozenset(
+    {MappingType.DIRECT, MappingType.SUPPORTED, MappingType.CONTEXTUAL}
+)
 logger = logging.getLogger(__name__)
 
 
@@ -68,7 +70,12 @@ class AlertSearchService:
     -> queue authoritative -> conflict detection -> deterministic sort -> limit.
     """
 
-    def __init__(self, alert_queue: AlertQueue | None, alert_persistence: AlertPersistence | None, entity_correlation_service: EntityCorrelationService) -> None:
+    def __init__(
+        self,
+        alert_queue: AlertQueue | None,
+        alert_persistence: AlertPersistence | None,
+        entity_correlation_service: EntityCorrelationService,
+    ) -> None:
         self._queue = alert_queue
         self._persistence = alert_persistence
         self._ecs = entity_correlation_service
@@ -154,10 +161,14 @@ class AlertSearchService:
         )
 
         sorted_alerts = sort_alerts(filtered_alerts)
-        return AlertSearchResult(alerts=tuple(sorted_alerts[:limit]), status=AlertSearchStatus.AVAILABLE)
+        return AlertSearchResult(
+            alerts=tuple(sorted_alerts[:limit]), status=AlertSearchStatus.AVAILABLE
+        )
 
     @staticmethod
-    def _normalize_ids(value: str | tuple[str, ...] | None, field_name: str) -> tuple[str, ...] | None:
+    def _normalize_ids(
+        value: str | tuple[str, ...] | None, field_name: str
+    ) -> tuple[str, ...] | None:
         if value is None:
             return None
         values = (value,) if isinstance(value, str) else value
@@ -171,7 +182,9 @@ class AlertSearchService:
         return tuple(sorted(set(normalized)))
 
     @staticmethod
-    def _normalize_strings(value: str | tuple[str, ...] | None, field_name: str) -> tuple[str, ...] | None:
+    def _normalize_strings(
+        value: str | tuple[str, ...] | None, field_name: str
+    ) -> tuple[str, ...] | None:
         if value is None:
             return None
         values = (value,) if isinstance(value, str) else value
@@ -185,7 +198,9 @@ class AlertSearchService:
         return tuple(sorted(set(normalized)))
 
     @staticmethod
-    def _normalize_mapping_types(value: MappingType | str | tuple[MappingType | str, ...] | None) -> tuple[MappingType, ...] | None:
+    def _normalize_mapping_types(
+        value: MappingType | str | tuple[MappingType | str, ...] | None,
+    ) -> tuple[MappingType, ...] | None:
         if value is None:
             return None
         values = (value,) if isinstance(value, (MappingType, str)) else value
@@ -198,13 +213,25 @@ class AlertSearchService:
             except (AttributeError, ValueError) as exc:
                 raise ValueError(f"Invalid ATT&CK mapping_type filter value: {item!r}") from exc
             if mapping not in _OBSERVABLE_MAPPING_TYPES:
-                raise ValueError(f"ATT&CK mapping_type {mapping.value!r} is not represented by observations")
+                raise ValueError(
+                    f"ATT&CK mapping_type {mapping.value!r} is not represented by observations"
+                )
             result.append(mapping)
         return tuple(sorted(set(result), key=lambda item: item.value))
 
     @classmethod
-    def _filter_attck(cls, alerts: list[Alert], *, technique_ids: tuple[str, ...] | None, subtechnique_ids: tuple[str, ...] | None, mapping_types: tuple[MappingType, ...] | None, tactics: tuple[str, ...] | None) -> list[Alert]:
-        if all(value is None for value in (technique_ids, subtechnique_ids, mapping_types, tactics)):
+    def _filter_attck(
+        cls,
+        alerts: list[Alert],
+        *,
+        technique_ids: tuple[str, ...] | None,
+        subtechnique_ids: tuple[str, ...] | None,
+        mapping_types: tuple[MappingType, ...] | None,
+        tactics: tuple[str, ...] | None,
+    ) -> list[Alert]:
+        if all(
+            value is None for value in (technique_ids, subtechnique_ids, mapping_types, tactics)
+        ):
             return alerts
         return [
             alert
@@ -219,7 +246,14 @@ class AlertSearchService:
         ]
 
     @staticmethod
-    def _matches_attck_observations(raw_observations: object, *, technique_ids: tuple[str, ...] | None, subtechnique_ids: tuple[str, ...] | None, mapping_types: tuple[MappingType, ...] | None, tactics: tuple[str, ...] | None) -> bool:
+    def _matches_attck_observations(
+        raw_observations: object,
+        *,
+        technique_ids: tuple[str, ...] | None,
+        subtechnique_ids: tuple[str, ...] | None,
+        mapping_types: tuple[MappingType, ...] | None,
+        tactics: tuple[str, ...] | None,
+    ) -> bool:
         if not isinstance(raw_observations, list):
             return False
         observations = raw_observations[:_MAX_ATTCK_OBSERVATIONS]
@@ -228,7 +262,9 @@ class AlertSearchService:
                 continue
             if any(
                 value is not None
-                and not AlertSearchService._observation_field_matches(observation, field_name, value)
+                and not AlertSearchService._observation_field_matches(
+                    observation, field_name, value
+                )
                 for field_name, value in (
                     ("technique_id", technique_ids),
                     ("subtechnique_id", subtechnique_ids),
@@ -241,7 +277,9 @@ class AlertSearchService:
         return False
 
     @staticmethod
-    def _observation_field_matches(observation: dict[object, object], field_name: str, accepted_values: tuple[object, ...]) -> bool:
+    def _observation_field_matches(
+        observation: dict[object, object], field_name: str, accepted_values: tuple[object, ...]
+    ) -> bool:
         value = observation.get(field_name)
         if field_name in {"technique_id", "subtechnique_id"}:
             return isinstance(value, str) and value.upper() in accepted_values
@@ -253,14 +291,21 @@ class AlertSearchService:
             except ValueError:
                 return False
         if field_name == "tactic":
-            return isinstance(value, str) and len(value) <= _MAX_ATTCK_STRING_LENGTH and value in accepted_values
+            return (
+                isinstance(value, str)
+                and len(value) <= _MAX_ATTCK_STRING_LENGTH
+                and value in accepted_values
+            )
         return False
 
     @staticmethod
     def _canonicalize(value: Any) -> Any:
         """Normalize Alert.to_dict() values for cross-layer equality."""
         if isinstance(value, Mapping):
-            return {str(key): AlertSearchService._canonicalize(value[key]) for key in sorted(value, key=str)}
+            return {
+                str(key): AlertSearchService._canonicalize(value[key])
+                for key in sorted(value, key=str)
+            }
         if isinstance(value, (list, tuple)):
             return [AlertSearchService._canonicalize(item) for item in value]
         return value
@@ -274,5 +319,10 @@ class AlertSearchService:
         # Persistence reconstructs immutable tuples as lists during JSON round-trip,
         # so canonicalization must erase only representation differences, not data.
         queue_blob = json.dumps(queue_payload, sort_keys=True, separators=(",", ":"), default=str)
-        persistence_blob = json.dumps(persistence_payload, sort_keys=True, separators=(",", ":"), default=str)
-        return hashlib.sha256(queue_blob.encode("utf-8")).digest() != hashlib.sha256(persistence_blob.encode("utf-8")).digest()
+        persistence_blob = json.dumps(
+            persistence_payload, sort_keys=True, separators=(",", ":"), default=str
+        )
+        return (
+            hashlib.sha256(queue_blob.encode("utf-8")).digest()
+            != hashlib.sha256(persistence_blob.encode("utf-8")).digest()
+        )

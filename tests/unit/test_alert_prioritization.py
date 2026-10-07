@@ -199,7 +199,9 @@ class TestSeverityToPriority:
             (Severity.CRITICAL, AlertPriority.CRITICAL),
         ],
     )
-    def test_mapping_is_deterministic(self, severity: Severity, expected_priority: AlertPriority) -> None:
+    def test_mapping_is_deterministic(
+        self, severity: Severity, expected_priority: AlertPriority
+    ) -> None:
         assert determine_alert_priority(severity) == expected_priority
 
     def test_all_severities_covered(self) -> None:
@@ -307,7 +309,11 @@ class TestContextualScenarios:
                     hostname=f"host-{host_idx}",
                     process_name="svchost.exe",
                     pid=1024,
-                    attributes={"uid": f"C_env_{host_idx}_{i}", "direction": "outbound", "is_expected_system_process": True},
+                    attributes={
+                        "uid": f"C_env_{host_idx}_{i}",
+                        "direction": "outbound",
+                        "is_expected_system_process": True,
+                    },
                 )
                 service.record_event(ev)
                 if host_idx == 0:
@@ -324,7 +330,11 @@ class TestContextualScenarios:
             hostname="host-0",
             process_name="svchost.exe",
             pid=1024,
-            attributes={"uid": "C_env_0_last", "direction": "outbound", "is_expected_system_process": True},
+            attributes={
+                "uid": "C_env_0_last",
+                "direction": "outbound",
+                "is_expected_system_process": True,
+            },
         )
         last_event.metadata["is_expected_system_process"] = True
         det = detector.detect(last_event)
@@ -387,7 +397,9 @@ class TestContextualScenarios:
             dst_ip="203.0.113.50",
             dst_port=8443,
         )
-        prevalence = PrevalenceResult(dest_host_count=1, process_dest_count=1, is_rare_destination=True)
+        prevalence = PrevalenceResult(
+            dest_host_count=1, process_dest_count=1, is_rare_destination=True
+        )
         engine_fusion = EvidenceFusionEngine()
         assessment = engine_fusion.fuse(result, entity, prevalence, None)
         # Rare destination + attribution pushes severity to CRITICAL
@@ -567,12 +579,18 @@ class TestDeduplicationIndependence:
         AlertDeduplicationEngine(cooldown=60)
 
         alert_low = Alert(
-            title="Scan", description="desc", severity=Severity.LOW, source="port_scan",
+            title="Scan",
+            description="desc",
+            severity=Severity.LOW,
+            source="port_scan",
             priority=AlertPriority.LOW,
             metadata={"evidence": [{"field": "src_ip", "observed": "10.0.0.1"}]},
         )
         alert_high = Alert(
-            title="Scan", description="desc", severity=Severity.HIGH, source="port_scan",
+            title="Scan",
+            description="desc",
+            severity=Severity.HIGH,
+            source="port_scan",
             priority=AlertPriority.HIGH,
             metadata={"evidence": [{"field": "src_ip", "observed": "10.0.0.1"}]},
         )
@@ -590,11 +608,17 @@ class TestDeduplicationIndependence:
         fingerprint = AlertFingerprint(FingerprintConfig())
 
         alert1 = Alert(
-            title="Scan", description="desc", severity=Severity.HIGH, source="port_scan",
+            title="Scan",
+            description="desc",
+            severity=Severity.HIGH,
+            source="port_scan",
             metadata={"evidence": [{"field": "src_ip", "observed": "10.0.0.1"}]},
         )
         alert2 = Alert(
-            title="Scan", description="desc", severity=Severity.CRITICAL, source="port_scan",
+            title="Scan",
+            description="desc",
+            severity=Severity.CRITICAL,
+            source="port_scan",
             metadata={"evidence": [{"field": "src_ip", "observed": "10.0.0.1"}]},
         )
         assert fingerprint.create(alert1) == fingerprint.create(alert2)
@@ -604,12 +628,18 @@ class TestDeduplicationIndependence:
         fingerprint = AlertFingerprint(FingerprintConfig())
 
         alert1 = Alert(
-            title="Scan", description="desc", severity=Severity.HIGH, source="port_scan",
+            title="Scan",
+            description="desc",
+            severity=Severity.HIGH,
+            source="port_scan",
             contextual_confidence=0.95,
             metadata={"evidence": [{"field": "src_ip", "observed": "10.0.0.1"}]},
         )
         alert2 = Alert(
-            title="Scan", description="desc", severity=Severity.HIGH, source="port_scan",
+            title="Scan",
+            description="desc",
+            severity=Severity.HIGH,
+            source="port_scan",
             contextual_confidence=0.42,
             metadata={"evidence": [{"field": "src_ip", "observed": "10.0.0.1"}]},
         )
@@ -620,12 +650,18 @@ class TestDeduplicationIndependence:
         fingerprint = AlertFingerprint(FingerprintConfig())
 
         alert1 = Alert(
-            title="Scan", description="desc", severity=Severity.HIGH, source="port_scan",
+            title="Scan",
+            description="desc",
+            severity=Severity.HIGH,
+            source="port_scan",
             assessment_id=uuid4(),
             metadata={"evidence": [{"field": "src_ip", "observed": "10.0.0.1"}]},
         )
         alert2 = Alert(
-            title="Scan", description="desc", severity=Severity.HIGH, source="port_scan",
+            title="Scan",
+            description="desc",
+            severity=Severity.HIGH,
+            source="port_scan",
             assessment_id=uuid4(),
             metadata={"evidence": [{"field": "src_ip", "observed": "10.0.0.1"}]},
         )
@@ -640,7 +676,9 @@ class TestDeduplicationIndependence:
 class TestPresentation:
     """Console and JSON providers display priority correctly."""
 
-    def test_console_contextual_alert_shows_priority(self, capsys: pytest.CaptureFixture[str]) -> None:
+    def test_console_contextual_alert_shows_priority(
+        self, capsys: pytest.CaptureFixture[str]
+    ) -> None:
         result = _make_result()
         assessment = _make_assessment(result, final_confidence=0.97, severity=Severity.CRITICAL)
         engine = DecisionEngine(cooldown_seconds=0)
@@ -705,10 +743,15 @@ class TestPresentation:
         assert restored.priority == alert.priority
         assert restored.priority == AlertPriority.HIGH
 
-    def test_console_no_none_clutter_with_priority(self, capsys: pytest.CaptureFixture[str]) -> None:
+    def test_console_no_none_clutter_with_priority(
+        self, capsys: pytest.CaptureFixture[str]
+    ) -> None:
         """Priority must not introduce None/empty clutter."""
         alert = Alert(
-            title="Simple", description="No context", severity=Severity.INFO, source="simple",
+            title="Simple",
+            description="No context",
+            severity=Severity.INFO,
+            source="simple",
             priority=AlertPriority.LOW,
         )
         provider = ConsoleAlertProvider(use_colors=False, include_timestamp=False)
@@ -785,7 +828,9 @@ class TestReplayLiveParity:
         replay_det = replay_detector.detect(events[-1])
         replay_assessment = replay_service.evaluate(replay_det, events[-1])
         replay_engine = DecisionEngine(cooldown_seconds=0)
-        replay_alert = replay_engine.process_detection_result(replay_det, assessment=replay_assessment)
+        replay_alert = replay_engine.process_detection_result(
+            replay_det, assessment=replay_assessment
+        )
 
         assert live_alert is not None
         assert replay_alert is not None
@@ -875,7 +920,9 @@ class TestAdversarialCases:
             dst_ip="203.0.113.50",
             dst_port=8443,
         )
-        prevalence = PrevalenceResult(dest_host_count=1, process_dest_count=1, is_rare_destination=True)
+        prevalence = PrevalenceResult(
+            dest_host_count=1, process_dest_count=1, is_rare_destination=True
+        )
         reputation = ThreatIntelReputation(
             indicator="203.0.113.50",
             verdict=ThreatIntelVerdict.MALICIOUS,
@@ -932,6 +979,7 @@ class TestAdversarialCases:
         alert_key = engine._generate_alert_key(result)
         from datetime import UTC
         from datetime import timedelta as td
+
         engine._alert_history[alert_key] = datetime.now(UTC) - td(seconds=600)
         alert2 = engine.process_detection_result(result, assessment=assessment)
         assert alert1 is not None
@@ -942,13 +990,16 @@ class TestAdversarialCases:
         """Same detection with different assessments yields different priorities."""
         result = _make_result(confidence=0.92, severity=Severity.HIGH)
         assessment_low = _make_assessment(result, final_confidence=0.30, severity=Severity.LOW)
-        assessment_high = _make_assessment(result, final_confidence=0.97, severity=Severity.CRITICAL)
+        assessment_high = _make_assessment(
+            result, final_confidence=0.97, severity=Severity.CRITICAL
+        )
 
         engine = DecisionEngine(cooldown_seconds=0)
         alert_low = engine.process_detection_result(result, assessment=assessment_low)
         alert_key = engine._generate_alert_key(result)
         from datetime import UTC
         from datetime import timedelta as td
+
         engine._alert_history[alert_key] = datetime.now(UTC) - td(seconds=600)
         alert_high = engine.process_detection_result(result, assessment=assessment_high)
 
@@ -972,7 +1023,10 @@ class TestAdversarialCases:
         """Every priority value survives JSON round-trip."""
         for priority in AlertPriority:
             alert = Alert(
-                title="Test", description="desc", severity=Severity.HIGH, source="test",
+                title="Test",
+                description="desc",
+                severity=Severity.HIGH,
+                source="test",
                 priority=priority,
             )
             payload = alert.to_dict()

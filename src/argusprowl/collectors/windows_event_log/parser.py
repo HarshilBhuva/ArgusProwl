@@ -70,9 +70,7 @@ class WindowsEventParser(Parser):
                 hostname=self._empty(self._text(system.find(f"{_NS}Computer"))),
                 username=self._extract_username(event_id, fields),
                 process_name=self._empty(
-                    fields.get("NewProcessName")
-                    or fields.get("ProcessName")
-                    or fields.get("Image")
+                    fields.get("NewProcessName") or fields.get("ProcessName") or fields.get("Image")
                 ),
                 command_line=self._empty(fields.get("CommandLine")),
                 src_ip=self._ip(fields.get("IpAddress") or fields.get("SourceAddress")),
@@ -96,14 +94,10 @@ class WindowsEventParser(Parser):
     def _extract_username(cls, event_id: int, fields: dict[str, str]) -> str | None:
         if event_id in {4624, 4625, 4648, 4720, 4728, 4732, 4756}:
             return cls._empty(
-                fields.get("TargetUserName")
-                or fields.get("SubjectUserName")
-                or fields.get("User")
+                fields.get("TargetUserName") or fields.get("SubjectUserName") or fields.get("User")
             )
         return cls._empty(
-            fields.get("SubjectUserName")
-            or fields.get("TargetUserName")
-            or fields.get("User")
+            fields.get("SubjectUserName") or fields.get("TargetUserName") or fields.get("User")
         )
 
     @staticmethod

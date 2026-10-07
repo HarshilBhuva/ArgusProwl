@@ -50,14 +50,10 @@ class ReplaySuricataEventSource(SuricataEventSource):
     def close(self) -> None:
         self._open = False
 
-    def read(
-        self, checkpoint: dict[str, int] | None, limit: int
-    ) -> Iterable[SuricataRawRecord]:
+    def read(self, checkpoint: dict[str, int] | None, limit: int) -> Iterable[SuricataRawRecord]:
         if not self._open:
             raise SuricataSourceError("replay source is not open")
         offset = checkpoint.get("offset", -1) if checkpoint else -1
         return tuple(
-            record
-            for record in self._records
-            if record.offset is None or record.offset > offset
+            record for record in self._records if record.offset is None or record.offset > offset
         )[:limit]

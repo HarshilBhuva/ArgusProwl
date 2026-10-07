@@ -130,32 +130,70 @@ class BeaconingDetector(Detector):
         if confidence < self._confidence_threshold:
             return self._no_match(event)
 
-
-
         # Build evidence
         evidence = [
             {"field": "destination", "observed": analysis["key"][0], "condition": "equals"},
             {"field": "destination_port", "observed": analysis["key"][1], "condition": "equals"},
-            {"field": "observation_count", "observed": analysis["count"], "condition": "greater_than_or_equal"},
-            {"field": "duration_seconds", "observed": analysis["duration_seconds"], "condition": "greater_than_or_equal"},
-            {"field": "mean_interval", "observed": round(analysis["mean_interval"], 2), "condition": "equals"},
-            {"field": "interval_dispersion", "observed": analysis["periodicity_classification"], "condition": "equals"},
-            {"field": "periodicity_score", "observed": round(analysis["periodicity_score"], 3), "condition": "greater_than_or_equal"},
+            {
+                "field": "observation_count",
+                "observed": analysis["count"],
+                "condition": "greater_than_or_equal",
+            },
+            {
+                "field": "duration_seconds",
+                "observed": analysis["duration_seconds"],
+                "condition": "greater_than_or_equal",
+            },
+            {
+                "field": "mean_interval",
+                "observed": round(analysis["mean_interval"], 2),
+                "condition": "equals",
+            },
+            {
+                "field": "interval_dispersion",
+                "observed": analysis["periodicity_classification"],
+                "condition": "equals",
+            },
+            {
+                "field": "periodicity_score",
+                "observed": round(analysis["periodicity_score"], 3),
+                "condition": "greater_than_or_equal",
+            },
         ]
 
         # Add process identity evidence when available
         if analysis.get("process_name"):
-            evidence.append({"field": "process_name", "observed": analysis["process_name"], "condition": "equals"})
+            evidence.append(
+                {
+                    "field": "process_name",
+                    "observed": analysis["process_name"],
+                    "condition": "equals",
+                }
+            )
         if analysis.get("pid") is not None:
-            evidence.append({"field": "process_id", "observed": analysis["pid"], "condition": "equals"})
+            evidence.append(
+                {"field": "process_id", "observed": analysis["pid"], "condition": "equals"}
+            )
         if analysis.get("username"):
-            evidence.append({"field": "username", "observed": analysis["username"], "condition": "equals"})
+            evidence.append(
+                {"field": "username", "observed": analysis["username"], "condition": "equals"}
+            )
         if analysis.get("hostname"):
-            evidence.append({"field": "hostname", "observed": analysis["hostname"], "condition": "equals"})
+            evidence.append(
+                {"field": "hostname", "observed": analysis["hostname"], "condition": "equals"}
+            )
         if analysis.get("direction"):
-            evidence.append({"field": "direction", "observed": analysis["direction"], "condition": "equals"})
+            evidence.append(
+                {"field": "direction", "observed": analysis["direction"], "condition": "equals"}
+            )
         if analysis.get("command_line"):
-            evidence.append({"field": "command_line", "observed": analysis["command_line"], "condition": "equals"})
+            evidence.append(
+                {
+                    "field": "command_line",
+                    "observed": analysis["command_line"],
+                    "condition": "equals",
+                }
+            )
 
         self._detections_count += 1
 
@@ -174,20 +212,28 @@ class BeaconingDetector(Detector):
         else:
             explanation_parts.append(f"Repeated communication with {dest} was observed")
 
-        explanation_parts.append(f"over the observation window with {analysis['periodicity_classification']} timing.")
+        explanation_parts.append(
+            f"over the observation window with {analysis['periodicity_classification']} timing."
+        )
         explanation_parts.append("\n\nSupporting evidence:")
         explanation_parts.append(f"- {analysis['count']} observations")
         explanation_parts.append(f"- mean interval: {analysis['mean_interval']:.2f} seconds")
-        explanation_parts.append(f"- periodicity score: {analysis['periodicity_score']:.3f} ({analysis['periodicity_classification']})")
+        explanation_parts.append(
+            f"- periodicity score: {analysis['periodicity_score']:.3f} ({analysis['periodicity_classification']})"
+        )
         explanation_parts.append("- destination remained stable")
         if analysis.get("process_name"):
             explanation_parts.append("- process-network correlation present")
 
         limiting_evidence = []
         if dst_port in (80, 443):
-            limiting_evidence.append("destination port is commonly used for benign periodic polling (HTTP/HTTPS)")
+            limiting_evidence.append(
+                "destination port is commonly used for benign periodic polling (HTTP/HTTPS)"
+            )
         elif dst_port == 123:
-            limiting_evidence.append("destination port is used for NTP, which is highly periodic and benign")
+            limiting_evidence.append(
+                "destination port is used for NTP, which is highly periodic and benign"
+            )
 
         if limiting_evidence:
             explanation_parts.append("\n\nLimiting evidence:")

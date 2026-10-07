@@ -15,7 +15,13 @@ from argusprowl.exceptions.exceptions import ValidationError
 class FakeKnowledgeService:
     """Small CP6.1-compatible knowledge service test double."""
 
-    def __init__(self, techniques: dict[str, AttckTechnique], *, enabled: bool = True, status=AttckKnowledgeStatus.AVAILABLE):
+    def __init__(
+        self,
+        techniques: dict[str, AttckTechnique],
+        *,
+        enabled: bool = True,
+        status=AttckKnowledgeStatus.AVAILABLE,
+    ):
         self._techniques = techniques
         self.is_enabled = enabled
         self._status = status
@@ -28,10 +34,14 @@ class FakeKnowledgeService:
 
 
 def _knowledge(*ids: str) -> FakeKnowledgeService:
-    return FakeKnowledgeService({
-        technique_id: AttckTechnique(technique_id=technique_id, name=f"Technique {technique_id}")
-        for technique_id in ids
-    })
+    return FakeKnowledgeService(
+        {
+            technique_id: AttckTechnique(
+                technique_id=technique_id, name=f"Technique {technique_id}"
+            )
+            for technique_id in ids
+        }
+    )
 
 
 def _write(path: Path, content: str) -> Path:
@@ -76,19 +86,31 @@ def test_mapping_types_have_exact_semantics() -> None:
 
 
 def test_contextual_and_none_are_accepted(tmp_path: Path) -> None:
-    path = _write(tmp_path / "mappings.yaml", """mappings:\n  - rule_id: contextual_rule\n    technique_id: T1046\n    mapping_type: CONTEXTUAL\n  - rule_id: no_mapping_rule\n    technique_id: T1046\n    mapping_type: NONE\n""")
+    path = _write(
+        tmp_path / "mappings.yaml",
+        """mappings:\n  - rule_id: contextual_rule\n    technique_id: T1046\n    mapping_type: CONTEXTUAL\n  - rule_id: no_mapping_rule\n    technique_id: T1046\n    mapping_type: NONE\n""",
+    )
     registry = AttckMappingRegistry(_knowledge("T1046"), path)
-    assert [m.mapping_type for m in registry.get_all()] == [MappingType.CONTEXTUAL, MappingType.NONE]
+    assert [m.mapping_type for m in registry.get_all()] == [
+        MappingType.CONTEXTUAL,
+        MappingType.NONE,
+    ]
 
 
 def test_unknown_technique_is_rejected(tmp_path: Path) -> None:
-    path = _write(tmp_path / "mappings.yaml", """mappings:\n  - rule_id: test_rule\n    technique_id: T9999\n    mapping_type: DIRECT\n""")
+    path = _write(
+        tmp_path / "mappings.yaml",
+        """mappings:\n  - rule_id: test_rule\n    technique_id: T9999\n    mapping_type: DIRECT\n""",
+    )
     with pytest.raises(ValidationError, match="Unknown ATT&CK technique_id"):
         AttckMappingRegistry(_knowledge("T1046"), path)
 
 
 def test_unknown_subtechnique_is_rejected(tmp_path: Path) -> None:
-    path = _write(tmp_path / "mappings.yaml", """mappings:\n  - rule_id: test_rule\n    technique_id: T1046\n    subtechnique_id: T1046.999\n    mapping_type: DIRECT\n""")
+    path = _write(
+        tmp_path / "mappings.yaml",
+        """mappings:\n  - rule_id: test_rule\n    technique_id: T1046\n    subtechnique_id: T1046.999\n    mapping_type: DIRECT\n""",
+    )
     with pytest.raises(ValidationError, match="Unknown ATT&CK subtechnique_id"):
         AttckMappingRegistry(_knowledge("T1046"), path)
 
@@ -99,19 +121,28 @@ def test_subtechnique_parent_relationship_is_validated(tmp_path: Path) -> None:
         "T1046.001": AttckTechnique("T1046.001", "Child", parent_technique_id="T1498"),
         "T1498": AttckTechnique("T1498", "Other Parent"),
     }
-    path = _write(tmp_path / "mappings.yaml", """mappings:\n  - rule_id: test_rule\n    technique_id: T1046\n    subtechnique_id: T1046.001\n    mapping_type: DIRECT\n""")
+    path = _write(
+        tmp_path / "mappings.yaml",
+        """mappings:\n  - rule_id: test_rule\n    technique_id: T1046\n    subtechnique_id: T1046.001\n    mapping_type: DIRECT\n""",
+    )
     with pytest.raises(ValidationError, match="does not belong"):
         AttckMappingRegistry(FakeKnowledgeService(techniques), path)
 
 
 def test_duplicate_mapping_is_rejected(tmp_path: Path) -> None:
-    path = _write(tmp_path / "mappings.yaml", """mappings:\n  - rule_id: test_rule\n    technique_id: T1046\n    mapping_type: DIRECT\n  - rule_id: test_rule\n    technique_id: T1046\n    mapping_type: DIRECT\n""")
+    path = _write(
+        tmp_path / "mappings.yaml",
+        """mappings:\n  - rule_id: test_rule\n    technique_id: T1046\n    mapping_type: DIRECT\n  - rule_id: test_rule\n    technique_id: T1046\n    mapping_type: DIRECT\n""",
+    )
     with pytest.raises(ValidationError, match="Duplicate ATT&CK mapping"):
         AttckMappingRegistry(_knowledge("T1046"), path)
 
 
 def test_invalid_mapping_type_is_rejected(tmp_path: Path) -> None:
-    path = _write(tmp_path / "mappings.yaml", """mappings:\n  - rule_id: test_rule\n    technique_id: T1046\n    mapping_type: CONFIDENT\n""")
+    path = _write(
+        tmp_path / "mappings.yaml",
+        """mappings:\n  - rule_id: test_rule\n    technique_id: T1046\n    mapping_type: CONFIDENT\n""",
+    )
     with pytest.raises(ValidationError, match="Invalid ATT&CK mapping type"):
         AttckMappingRegistry(_knowledge("T1046"), path)
 
@@ -132,28 +163,42 @@ def test_unsafe_yaml_construct_is_rejected(tmp_path: Path) -> None:
 
 
 def test_invalid_rule_id_is_rejected(tmp_path: Path) -> None:
-    path = _write(tmp_path / "mappings.yaml", """mappings:\n  - rule_id: "bad rule id"\n    technique_id: T1046\n    mapping_type: DIRECT\n""")
+    path = _write(
+        tmp_path / "mappings.yaml",
+        """mappings:\n  - rule_id: "bad rule id"\n    technique_id: T1046\n    mapping_type: DIRECT\n""",
+    )
     with pytest.raises(ValidationError, match="Invalid rule_id"):
         AttckMappingRegistry(_knowledge("T1046"), path)
 
 
 def test_unknown_fields_are_rejected(tmp_path: Path) -> None:
-    path = _write(tmp_path / "mappings.yaml", """mappings:\n  - rule_id: test_rule\n    technique_id: T1046\n    mapping_type: DIRECT\n    confidence: 1.0\n""")
+    path = _write(
+        tmp_path / "mappings.yaml",
+        """mappings:\n  - rule_id: test_rule\n    technique_id: T1046\n    mapping_type: DIRECT\n    confidence: 1.0\n""",
+    )
     with pytest.raises(ValidationError, match="unknown fields"):
         AttckMappingRegistry(_knowledge("T1046"), path)
 
 
 def test_knowledge_service_unavailable_fails_closed(tmp_path: Path) -> None:
-    path = _write(tmp_path / "mappings.yaml", """mappings:\n  - rule_id: test_rule\n    technique_id: T1046\n    mapping_type: DIRECT\n""")
+    path = _write(
+        tmp_path / "mappings.yaml",
+        """mappings:\n  - rule_id: test_rule\n    technique_id: T1046\n    mapping_type: DIRECT\n""",
+    )
     knowledge = FakeKnowledgeService({}, status=AttckKnowledgeStatus.UNAVAILABLE)
     with pytest.raises(ValidationError, match="unavailable"):
         AttckMappingRegistry(knowledge, path)
 
 
 def test_disabled_knowledge_service_does_not_create_authority(tmp_path: Path) -> None:
-    path = _write(tmp_path / "mappings.yaml", """mappings:\n  - rule_id: test_rule\n    technique_id: T1046\n    mapping_type: DIRECT\n""")
+    path = _write(
+        tmp_path / "mappings.yaml",
+        """mappings:\n  - rule_id: test_rule\n    technique_id: T1046\n    mapping_type: DIRECT\n""",
+    )
     with pytest.raises(ValidationError, match="disabled"):
-        AttckMappingRegistry(FakeKnowledgeService({"T1046": AttckTechnique("T1046", "T")}, enabled=False), path)
+        AttckMappingRegistry(
+            FakeKnowledgeService({"T1046": AttckTechnique("T1046", "T")}, enabled=False), path
+        )
 
 
 def test_rule_metadata_is_not_an_authoritative_source(tmp_path: Path) -> None:

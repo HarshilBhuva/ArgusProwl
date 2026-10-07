@@ -1,4 +1,3 @@
-
 from argusprowl.behavior.entity_behavior_detector import EntityBehaviorDetector
 from argusprowl.detection.detectors.event_count_correlation import EventCountCorrelationDetector
 
@@ -7,7 +6,9 @@ def test_detectors_expose_required_api_attributes():
     """Verify detectors expose attributes required by the Rules API to prevent 500 errors."""
     detectors = [
         EventCountCorrelationDetector(name="test_count"),
-        EntityBehaviorDetector(name="test_behavior", entity_type="hostname", dimension_field="process_name")
+        EntityBehaviorDetector(
+            name="test_behavior", entity_type="hostname", dimension_field="process_name"
+        ),
     ]
 
     for detector in detectors:

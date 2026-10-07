@@ -17,6 +17,7 @@ from argusprowl.exceptions.exceptions import ValidationError
 
 # ── Fixtures ─────────────────────────────────────────────────────────
 
+
 def _minimal_bundle(
     *,
     techniques: list[dict[str, Any]] | None = None,
@@ -27,12 +28,14 @@ def _minimal_bundle(
     objects: list[dict[str, Any]] = []
 
     if version:
-        objects.append({
-            "type": "x-mitre-collection",
-            "spec_version": "2.1",
-            "x_mitre_version": version,
-            "name": "Enterprise ATT&CK",
-        })
+        objects.append(
+            {
+                "type": "x-mitre-collection",
+                "spec_version": "2.1",
+                "x_mitre_version": version,
+                "name": "Enterprise ATT&CK",
+            }
+        )
 
     if techniques:
         objects.extend(techniques)
@@ -69,9 +72,7 @@ def _technique(
         ],
     }
     if tactic:
-        obj["kill_chain_phases"] = [
-            {"kill_chain_name": "mitre-attack", "phase_name": tactic}
-        ]
+        obj["kill_chain_phases"] = [{"kill_chain_name": "mitre-attack", "phase_name": tactic}]
     return obj
 
 
@@ -98,6 +99,7 @@ def _tactic(
 
 
 # ── Model tests ──────────────────────────────────────────────────────
+
 
 class TestAttckModels:
     """Tests for ATT&CK domain models."""
@@ -128,6 +130,7 @@ class TestAttckModels:
 
     def test_snapshot_metadata_serialization(self) -> None:
         import datetime
+
         meta = AttckSnapshotMetadata(
             version="14.0",
             imported_at=datetime.datetime(2024, 1, 1, tzinfo=datetime.UTC),
@@ -147,6 +150,7 @@ class TestAttckModels:
 
 # ── Status tests ─────────────────────────────────────────────────────
 
+
 class TestAttckKnowledgeStatus:
     """Tests for AttckKnowledgeStatus enum."""
 
@@ -164,6 +168,7 @@ class TestAttckKnowledgeStatus:
 
 
 # ── Service initialization tests ─────────────────────────────────────
+
 
 class TestServiceInit:
     """Tests for service initialization."""
@@ -202,6 +207,7 @@ class TestServiceInit:
 
 
 # ── Import tests ─────────────────────────────────────────────────────
+
 
 class TestImport:
     """Tests for snapshot import."""
@@ -350,6 +356,7 @@ class TestImport:
 
 # ── Validation tests ─────────────────────────────────────────────────
 
+
 class TestValidation:
     """Tests for input validation."""
 
@@ -423,11 +430,13 @@ class TestValidation:
     def test_technique_without_external_id_skipped(self, temp_dir: Path) -> None:
         """Attack patterns without mitre-attack external_id are skipped."""
         bundle = _minimal_bundle(
-            techniques=[{
-                "type": "attack-pattern",
-                "id": "attack-pattern--abc",
-                "name": "No ID",
-            }],
+            techniques=[
+                {
+                    "type": "attack-pattern",
+                    "id": "attack-pattern--abc",
+                    "name": "No ID",
+                }
+            ],
         )
         svc = AttckKnowledgeService(
             snapshot_path=temp_dir / "snapshot.json",
@@ -439,11 +448,13 @@ class TestValidation:
     def test_tactic_without_shortname_skipped(self, temp_dir: Path) -> None:
         """Tactics without x_mitre_shortname are skipped."""
         bundle = _minimal_bundle(
-            tactics=[{
-                "type": "x-mitre-tactic",
-                "id": "x-mitre-tactic--abc",
-                "name": "No Shortname",
-            }],
+            tactics=[
+                {
+                    "type": "x-mitre-tactic",
+                    "id": "x-mitre-tactic--abc",
+                    "name": "No Shortname",
+                }
+            ],
         )
         svc = AttckKnowledgeService(
             snapshot_path=temp_dir / "snapshot.json",
@@ -455,13 +466,15 @@ class TestValidation:
     def test_technique_missing_id_field(self, temp_dir: Path) -> None:
         """Attack pattern missing 'id' field is rejected."""
         bundle = _minimal_bundle(
-            techniques=[{
-                "type": "attack-pattern",
-                "name": "No ID Field",
-                "external_references": [
-                    {"source_name": "mitre-attack", "external_id": "T1046"}
-                ],
-            }],
+            techniques=[
+                {
+                    "type": "attack-pattern",
+                    "name": "No ID Field",
+                    "external_references": [
+                        {"source_name": "mitre-attack", "external_id": "T1046"}
+                    ],
+                }
+            ],
         )
         svc = AttckKnowledgeService(
             snapshot_path=temp_dir / "snapshot.json",
@@ -473,14 +486,16 @@ class TestValidation:
     def test_technique_invalid_id_format(self, temp_dir: Path) -> None:
         """Attack pattern with invalid ID format is rejected."""
         bundle = _minimal_bundle(
-            techniques=[{
-                "type": "attack-pattern",
-                "id": "invalid-id-format",
-                "name": "Bad ID",
-                "external_references": [
-                    {"source_name": "mitre-attack", "external_id": "T1046"}
-                ],
-            }],
+            techniques=[
+                {
+                    "type": "attack-pattern",
+                    "id": "invalid-id-format",
+                    "name": "Bad ID",
+                    "external_references": [
+                        {"source_name": "mitre-attack", "external_id": "T1046"}
+                    ],
+                }
+            ],
         )
         svc = AttckKnowledgeService(
             snapshot_path=temp_dir / "snapshot.json",
@@ -492,13 +507,15 @@ class TestValidation:
     def test_technique_missing_name(self, temp_dir: Path) -> None:
         """Attack pattern with missing name is rejected."""
         bundle = _minimal_bundle(
-            techniques=[{
-                "type": "attack-pattern",
-                "id": "attack-pattern--t1046",
-                "external_references": [
-                    {"source_name": "mitre-attack", "external_id": "T1046"}
-                ],
-            }],
+            techniques=[
+                {
+                    "type": "attack-pattern",
+                    "id": "attack-pattern--t1046",
+                    "external_references": [
+                        {"source_name": "mitre-attack", "external_id": "T1046"}
+                    ],
+                }
+            ],
         )
         svc = AttckKnowledgeService(
             snapshot_path=temp_dir / "snapshot.json",
@@ -510,14 +527,16 @@ class TestValidation:
     def test_technique_invalid_external_id_format(self, temp_dir: Path) -> None:
         """Attack pattern with invalid external_id format is rejected."""
         bundle = _minimal_bundle(
-            techniques=[{
-                "type": "attack-pattern",
-                "id": "attack-pattern--t1046",
-                "name": "Bad External ID",
-                "external_references": [
-                    {"source_name": "mitre-attack", "external_id": "invalid!"}
-                ],
-            }],
+            techniques=[
+                {
+                    "type": "attack-pattern",
+                    "id": "attack-pattern--t1046",
+                    "name": "Bad External ID",
+                    "external_references": [
+                        {"source_name": "mitre-attack", "external_id": "invalid!"}
+                    ],
+                }
+            ],
         )
         svc = AttckKnowledgeService(
             snapshot_path=temp_dir / "snapshot.json",
@@ -559,15 +578,17 @@ class TestValidation:
     def test_malformed_kill_chain_phase(self, temp_dir: Path) -> None:
         """Malformed kill_chain_phases structure is handled."""
         bundle = _minimal_bundle(
-            techniques=[{
-                "type": "attack-pattern",
-                "id": "attack-pattern--t1046",
-                "name": "Test",
-                "external_references": [
-                    {"source_name": "mitre-attack", "external_id": "T1046"}
-                ],
-                "kill_chain_phases": "not-a-list",  # invalid type
-            }],
+            techniques=[
+                {
+                    "type": "attack-pattern",
+                    "id": "attack-pattern--t1046",
+                    "name": "Test",
+                    "external_references": [
+                        {"source_name": "mitre-attack", "external_id": "T1046"}
+                    ],
+                    "kill_chain_phases": "not-a-list",  # invalid type
+                }
+            ],
         )
         svc = AttckKnowledgeService(
             snapshot_path=temp_dir / "snapshot.json",
@@ -579,12 +600,14 @@ class TestValidation:
     def test_malformed_external_reference(self, temp_dir: Path) -> None:
         """Malformed external_references structure is rejected."""
         bundle = _minimal_bundle(
-            techniques=[{
-                "type": "attack-pattern",
-                "id": "attack-pattern--t1046",
-                "name": "Test",
-                "external_references": "not-a-list",  # invalid type
-            }],
+            techniques=[
+                {
+                    "type": "attack-pattern",
+                    "id": "attack-pattern--t1046",
+                    "name": "Test",
+                    "external_references": "not-a-list",  # invalid type
+                }
+            ],
         )
         svc = AttckKnowledgeService(
             snapshot_path=temp_dir / "snapshot.json",
@@ -619,12 +642,14 @@ class TestValidation:
     def test_ambiguous_version_rejected(self, temp_dir: Path) -> None:
         """Multiple distinct ATT&CK versions in one bundle are rejected."""
         bundle = _minimal_bundle(techniques=[_technique()], version="14.0")
-        bundle["objects"].append({
-            "type": "x-mitre-collection",
-            "spec_version": "2.1",
-            "x_mitre_version": "15.0",
-            "name": "Enterprise ATT&CK (other)",
-        })
+        bundle["objects"].append(
+            {
+                "type": "x-mitre-collection",
+                "spec_version": "2.1",
+                "x_mitre_version": "15.0",
+                "name": "Enterprise ATT&CK (other)",
+            }
+        )
         svc = AttckKnowledgeService(
             snapshot_path=temp_dir / "snapshot.json",
             enabled=True,
@@ -635,15 +660,17 @@ class TestValidation:
     def test_kill_chain_phase_non_object_rejected(self, temp_dir: Path) -> None:
         """Non-object kill_chain_phases entries are rejected."""
         bundle = _minimal_bundle(
-            techniques=[{
-                "type": "attack-pattern",
-                "id": "attack-pattern--t1046",
-                "name": "Test",
-                "external_references": [
-                    {"source_name": "mitre-attack", "external_id": "T1046"}
-                ],
-                "kill_chain_phases": ["not-an-object"],
-            }],
+            techniques=[
+                {
+                    "type": "attack-pattern",
+                    "id": "attack-pattern--t1046",
+                    "name": "Test",
+                    "external_references": [
+                        {"source_name": "mitre-attack", "external_id": "T1046"}
+                    ],
+                    "kill_chain_phases": ["not-an-object"],
+                }
+            ],
         )
         svc = AttckKnowledgeService(
             snapshot_path=temp_dir / "snapshot.json",
@@ -659,11 +686,13 @@ class TestValidation:
             tactics=[_tactic()],
         )
         # Add an unsupported object type
-        bundle["objects"].append({
-            "type": "indicator",
-            "id": "indicator--abc",
-            "name": "Ignored",
-        })
+        bundle["objects"].append(
+            {
+                "type": "indicator",
+                "id": "indicator--abc",
+                "name": "Ignored",
+            }
+        )
         svc = AttckKnowledgeService(
             snapshot_path=temp_dir / "snapshot.json",
             enabled=True,
@@ -707,6 +736,7 @@ class TestValidation:
 
 # ── Security bounds tests ────────────────────────────────────────────
 
+
 class TestSecurityBounds:
     """Tests for security bounds enforcement."""
 
@@ -716,9 +746,11 @@ class TestSecurityBounds:
             enabled=True,
         )
         from argusprowl.attck.knowledge_service import _MAX_INPUT_BYTES
+
         assert _MAX_INPUT_BYTES == 50 * 1024 * 1024
 
         import argusprowl.attck.knowledge_service as ks_module
+
         original = ks_module._MAX_INPUT_BYTES
         ks_module._MAX_INPUT_BYTES = 64
         try:
@@ -730,6 +762,7 @@ class TestSecurityBounds:
     def test_technique_id_length_bound(self, temp_dir: Path) -> None:
         """Technique ID length bound constant is correct."""
         from argusprowl.attck.knowledge_service import _MAX_TECHNIQUE_ID_LEN
+
         assert _MAX_TECHNIQUE_ID_LEN == 12
 
     def test_technique_name_length_bound(self, temp_dir: Path) -> None:
@@ -783,11 +816,13 @@ class TestSecurityBounds:
     def test_tactic_missing_id_field(self, temp_dir: Path) -> None:
         """Tactic missing 'id' field is rejected."""
         bundle = _minimal_bundle(
-            tactics=[{
-                "type": "x-mitre-tactic",
-                "name": "No ID Field",
-                "x_mitre_shortname": "discovery",
-            }],
+            tactics=[
+                {
+                    "type": "x-mitre-tactic",
+                    "name": "No ID Field",
+                    "x_mitre_shortname": "discovery",
+                }
+            ],
         )
         svc = AttckKnowledgeService(
             snapshot_path=temp_dir / "snapshot.json",
@@ -799,12 +834,14 @@ class TestSecurityBounds:
     def test_tactic_invalid_id_format(self, temp_dir: Path) -> None:
         """Tactic with invalid ID format is rejected."""
         bundle = _minimal_bundle(
-            tactics=[{
-                "type": "x-mitre-tactic",
-                "id": "invalid-id-format",
-                "name": "Bad ID",
-                "x_mitre_shortname": "discovery",
-            }],
+            tactics=[
+                {
+                    "type": "x-mitre-tactic",
+                    "id": "invalid-id-format",
+                    "name": "Bad ID",
+                    "x_mitre_shortname": "discovery",
+                }
+            ],
         )
         svc = AttckKnowledgeService(
             snapshot_path=temp_dir / "snapshot.json",
@@ -816,11 +853,13 @@ class TestSecurityBounds:
     def test_tactic_missing_name(self, temp_dir: Path) -> None:
         """Tactic with missing name is rejected."""
         bundle = _minimal_bundle(
-            tactics=[{
-                "type": "x-mitre-tactic",
-                "id": "x-mitre-tactic--discovery",
-                "x_mitre_shortname": "discovery",
-            }],
+            tactics=[
+                {
+                    "type": "x-mitre-tactic",
+                    "id": "x-mitre-tactic--discovery",
+                    "x_mitre_shortname": "discovery",
+                }
+            ],
         )
         svc = AttckKnowledgeService(
             snapshot_path=temp_dir / "snapshot.json",
@@ -844,12 +883,14 @@ class TestSecurityBounds:
     def test_tactic_invalid_shortname_type_rejected(self, temp_dir: Path) -> None:
         """Tactic with non-string x_mitre_shortname is rejected."""
         bundle = _minimal_bundle(
-            tactics=[{
-                "type": "x-mitre-tactic",
-                "id": "x-mitre-tactic--discovery",
-                "name": "Discovery",
-                "x_mitre_shortname": 123,
-            }],
+            tactics=[
+                {
+                    "type": "x-mitre-tactic",
+                    "id": "x-mitre-tactic--discovery",
+                    "name": "Discovery",
+                    "x_mitre_shortname": 123,
+                }
+            ],
         )
         svc = AttckKnowledgeService(
             snapshot_path=temp_dir / "snapshot.json",
@@ -861,13 +902,15 @@ class TestSecurityBounds:
     def test_tactic_malformed_external_reference(self, temp_dir: Path) -> None:
         """Malformed external_references in tactic is silently ignored when shortname exists."""
         bundle = _minimal_bundle(
-            tactics=[{
-                "type": "x-mitre-tactic",
-                "id": "x-mitre-tactic--discovery",
-                "name": "Discovery",
-                "x_mitre_shortname": "discovery",
-                "external_references": "not-a-list",
-            }],
+            tactics=[
+                {
+                    "type": "x-mitre-tactic",
+                    "id": "x-mitre-tactic--discovery",
+                    "name": "Discovery",
+                    "x_mitre_shortname": "discovery",
+                    "external_references": "not-a-list",
+                }
+            ],
         )
         svc = AttckKnowledgeService(
             snapshot_path=temp_dir / "snapshot.json",
@@ -881,13 +924,15 @@ class TestSecurityBounds:
     def test_tactic_non_object_external_ref_rejected(self, temp_dir: Path) -> None:
         """Non-object entries in tactic external_references are silently ignored."""
         bundle = _minimal_bundle(
-            tactics=[{
-                "type": "x-mitre-tactic",
-                "id": "x-mitre-tactic--discovery",
-                "name": "Discovery",
-                "x_mitre_shortname": "discovery",
-                "external_references": ["not-an-object"],
-            }],
+            tactics=[
+                {
+                    "type": "x-mitre-tactic",
+                    "id": "x-mitre-tactic--discovery",
+                    "name": "Discovery",
+                    "x_mitre_shortname": "discovery",
+                    "external_references": ["not-an-object"],
+                }
+            ],
         )
         svc = AttckKnowledgeService(
             snapshot_path=temp_dir / "snapshot.json",
@@ -900,6 +945,7 @@ class TestSecurityBounds:
 
 
 # ── Snapshot lifecycle tests ─────────────────────────────────────────
+
 
 class TestSnapshotLifecycle:
     """Tests for snapshot loading and lifecycle."""
@@ -1105,6 +1151,7 @@ class TestSnapshotLifecycle:
 
 # ── Version extraction tests ─────────────────────────────────────────
 
+
 class TestVersionExtraction:
     """Tests for version extraction from STIX bundles."""
 
@@ -1213,6 +1260,7 @@ class TestVersionExtraction:
 
 # ── Metadata tests ───────────────────────────────────────────────────
 
+
 class TestMetadata:
     """Tests for snapshot metadata."""
 
@@ -1317,6 +1365,7 @@ class TestMetadata:
 
 
 # ── Replacement failure tests ────────────────────────────────────────
+
 
 class TestReplacementFailure:
     """Tests for snapshot replacement failure handling."""
@@ -1424,9 +1473,7 @@ class TestReplacementFailure:
         # Status should remain AVAILABLE
         assert svc.get_status() == AttckKnowledgeStatus.AVAILABLE
 
-    def test_filesystem_failure_during_temp_to_current_rename(
-        self, temp_dir: Path
-    ) -> None:
+    def test_filesystem_failure_during_temp_to_current_rename(self, temp_dir: Path) -> None:
         """
         Focused failure-path: temp→current rename fails after current→previous rotation.
 
@@ -1528,6 +1575,7 @@ class TestReplacementFailure:
 
 
 # ── Recovery semantics tests ─────────────────────────────────────────
+
 
 class TestRecoverySemantics:
     """Tests for snapshot load/recovery semantics."""
@@ -1658,6 +1706,7 @@ class TestRecoverySemantics:
 
 # ── Disabled service tests ───────────────────────────────────────────
 
+
 class TestDisabledService:
     """Tests for disabled service behavior."""
 
@@ -1694,6 +1743,7 @@ class TestDisabledService:
 
 
 # ── Path/symlink tests ───────────────────────────────────────────────
+
 
 class TestPathSymlink:
     """Tests for path and symlink handling."""
@@ -1774,6 +1824,7 @@ class TestPathSymlink:
 
 
 # ── Regression tests ─────────────────────────────────────────────────
+
 
 class TestRegression:
     """Regression tests to ensure existing behavior is preserved."""

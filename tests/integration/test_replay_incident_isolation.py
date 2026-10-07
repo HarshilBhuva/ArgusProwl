@@ -175,16 +175,23 @@ def _build_replay_pipeline_with_incidents(
 
     # Create a temporary log file with the events
     import tempfile
+
     with tempfile.NamedTemporaryFile(mode="w", suffix=".log", delete=False) as f:
         f.write("#separator \\x09\n")
         f.write("#set_separator\t,\n")
         f.write("#empty_field\t(empty)\n")
         f.write("#path\tconn\n")
         f.write("#open\t2019-01-01-00-00-00\n")
-        f.write("#fields\tts\tuid\tid.orig_h\tid.orig_p\tid.resp_h\tid.resp_p\tproto\tservice\tduration\torig_bytes\tresp_bytes\tconn_state\thistory\torig_pkts\tresp_pkts\n")
-        f.write("#types\ttime\tstring\taddr\tport\taddr\tport\tenum\tstring\tinterval\tcount\tcount\tstring\tstring\tcount\tcount\n")
+        f.write(
+            "#fields\tts\tuid\tid.orig_h\tid.orig_p\tid.resp_h\tid.resp_p\tproto\tservice\tduration\torig_bytes\tresp_bytes\tconn_state\thistory\torig_pkts\tresp_pkts\n"
+        )
+        f.write(
+            "#types\ttime\tstring\taddr\tport\taddr\tport\tenum\tstring\tinterval\tcount\tcount\tstring\tstring\tcount\tcount\n"
+        )
         for ev in events:
-            f.write(f"{ev.timestamp.timestamp()}\t{ev.attributes.get('uid', 'C_test')}\t{ev.src_ip}\t{ev.src_port}\t{ev.dst_ip}\t{ev.dst_port}\t{ev.protocol}\t\t{ev.timestamp.timestamp()}\t0\t0\tSF\tShADadfF\t1\t1\n")
+            f.write(
+                f"{ev.timestamp.timestamp()}\t{ev.attributes.get('uid', 'C_test')}\t{ev.src_ip}\t{ev.src_port}\t{ev.dst_ip}\t{ev.dst_port}\t{ev.protocol}\t\t{ev.timestamp.timestamp()}\t0\t0\tSF\tShADadfF\t1\t1\n"
+            )
         log_path = f.name
 
     try:
@@ -200,6 +207,7 @@ def _build_replay_pipeline_with_incidents(
         return engine, alerts
     finally:
         import os
+
         os.unlink(log_path)
 
 
@@ -337,9 +345,7 @@ class TestLiveStateUnaffected:
         )
         live_entity_key = live_entity_correlation.compute_entity_key(live_alert)
         live_incident_service.create_incident([live_alert])
-        live_incident_service.get_or_create_incident_for_entity(
-            live_entity_key, [live_alert]
-        )
+        live_incident_service.get_or_create_incident_for_entity(live_entity_key, [live_alert])
 
         # Run replay with separate services
         events = _beacon_events(dst_ip="203.0.113.50", dst_port=8443)
@@ -354,9 +360,7 @@ class TestLiveStateUnaffected:
 
         # Live entity mappings should be unchanged
         live_entity_for_host = live_incident_service.get_incident_for_entity(live_entity_key)
-        assert live_entity_for_host is not None, (
-            "Live entity mapping should remain intact"
-        )
+        assert live_entity_for_host is not None, "Live entity mapping should remain intact"
 
 
 # ===========================================================================
@@ -452,9 +456,7 @@ class TestEntityCorrelationDuringReplay:
 
         # All alerts for same entity should have same incident_id
         incident_ids = {a.incident_id for a in entity_alerts if a.incident_id is not None}
-        assert len(incident_ids) == 1, (
-            "All alerts for same entity should share one incident_id"
-        )
+        assert len(incident_ids) == 1, "All alerts for same entity should share one incident_id"
 
     def test_canonical_entity_key_used(self) -> None:
         """Entity correlation should use canonical compute_entity_key()."""
@@ -493,9 +495,7 @@ class TestEntityCorrelationDuringReplay:
         # The key should be based on dst_ip since hostname/process_name
         # are not available from Zeek conn.log
         expected_key = "*:203.0.113.50"
-        assert expected_key in entity_keys, (
-            f"Expected entity key {expected_key}, got {entity_keys}"
-        )
+        assert expected_key in entity_keys, f"Expected entity key {expected_key}, got {entity_keys}"
 
     def test_no_duplicate_unrelated_incidents_for_same_entity(self) -> None:
         """Should not create multiple incidents for same entity."""
@@ -519,9 +519,7 @@ class TestEntityCorrelationDuringReplay:
 
         # Should have exactly one incident for the entity
         incidents = incident_service.list_incidents()
-        assert len(incidents) == 1, (
-            "Should create exactly one incident for same entity"
-        )
+        assert len(incidents) == 1, "Should create exactly one incident for same entity"
 
 
 # ===========================================================================
@@ -651,9 +649,7 @@ class TestQueueIsolation:
         )
 
         # Queue should be unchanged
-        assert len(live_queue) == initial_queue_size, (
-            "Replay should not mutate AlertQueue"
-        )
+        assert len(live_queue) == initial_queue_size, "Replay should not mutate AlertQueue"
 
     def test_replay_does_not_acknowledge_or_close_queue_alerts(self) -> None:
         """Replay should not perform lifecycle operations on queue."""
@@ -684,9 +680,7 @@ class TestQueueIsolation:
         )
 
         # Queue should still have the test alert
-        assert len(live_queue) == initial_count, (
-            "Replay should not alter queue contents"
-        )
+        assert len(live_queue) == initial_count, "Replay should not alter queue contents"
 
 
 # ===========================================================================
@@ -729,12 +723,8 @@ class TestProviderIsolation:
         )
 
         # No provider dispatch should have occurred
-        assert len(console_deliveries) == 0, (
-            "Replay should not dispatch to ConsoleAlertProvider"
-        )
-        assert len(json_deliveries) == 0, (
-            "Replay should not dispatch to JsonAlertProvider"
-        )
+        assert len(console_deliveries) == 0, "Replay should not dispatch to ConsoleAlertProvider"
+        assert len(json_deliveries) == 0, "Replay should not dispatch to JsonAlertProvider"
 
 
 # ===========================================================================
@@ -775,16 +765,23 @@ class TestBackwardCompatibility:
         )
 
         import tempfile
+
         with tempfile.NamedTemporaryFile(mode="w", suffix=".log", delete=False) as f:
             f.write("#separator \\x09\n")
             f.write("#set_separator\t,\n")
             f.write("#empty_field\t(empty)\n")
             f.write("#path\tconn\n")
             f.write("#open\t2019-01-01-00-00-00\n")
-            f.write("#fields\tts\tuid\tid.orig_h\tid.orig_p\tid.resp_h\tid.resp_p\tproto\tservice\tduration\torig_bytes\tresp_bytes\tconn_state\thistory\torig_pkts\tresp_pkts\n")
-            f.write("#types\ttime\tstring\taddr\tport\taddr\tport\tenum\tstring\tinterval\tcount\tcount\tstring\tstring\tcount\tcount\n")
+            f.write(
+                "#fields\tts\tuid\tid.orig_h\tid.orig_p\tid.resp_h\tid.resp_p\tproto\tservice\tduration\torig_bytes\tresp_bytes\tconn_state\thistory\torig_pkts\tresp_pkts\n"
+            )
+            f.write(
+                "#types\ttime\tstring\taddr\tport\taddr\tport\tenum\tstring\tinterval\tcount\tcount\tstring\tstring\tcount\tcount\n"
+            )
             for ev in events:
-                f.write(f"{ev.timestamp.timestamp()}\t{ev.attributes.get('uid', 'C_test')}\t{ev.src_ip}\t{ev.src_port}\t{ev.dst_ip}\t{ev.dst_port}\t{ev.protocol}\t\t{ev.timestamp.timestamp()}\t0\t0\tSF\tShADadfF\t1\t1\n")
+                f.write(
+                    f"{ev.timestamp.timestamp()}\t{ev.attributes.get('uid', 'C_test')}\t{ev.src_ip}\t{ev.src_port}\t{ev.dst_ip}\t{ev.dst_port}\t{ev.protocol}\t\t{ev.timestamp.timestamp()}\t0\t0\tSF\tShADadfF\t1\t1\n"
+                )
             log_path = f.name
 
         try:
@@ -802,6 +799,7 @@ class TestBackwardCompatibility:
             assert engine.events_processed == len(events)
         finally:
             import os
+
             os.unlink(log_path)
 
     def test_existing_replay_with_explicit_decision_engine(self) -> None:
@@ -836,16 +834,23 @@ class TestBackwardCompatibility:
         explicit_decision_engine = DecisionEngine(cooldown_seconds=0)
 
         import tempfile
+
         with tempfile.NamedTemporaryFile(mode="w", suffix=".log", delete=False) as f:
             f.write("#separator \\x09\n")
             f.write("#set_separator\t,\n")
             f.write("#empty_field\t(empty)\n")
             f.write("#path\tconn\n")
             f.write("#open\t2019-01-01-00-00-00\n")
-            f.write("#fields\tts\tuid\tid.orig_h\tid.orig_p\tid.resp_h\tid.resp_p\tproto\tservice\tduration\torig_bytes\tresp_bytes\tconn_state\thistory\torig_pkts\tresp_pkts\n")
-            f.write("#types\ttime\tstring\taddr\tport\taddr\tport\tenum\tstring\tinterval\tcount\tcount\tstring\tstring\tcount\tcount\n")
+            f.write(
+                "#fields\tts\tuid\tid.orig_h\tid.orig_p\tid.resp_h\tid.resp_p\tproto\tservice\tduration\torig_bytes\tresp_bytes\tconn_state\thistory\torig_pkts\tresp_pkts\n"
+            )
+            f.write(
+                "#types\ttime\tstring\taddr\tport\taddr\tport\tenum\tstring\tinterval\tcount\tcount\tstring\tstring\tcount\tcount\n"
+            )
             for ev in events:
-                f.write(f"{ev.timestamp.timestamp()}\t{ev.attributes.get('uid', 'C_test')}\t{ev.src_ip}\t{ev.src_port}\t{ev.dst_ip}\t{ev.dst_port}\t{ev.protocol}\t\t{ev.timestamp.timestamp()}\t0\t0\tSF\tShADadfF\t1\t1\n")
+                f.write(
+                    f"{ev.timestamp.timestamp()}\t{ev.attributes.get('uid', 'C_test')}\t{ev.src_ip}\t{ev.src_port}\t{ev.dst_ip}\t{ev.dst_port}\t{ev.protocol}\t\t{ev.timestamp.timestamp()}\t0\t0\tSF\tShADadfF\t1\t1\n"
+                )
             log_path = f.name
 
         try:
@@ -863,6 +868,7 @@ class TestBackwardCompatibility:
             assert engine.events_processed == len(events)
         finally:
             import os
+
             os.unlink(log_path)
 
     def test_existing_replay_tests_still_pass(self) -> None:
@@ -926,4 +932,5 @@ class TestBackwardCompatibility:
             assert engine3.events_processed == 3
         finally:
             import os
+
             os.unlink(log_path)

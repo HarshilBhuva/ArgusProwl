@@ -59,7 +59,11 @@ class TemporalEngine:
             return
 
         host = event.src_ip or event.hostname
-        key = (host, event.dst_ip, event.dst_port or 0) if host else (event.dst_ip, event.dst_port or 0)
+        key = (
+            (host, event.dst_ip, event.dst_port or 0)
+            if host
+            else (event.dst_ip, event.dst_port or 0)
+        )
 
         observation = TemporalObservation(
             event_id=event.event_id,
@@ -68,7 +72,7 @@ class TemporalEngine:
             dst_port=event.dst_port or 0,
             src_ip=event.src_ip,
             process_name=event.process_name,
-            pid=getattr(event, 'pid', None),
+            pid=getattr(event, "pid", None),
             username=event.username,
             hostname=event.hostname,
             protocol=event.protocol,
@@ -122,7 +126,9 @@ class TemporalEngine:
             if bucket is None:
                 # Find matching bucket by destination
                 for k, b in self._buckets.items():
-                    if (len(k) == 3 and k[1] == dst_ip and k[2] == port) or (len(k) == 2 and k[0] == dst_ip and k[1] == port):
+                    if (len(k) == 3 and k[1] == dst_ip and k[2] == port) or (
+                        len(k) == 2 and k[0] == dst_ip and k[1] == port
+                    ):
                         bucket = b
                         break
 
@@ -179,12 +185,14 @@ class TemporalEngine:
                         classification = classify_periodicity(periodicity_score)
                         dst_ip = key[1] if len(key) == 3 else key[0]
                         dst_port = key[2] if len(key) == 3 else key[1]
-                        results.append({
-                            **stats,
-                            "periodicity_score": periodicity_score,
-                            "periodicity_classification": classification,
-                            "key": [dst_ip, dst_port],
-                        })
+                        results.append(
+                            {
+                                **stats,
+                                "periodicity_score": periodicity_score,
+                                "periodicity_classification": classification,
+                                "key": [dst_ip, dst_port],
+                            }
+                        )
         return results
 
     def get_key_count(self) -> int:

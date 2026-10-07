@@ -103,8 +103,7 @@ class FeatureVector:
         """Validate feature vector constraints."""
         if self.window_start >= self.window_end:
             raise ValueError(
-                f"window_start ({self.window_start}) must be before "
-                f"window_end ({self.window_end})"
+                f"window_start ({self.window_start}) must be before window_end ({self.window_end})"
             )
         if self.connection_count < 0:
             raise ValueError("connection_count must be non-negative.")

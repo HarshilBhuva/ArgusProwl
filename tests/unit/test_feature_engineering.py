@@ -65,11 +65,11 @@ def sample_normalized_events() -> list[NormalizedEvent]:
             timestamp=base_time + timedelta(seconds=i),
             src_ip="192.168.1.100",
             src_port=12345 + i,
-            dst_ip=f"10.0.0.{i+1}",
+            dst_ip=f"10.0.0.{i + 1}",
             dst_port=[80, 443, 22, 8080, 3306][i],
             protocol="tcp",
             attributes={
-                "uid": f"C{i+1}",
+                "uid": f"C{i + 1}",
                 "service": ["http", "https", "ssh", "http", "mysql"][i],
                 "duration": 1.0 + i * 0.5,
                 "orig_bytes": 1024 * (i + 1),
@@ -156,11 +156,11 @@ class TestStatistics:
 
     def test_calculate_concentration_uniform(self) -> None:
         """Test concentration of uniform distribution."""
-        assert calculate_concentration({"a": 1, "b": 1, "c": 1}) == pytest.approx(1/3)
+        assert calculate_concentration({"a": 1, "b": 1, "c": 1}) == pytest.approx(1 / 3)
 
     def test_calculate_concentration_skewed(self) -> None:
         """Test concentration of skewed distribution."""
-        assert calculate_concentration({"a": 10, "b": 1, "c": 1}) == pytest.approx(10/12)
+        assert calculate_concentration({"a": 10, "b": 1, "c": 1}) == pytest.approx(10 / 12)
 
     def test_calculate_rate_zero_window(self) -> None:
         """Test rate with zero window."""
@@ -287,14 +287,18 @@ class TestAggregators:
         result = aggregate_connection_features([])
         assert result == {}
 
-    def test_aggregate_connection_features_single(self, sample_normalized_event: NormalizedEvent) -> None:
+    def test_aggregate_connection_features_single(
+        self, sample_normalized_event: NormalizedEvent
+    ) -> None:
         """Test aggregation with single event."""
         result = aggregate_connection_features([sample_normalized_event])
         assert result["connection_count"] == 1
         assert result["unique_dst_ports"] == 1
         assert result["unique_dst_ips"] == 1
 
-    def test_aggregate_connection_features_multiple(self, sample_normalized_events: list[NormalizedEvent]) -> None:
+    def test_aggregate_connection_features_multiple(
+        self, sample_normalized_events: list[NormalizedEvent]
+    ) -> None:
         """Test aggregation with multiple events."""
         result = aggregate_connection_features(sample_normalized_events)
         assert result["connection_count"] == 5
@@ -367,7 +371,9 @@ class TestFeatureExtractor:
         assert vector.src_ip == sample_normalized_event.src_ip
         assert vector.connection_count == 1
 
-    def test_extract_single_normalized_event(self, sample_normalized_event: NormalizedEvent) -> None:
+    def test_extract_single_normalized_event(
+        self, sample_normalized_event: NormalizedEvent
+    ) -> None:
         """Test feature extraction from single NormalizedEvent."""
         extractor = FeatureExtractor(window_size_seconds=60.0)
         vector = extractor.extract(sample_normalized_event)
@@ -381,7 +387,9 @@ class TestFeatureExtractor:
         vectors = extractor.extract_batch(sample_normalized_events)
         assert len(vectors) == 5
 
-    def test_extract_batch_normalized(self, sample_normalized_events: list[NormalizedEvent]) -> None:
+    def test_extract_batch_normalized(
+        self, sample_normalized_events: list[NormalizedEvent]
+    ) -> None:
         """Test batch feature extraction with NormalizedEvents."""
         extractor = FeatureExtractor(window_size_seconds=3600.0)
         vectors = extractor.extract_batch(sample_normalized_events)
@@ -411,7 +419,9 @@ class TestFeatureExtractor:
 
         assert extractor.active_window_count == 2
 
-    def test_window_per_source_ip_normalized(self, sample_normalized_event: NormalizedEvent) -> None:
+    def test_window_per_source_ip_normalized(
+        self, sample_normalized_event: NormalizedEvent
+    ) -> None:
         """Test separate windows per source IP with NormalizedEvents."""
         extractor = FeatureExtractor(window_size_seconds=60.0)
 

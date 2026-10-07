@@ -34,14 +34,17 @@ class SysmonCollector(BaseCollector):
         self._sysmon_config = SysmonCollectorConfig(
             channel=config.get("channel", "Microsoft-Windows-Sysmon/Operational"),
             bookmark_path=Path(config.get("bookmark_path", "data/sysmon-bookmark.json")),
-            batch_size=config.get("batch_size", 100), polling_interval=config.get("polling_interval", 1.0),
+            batch_size=config.get("batch_size", 100),
+            polling_interval=config.get("polling_interval", 1.0),
             supported_event_ids=tuple(config.get("supported_event_ids", tuple(range(1)))),
         )
         # Avoid coupling defaults to a mutable config mapping.
         if not config.get("supported_event_ids"):
             self._sysmon_config = SysmonCollectorConfig(
-                self._sysmon_config.channel, self._sysmon_config.bookmark_path,
-                self._sysmon_config.batch_size, self._sysmon_config.polling_interval,
+                self._sysmon_config.channel,
+                self._sysmon_config.bookmark_path,
+                self._sysmon_config.batch_size,
+                self._sysmon_config.polling_interval,
             )
         self._sysmon_config.validate()
         self._parser = SysmonParser()
@@ -132,5 +135,9 @@ class SysmonCollector(BaseCollector):
 
     def status(self) -> dict[str, object]:
         status = super().status()
-        status["sysmon"] = {"bookmark": self.bookmark, "last_event_time": self._last_event_time.isoformat() if self._last_event_time else None, "last_successful_read": self._last_successful_read}
+        status["sysmon"] = {
+            "bookmark": self.bookmark,
+            "last_event_time": self._last_event_time.isoformat() if self._last_event_time else None,
+            "last_successful_read": self._last_successful_read,
+        }
         return status

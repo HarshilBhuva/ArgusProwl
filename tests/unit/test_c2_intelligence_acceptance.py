@@ -199,7 +199,11 @@ def test_scenario_b_benign_periodic_traffic() -> None:
                 hostname=f"host-{host_idx}",
                 process_name="svchost.exe",
                 pid=1024,
-                attributes={"uid": f"C_env_{host_idx}_{i}", "direction": "outbound", "is_expected_system_process": True},
+                attributes={
+                    "uid": f"C_env_{host_idx}_{i}",
+                    "direction": "outbound",
+                    "is_expected_system_process": True,
+                },
             )
             service.record_event(ev)
             if host_idx == 0:
@@ -220,7 +224,11 @@ def test_scenario_b_benign_periodic_traffic() -> None:
         hostname="host-0",
         process_name="svchost.exe",
         pid=1024,
-        attributes={"uid": "C_env_0_last", "direction": "outbound", "is_expected_system_process": True},
+        attributes={
+            "uid": "C_env_0_last",
+            "direction": "outbound",
+            "is_expected_system_process": True,
+        },
     )
     last_event.metadata["is_expected_system_process"] = True
     det = detector.detect(last_event)
@@ -239,7 +247,10 @@ def test_scenario_b_benign_periodic_traffic() -> None:
     assert any(cat in con_categories for cat in ["prevalence", "infrastructure"])
 
     assert "Contradictory context includes" in assessment.explanation
-    assert "environment-wide" in assessment.explanation.lower() or "infrastructure" in assessment.explanation.lower()
+    assert (
+        "environment-wide" in assessment.explanation.lower()
+        or "infrastructure" in assessment.explanation.lower()
+    )
 
 
 def test_scenario_c_unknown_intelligence() -> None:
@@ -424,6 +435,8 @@ def test_scenario_e_replay_context_parity() -> None:
     assert assessment_stream.final_confidence == assessment_replay.final_confidence
     assert assessment_stream.severity == assessment_replay.severity
     assert len(assessment_stream.supporting_evidence) == len(assessment_replay.supporting_evidence)
-    assert len(assessment_stream.contradictory_evidence) == len(assessment_replay.contradictory_evidence)
+    assert len(assessment_stream.contradictory_evidence) == len(
+        assessment_replay.contradictory_evidence
+    )
     assert assessment_stream.explanation == assessment_replay.explanation
     assert assessment_stream.investigation_pivots == assessment_replay.investigation_pivots

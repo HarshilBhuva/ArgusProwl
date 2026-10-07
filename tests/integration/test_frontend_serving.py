@@ -8,6 +8,7 @@ Covers:
 - Graceful degradation when `static/` is absent (backend-only dev)
 - Existing API routes (e.g. /health, /api/v1/*) continue to work
 """
+
 from __future__ import annotations
 
 import os
@@ -45,9 +46,7 @@ def _register_mock_health_service() -> None:
     """
     mock_health_service = MagicMock()
     mock_health_service.check_health.return_value = _sample_health_status()
-    ServiceContainer.get_instance().register_singleton(
-        HealthService, lambda: mock_health_service
-    )
+    ServiceContainer.get_instance().register_singleton(HealthService, lambda: mock_health_service)
 
 
 # ---------------------------------------------------------------------------
@@ -243,7 +242,9 @@ def test_static_dir_cwd_fallback_prefers_local_static_dir(tmp_path, monkeypatch)
     cwd_static.mkdir(parents=True)
     monkeypatch.delenv("ARGUSPROWL_STATIC_DIR", raising=False)
     monkeypatch.delenv("TH_API__STATIC_DIR", raising=False)
-    monkeypatch.setattr("argusprowl.api.app._CONTAINER_STATIC_DIR", str(tmp_path / "missing-container"))
+    monkeypatch.setattr(
+        "argusprowl.api.app._CONTAINER_STATIC_DIR", str(tmp_path / "missing-container")
+    )
     monkeypatch.setattr(Path, "is_dir", lambda self: str(self) == str(cwd_static))
     monkeypatch.setattr(os, "getcwd", lambda: str(cwd_root))
 

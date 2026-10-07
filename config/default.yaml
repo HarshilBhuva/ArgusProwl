@@ -1,5 +1,5 @@
-# Threat Hunter Default Configuration
-app_name: "Threat Hunter"
+# ArgusProwl Default Configuration
+app_name: "ArgusProwl"
 debug: false
 environment: "production"
 

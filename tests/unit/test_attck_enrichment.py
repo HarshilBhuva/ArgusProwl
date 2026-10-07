@@ -1,6 +1,5 @@
 """Tests for Phase 6.3: Post-Decision ATT&CK Alert Enrichment."""
 
-
 from argusprowl.attck.enrichment_service import AttckEnrichmentService
 from argusprowl.attck.knowledge_service import AttckKnowledgeStatus
 from argusprowl.attck.mapping_registry import AttckMapping, MappingType
@@ -17,9 +16,15 @@ class MockKnowledgeService:
         self.is_enabled = enabled
         self._status = status
         self._techniques = {
-            "T1046": AttckTechnique(technique_id="T1046", name="Network Service Discovery", tactic="discovery"),
-            "T1110": AttckTechnique(technique_id="T1110", name="Brute Force", tactic="credential-access"),
-            "T1498": AttckTechnique(technique_id="T1498", name="Network Denial of Service", tactic="impact"),
+            "T1046": AttckTechnique(
+                technique_id="T1046", name="Network Service Discovery", tactic="discovery"
+            ),
+            "T1110": AttckTechnique(
+                technique_id="T1110", name="Brute Force", tactic="credential-access"
+            ),
+            "T1498": AttckTechnique(
+                technique_id="T1498", name="Network Denial of Service", tactic="impact"
+            ),
         }
 
     def get_status(self):
@@ -36,22 +41,39 @@ class MockMappingRegistry:
     def __init__(self):
         self._mappings = {
             "port_scan": [
-                AttckMapping(rule_id="port_scan", technique_id="T1046", mapping_type=MappingType.DIRECT)
+                AttckMapping(
+                    rule_id="port_scan", technique_id="T1046", mapping_type=MappingType.DIRECT
+                )
             ],
             "syn_scan": [
-                AttckMapping(rule_id="syn_scan", technique_id="T1046", mapping_type=MappingType.SUPPORTED),
-                AttckMapping(rule_id="syn_scan", technique_id="T1498", mapping_type=MappingType.SUPPORTED),
+                AttckMapping(
+                    rule_id="syn_scan", technique_id="T1046", mapping_type=MappingType.SUPPORTED
+                ),
+                AttckMapping(
+                    rule_id="syn_scan", technique_id="T1498", mapping_type=MappingType.SUPPORTED
+                ),
             ],
             "event_count_correlation": [
-                AttckMapping(rule_id="event_count_correlation", technique_id="T1110", mapping_type=MappingType.SUPPORTED, condition="authentication-context")
+                AttckMapping(
+                    rule_id="event_count_correlation",
+                    technique_id="T1110",
+                    mapping_type=MappingType.SUPPORTED,
+                    condition="authentication-context",
+                )
             ],
             "unknown_rule": [],
             "none_rule": [
-                AttckMapping(rule_id="none_rule", technique_id="T1046", mapping_type=MappingType.NONE)
+                AttckMapping(
+                    rule_id="none_rule", technique_id="T1046", mapping_type=MappingType.NONE
+                )
             ],
             "contextual_rule": [
-                AttckMapping(rule_id="contextual_rule", technique_id="T1046", mapping_type=MappingType.CONTEXTUAL)
-            ]
+                AttckMapping(
+                    rule_id="contextual_rule",
+                    technique_id="T1046",
+                    mapping_type=MappingType.CONTEXTUAL,
+                )
+            ],
         }
 
     def get_for_rule(self, rule_id):
@@ -220,7 +242,7 @@ def test_enrichment_conditional_mapping_satisfied():
     detector = EventCountCorrelationDetector(
         name="event_count_correlation",
         filter_config={"event_type": "authentication_failed"},
-        config={"correlation": {"filter": {"event_type": "authentication_failed"}}}
+        config={"correlation": {"filter": {"event_type": "authentication_failed"}}},
     )
     detector_registry.register(detector)
     detection_manager = DetectionManager(detector_registry)
@@ -250,7 +272,7 @@ def test_enrichment_conditional_mapping_not_satisfied():
     detector = EventCountCorrelationDetector(
         name="event_count_correlation",
         filter_config={"event_type": "other_event"},
-        config={"correlation": {"filter": {"event_type": "other_event"}}}
+        config={"correlation": {"filter": {"event_type": "other_event"}}},
     )
     detector_registry.register(detector)
     detection_manager = DetectionManager(detector_registry)
@@ -277,7 +299,7 @@ def test_enrichment_conditional_mapping_similar_but_unapproved():
     detector = EventCountCorrelationDetector(
         name="event_count_correlation",
         filter_config={"event_type": "auth_failure"},
-        config={"correlation": {"filter": {"event_type": "auth_failure"}}}
+        config={"correlation": {"filter": {"event_type": "auth_failure"}}},
     )
     detector_registry.register(detector)
     detection_manager = DetectionManager(detector_registry)
@@ -302,9 +324,7 @@ def test_enrichment_conditional_mapping_missing_condition():
 
     detector_registry = DetectorRegistry()
     detector = EventCountCorrelationDetector(
-        name="event_count_correlation",
-        filter_config={},
-        config={}
+        name="event_count_correlation", filter_config={}, config={}
     )
     detector_registry.register(detector)
     detection_manager = DetectionManager(detector_registry)
@@ -333,7 +353,7 @@ def test_enrichment_preserves_security_decision_fields():
     detector = EventCountCorrelationDetector(
         name="event_count_correlation",
         filter_config={"event_type": "authentication_failed"},
-        config={"correlation": {"filter": {"event_type": "authentication_failed"}}}
+        config={"correlation": {"filter": {"event_type": "authentication_failed"}}},
     )
     detector_registry.register(detector)
     detection_manager = DetectionManager(detector_registry)

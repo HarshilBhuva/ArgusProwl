@@ -14,11 +14,13 @@ if TYPE_CHECKING:
     pass
 
 # Valid transitions: (from_state, to_state)
-_VALID_TRANSITIONS: frozenset[tuple[AlertLifecycleState, AlertLifecycleState]] = frozenset({
-    (AlertLifecycleState.OPEN, AlertLifecycleState.ACKNOWLEDGED),
-    (AlertLifecycleState.OPEN, AlertLifecycleState.CLOSED),
-    (AlertLifecycleState.ACKNOWLEDGED, AlertLifecycleState.CLOSED),
-})
+_VALID_TRANSITIONS: frozenset[tuple[AlertLifecycleState, AlertLifecycleState]] = frozenset(
+    {
+        (AlertLifecycleState.OPEN, AlertLifecycleState.ACKNOWLEDGED),
+        (AlertLifecycleState.OPEN, AlertLifecycleState.CLOSED),
+        (AlertLifecycleState.ACKNOWLEDGED, AlertLifecycleState.CLOSED),
+    }
+)
 
 
 def transition_lifecycle(alert: Alert, new_state: AlertLifecycleState) -> Alert:

@@ -1,17 +1,23 @@
-"""Contracts consumed by use cases and implemented by infrastructure adapters.
-"""
+"""Contracts consumed by use cases and implemented by infrastructure adapters."""
 
 __all__ = [
-    "AlertProvider", "Collector", "Detector",
-    "LogSource", "Parser", "Storage",
+    "AlertProvider",
+    "Collector",
+    "Detector",
+    "LogSource",
+    "Parser",
+    "Storage",
 ]
 
 
 def __getattr__(name: str) -> type:
     modules = {
-        "AlertProvider": "alert_provider", "Collector": "collector",
+        "AlertProvider": "alert_provider",
+        "Collector": "collector",
         "Detector": "detector",
-        "LogSource": "log_source", "Parser": "parser", "Storage": "storage",
+        "LogSource": "log_source",
+        "Parser": "parser",
+        "Storage": "storage",
     }
     try:
         module_name = modules[name]

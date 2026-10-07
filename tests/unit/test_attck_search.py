@@ -15,10 +15,16 @@ from argusprowl.models.alert import Alert
 from argusprowl.services.alert_search_service import AlertSearchService, AlertSearchStatus
 
 
-def make_alert(*, observations=None, source="port_scan", alert_id=None, host="host-a", created_at=None) -> Alert:
+def make_alert(
+    *, observations=None, source="port_scan", alert_id=None, host="host-a", created_at=None
+) -> Alert:
     kwargs = dict(
-        alert_id=alert_id or uuid4(), title="Test alert", description="Test description",
-        severity=Severity.HIGH, priority=AlertPriority.HIGH, source=source,
+        alert_id=alert_id or uuid4(),
+        title="Test alert",
+        description="Test description",
+        severity=Severity.HIGH,
+        priority=AlertPriority.HIGH,
+        source=source,
         metadata={"attck_observations": observations} if observations is not None else {},
         entity_context={"host": host},
     )
@@ -79,9 +85,17 @@ class TestAttckFilters:
         match = make_alert(observations=[obs("T1046", "SUPPORTED", "Discovery")])
         wrong_type = make_alert(observations=[obs("T1046", "DIRECT", "Discovery")])
         wrong_tactic = make_alert(observations=[obs("T1046", "SUPPORTED", "Execution")])
-        ordinary_mismatch = make_alert(observations=[obs("T1046", "SUPPORTED", "Discovery")], host="host-b")
+        ordinary_mismatch = make_alert(
+            observations=[obs("T1046", "SUPPORTED", "Discovery")], host="host-b"
+        )
         service._queue = _Queue([match, wrong_type, wrong_tactic, ordinary_mismatch])
-        result = service.search(limit=10, technique_id=("T1046",), mapping_type="SUPPORTED", tactic="Discovery", host="host-a")
+        result = service.search(
+            limit=10,
+            technique_id=("T1046",),
+            mapping_type="SUPPORTED",
+            tactic="Discovery",
+            host="host-a",
+        )
         assert result.alerts == (match,)
 
     def test_multiple_values_within_dimension_are_or(self, service):
@@ -138,8 +152,12 @@ def test_queue_and_persistence_are_both_searched(tmp_path: Path):
 def test_same_alert_deduplicates_and_queue_copy_is_authoritative(tmp_path: Path):
     alert_id = uuid4()
     created_at = datetime.now(UTC)
-    persistent = make_alert(alert_id=alert_id, observations=[obs()], host="host-a", created_at=created_at)
-    queue = make_alert(alert_id=alert_id, observations=[obs()], host="host-a", created_at=created_at)
+    persistent = make_alert(
+        alert_id=alert_id, observations=[obs()], host="host-a", created_at=created_at
+    )
+    queue = make_alert(
+        alert_id=alert_id, observations=[obs()], host="host-a", created_at=created_at
+    )
     persistence = AlertPersistence(tmp_path / "alerts.db", max_alerts=10)
     persistence.initialize()
     persistence.save_alert(persistent)

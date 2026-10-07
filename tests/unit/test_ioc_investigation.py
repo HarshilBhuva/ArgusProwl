@@ -154,18 +154,24 @@ def api_client(
     container = ServiceContainer.get_instance()
     container.register_singleton(AlertSearchService, alert_search_service)
     container.register_singleton(AlertQueue, alert_queue)
-    container.register_singleton(ContextualIntelligenceService, intelligence_service := ContextualIntelligenceService(
-        prevalence_tracker=prevalence_tracker,
-        threat_intel_provider=threat_intel_provider,
-    ))
+    container.register_singleton(
+        ContextualIntelligenceService,
+        intelligence_service := ContextualIntelligenceService(
+            prevalence_tracker=prevalence_tracker,
+            threat_intel_provider=threat_intel_provider,
+        ),
+    )
     container.register_singleton(AnalystBehaviorQueryService, behavior_query_service)
     container.register_singleton(AnalystAnnotationService, annotation_service)
     container.register_singleton(IncidentService, incident_service)
     container.register_singleton(EntityCorrelationService, entity_correlation_service)
-    container.register_singleton(IocInvestigationService, IocInvestigationService(
-        alert_search_service=alert_search_service,
-        intelligence_service=intelligence_service,
-    ))
+    container.register_singleton(
+        IocInvestigationService,
+        IocInvestigationService(
+            alert_search_service=alert_search_service,
+            intelligence_service=intelligence_service,
+        ),
+    )
 
     app = create_api_app()
     with TestClient(app) as client:
@@ -175,6 +181,7 @@ def api_client(
 # ---------------------------------------------------------------------------
 # IOC Investigation Tests
 # ---------------------------------------------------------------------------
+
 
 class TestIocInvestigationEndpoint:
     """Tests for GET /api/v1/iocs/{indicator}."""
@@ -221,7 +228,11 @@ class TestIocInvestigationEndpoint:
                     severity="MEDIUM",
                     priority="MEDIUM",
                     source="proxy",
-                    entity_context={"dst_ip": "8.8.8.8", "src_ip": "192.168.1.100", "host": "workstation2"},
+                    entity_context={
+                        "dst_ip": "8.8.8.8",
+                        "src_ip": "192.168.1.100",
+                        "host": "workstation2",
+                    },
                     metadata={"rule_id": "http-rule-002"},
                 ),
             ],
@@ -289,7 +300,11 @@ class TestIocInvestigationEndpoint:
                     severity="HIGH",
                     priority="HIGH",
                     source="web-proxy",
-                    entity_context={"domain": "example.com", "dst_ip": "93.184.216.34", "host": "workstation1"},
+                    entity_context={
+                        "domain": "example.com",
+                        "dst_ip": "93.184.216.34",
+                        "host": "workstation1",
+                    },
                     metadata={"rule_id": "web-rule-001"},
                 ),
                 _make_alert(
@@ -491,7 +506,7 @@ class TestIocInvestigationEndpoint:
                     source="dns-resolver",
                     entity_context={
                         "domain": "internal.example.com",  # This matches our query
-                        "dst_ip": "10.1.1.10",             # This exists but shouldn't be used for prevalence
+                        "dst_ip": "10.1.1.10",  # This exists but shouldn't be used for prevalence
                     },
                     metadata={"rule_id": "dns-rule-001"},
                 ),
@@ -629,7 +644,7 @@ class TestIocInvestigationEndpoint:
                     source="correlation-engine",
                     entity_context={
                         "src_ip": "192.168.1.100",
-                        "dst_ip": "10.0.0.5",        # Matches our query
+                        "dst_ip": "10.0.0.5",  # Matches our query
                         "domain": "example.com",
                     },
                     metadata={"rule_id": "multi-rule-001"},
@@ -691,7 +706,7 @@ class TestIocInvestigationEndpoint:
                     entity_context={
                         "src_ip": "192.168.1.100",
                         "dst_ip": "10.0.0.5",
-                        "domain": "example.com",     # Matches our query
+                        "domain": "example.com",  # Matches our query
                     },
                     metadata={"rule_id": "multi-rule-002"},
                 ),
@@ -851,7 +866,9 @@ class TestIocInvestigationEndpoint:
         assert len(data["timeline"]) >= 2  # At least 2 observation items + 1 intelligence item
 
         # First items should be observations (sorted newest first)
-        observation_items = [item for item in data["timeline"] if item["item_type"] == "OBSERVATION"]
+        observation_items = [
+            item for item in data["timeline"] if item["item_type"] == "OBSERVATION"
+        ]
         assert len(observation_items) == 2
         # First observation should be the late alert (newest timestamp)
         assert observation_items[0]["title"] == "IOC observed as dst_ip"
@@ -863,7 +880,9 @@ class TestIocInvestigationEndpoint:
         assert observation_items[0]["source_id"] == sorted_obs[0]["alert_id"]
 
         # Should have one intelligence item
-        intelligence_items = [item for item in data["timeline"] if item["item_type"] == "INTELLIGENCE"]
+        intelligence_items = [
+            item for item in data["timeline"] if item["item_type"] == "INTELLIGENCE"
+        ]
         assert len(intelligence_items) == 1
         assert intelligence_items[0]["title"] == "Threat intelligence reputation"
         assert "BENIGN" in intelligence_items[0]["summary"]

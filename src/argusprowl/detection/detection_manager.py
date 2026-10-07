@@ -201,9 +201,7 @@ class DetectionManager:
             "detector_count": self.detector_count,
             "enabled_detector_count": self.enabled_detector_count,
             "detection_rate": (
-                self._detection_count / self._processed_count
-                if self._processed_count > 0
-                else 0.0
+                self._detection_count / self._processed_count if self._processed_count > 0 else 0.0
             ),
         }
 

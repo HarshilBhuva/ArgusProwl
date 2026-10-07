@@ -253,7 +253,8 @@ class AlertQueue:
 
         if self._entity_correlation_service is not None:
             filtered = [
-                alert for alert in snapshot
+                alert
+                for alert in snapshot
                 if self._entity_correlation_service.compute_entity_key(alert) == entity_key
             ]
         else:
@@ -289,10 +290,7 @@ class AlertQueue:
         with self._lock:
             snapshot: list[Alert] = list(self._alerts.values())
 
-        filtered = [
-            alert for alert in snapshot
-            if alert.incident_id == incident_id
-        ]
+        filtered = [alert for alert in snapshot if alert.incident_id == incident_id]
 
         if sort:
             return sort_alerts(filtered)

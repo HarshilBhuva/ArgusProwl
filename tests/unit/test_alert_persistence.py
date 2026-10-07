@@ -109,9 +109,7 @@ class TestTableCreation:
         persistence.initialize()
 
         conn = sqlite3.connect(str(persistence._db_path))
-        tables = conn.execute(
-            "SELECT name FROM sqlite_master WHERE type='table'"
-        ).fetchall()
+        tables = conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
         conn.close()
 
         table_names = {t[0] for t in tables}
@@ -123,9 +121,7 @@ class TestTableCreation:
         persistence.initialize()
 
         conn = sqlite3.connect(str(persistence._db_path))
-        indexes = conn.execute(
-            "SELECT name FROM sqlite_master WHERE type='index'"
-        ).fetchall()
+        indexes = conn.execute("SELECT name FROM sqlite_master WHERE type='index'").fetchall()
         conn.close()
 
         index_names = {i[0] for i in indexes}
@@ -147,7 +143,9 @@ class TestTableCreation:
 class TestSaveLoad:
     """Tests for save and load operations."""
 
-    def test_save_and_load_alert(self, initialized_persistence: AlertPersistence, sample_alert: Alert) -> None:
+    def test_save_and_load_alert(
+        self, initialized_persistence: AlertPersistence, sample_alert: Alert
+    ) -> None:
         """Alert can be saved and loaded."""
         result = initialized_persistence.save_alert(sample_alert)
         assert result is True
@@ -163,7 +161,9 @@ class TestSaveLoad:
         loaded = initialized_persistence.load_alert(uuid4())
         assert loaded is None
 
-    def test_save_returns_true_on_success(self, initialized_persistence: AlertPersistence, sample_alert: Alert) -> None:
+    def test_save_returns_true_on_success(
+        self, initialized_persistence: AlertPersistence, sample_alert: Alert
+    ) -> None:
         """save_alert returns True when successful."""
         result = initialized_persistence.save_alert(sample_alert)
         assert result is True
@@ -198,7 +198,9 @@ class TestStatus:
         persistence.initialize()
         assert persistence.get_status() == AlertPersistenceStatus.EMPTY
 
-    def test_status_available_after_write(self, initialized_persistence: AlertPersistence, sample_alert: Alert) -> None:
+    def test_status_available_after_write(
+        self, initialized_persistence: AlertPersistence, sample_alert: Alert
+    ) -> None:
         """Status is AVAILABLE after successful write."""
         initialized_persistence.save_alert(sample_alert)
         assert initialized_persistence.get_status() == AlertPersistenceStatus.AVAILABLE
@@ -220,7 +222,9 @@ class TestStatus:
         persistence.initialize()
         assert persistence.get_status() == AlertPersistenceStatus.UNAVAILABLE
 
-    def test_status_degraded_with_malformed_rows(self, initialized_persistence: AlertPersistence) -> None:
+    def test_status_degraded_with_malformed_rows(
+        self, initialized_persistence: AlertPersistence
+    ) -> None:
         """Status is DEGRADED when some rows are malformed."""
         # Insert a valid alert
         alert = Alert(
@@ -269,7 +273,9 @@ class TestStatus:
 class TestListOperations:
     """Tests for list operations."""
 
-    def test_list_recent_returns_newest_first(self, initialized_persistence: AlertPersistence) -> None:
+    def test_list_recent_returns_newest_first(
+        self, initialized_persistence: AlertPersistence
+    ) -> None:
         """Alerts are ordered by created_at DESC."""
         alerts = []
         for i in range(5):
@@ -291,13 +297,17 @@ class TestListOperations:
         for i in range(len(result.alerts) - 1):
             assert result.alerts[i].created_at >= result.alerts[i + 1].created_at
 
-    def test_list_recent_empty_when_no_data(self, initialized_persistence: AlertPersistence) -> None:
+    def test_list_recent_empty_when_no_data(
+        self, initialized_persistence: AlertPersistence
+    ) -> None:
         """list_recent returns empty result when no alerts."""
         result = initialized_persistence.list_recent()
         assert result.status == AlertPersistenceStatus.EMPTY
         assert len(result.alerts) == 0
 
-    def test_list_by_entity_returns_matching_alerts(self, initialized_persistence: AlertPersistence) -> None:
+    def test_list_by_entity_returns_matching_alerts(
+        self, initialized_persistence: AlertPersistence
+    ) -> None:
         """Entity-key query returns correct alerts."""
         entity_key = "testhost:*"
 
@@ -330,13 +340,17 @@ class TestListOperations:
         for alert in result.alerts:
             assert alert.entity_context.get("host") == "testhost"
 
-    def test_list_by_entity_empty_when_no_match(self, initialized_persistence: AlertPersistence) -> None:
+    def test_list_by_entity_empty_when_no_match(
+        self, initialized_persistence: AlertPersistence
+    ) -> None:
         """list_by_entity returns empty when no matches."""
         result = initialized_persistence.list_by_entity("nonexistent:*")
         assert result.status == AlertPersistenceStatus.EMPTY
         assert len(result.alerts) == 0
 
-    def test_list_by_incident_returns_matching_alerts(self, initialized_persistence: AlertPersistence) -> None:
+    def test_list_by_incident_returns_matching_alerts(
+        self, initialized_persistence: AlertPersistence
+    ) -> None:
         """Incident-id query returns correct alerts."""
         incident_id = uuid4()
 
@@ -369,7 +383,9 @@ class TestListOperations:
         for alert in result.alerts:
             assert alert.incident_id == incident_id
 
-    def test_list_by_incident_empty_when_no_match(self, initialized_persistence: AlertPersistence) -> None:
+    def test_list_by_incident_empty_when_no_match(
+        self, initialized_persistence: AlertPersistence
+    ) -> None:
         """list_by_incident returns empty when no matches."""
         result = initialized_persistence.list_by_incident(uuid4())
         assert result.status == AlertPersistenceStatus.EMPTY
@@ -401,7 +417,9 @@ class TestListOperations:
 class TestDuplicateSemantics:
     """Tests for duplicate alert handling."""
 
-    def test_duplicate_alert_id_idempotent(self, initialized_persistence: AlertPersistence, sample_alert: Alert) -> None:
+    def test_duplicate_alert_id_idempotent(
+        self, initialized_persistence: AlertPersistence, sample_alert: Alert
+    ) -> None:
         """Saving same alert_id twice is idempotent."""
         result1 = initialized_persistence.save_alert(sample_alert)
         result2 = initialized_persistence.save_alert(sample_alert)
@@ -413,7 +431,9 @@ class TestDuplicateSemantics:
         result = initialized_persistence.list_recent()
         assert len(result.alerts) == 1
 
-    def test_duplicate_conflicting_alert_rejected(self, initialized_persistence: AlertPersistence) -> None:
+    def test_duplicate_conflicting_alert_rejected(
+        self, initialized_persistence: AlertPersistence
+    ) -> None:
         """Saving alert with same ID but different payload is rejected."""
         alert1 = Alert(
             alert_id=uuid4(),
@@ -441,7 +461,9 @@ class TestDuplicateSemantics:
         assert loaded is not None
         assert loaded.title == "Original"
 
-    def test_duplicate_conflicting_alert_preserves_original(self, initialized_persistence: AlertPersistence) -> None:
+    def test_duplicate_conflicting_alert_preserves_original(
+        self, initialized_persistence: AlertPersistence
+    ) -> None:
         """Rejected duplicate does not overwrite original."""
         alert1 = Alert(
             alert_id=uuid4(),
@@ -602,12 +624,16 @@ class TestRestartPersistence:
 class TestLifecyclePersistence:
     """Tests for lifecycle state persistence."""
 
-    def test_open_alert_persistence(self, initialized_persistence: AlertPersistence, sample_alert: Alert) -> None:
+    def test_open_alert_persistence(
+        self, initialized_persistence: AlertPersistence, sample_alert: Alert
+    ) -> None:
         """OPEN alerts are persisted."""
         initialized_persistence.save_alert(sample_alert)
         assert sample_alert.lifecycle_state == AlertLifecycleState.OPEN
 
-    def test_acknowledged_alert_persistence(self, initialized_persistence: AlertPersistence, sample_alert: Alert) -> None:
+    def test_acknowledged_alert_persistence(
+        self, initialized_persistence: AlertPersistence, sample_alert: Alert
+    ) -> None:
         """ACKNOWLEDGED lifecycle state is persisted."""
         initialized_persistence.save_alert(sample_alert)
         initialized_persistence.update_lifecycle(sample_alert.alert_id, "ACKNOWLEDGED")
@@ -616,7 +642,9 @@ class TestLifecyclePersistence:
         assert loaded is not None
         assert loaded.lifecycle_state == AlertLifecycleState.ACKNOWLEDGED
 
-    def test_closed_alert_persistence(self, initialized_persistence: AlertPersistence, sample_alert: Alert) -> None:
+    def test_closed_alert_persistence(
+        self, initialized_persistence: AlertPersistence, sample_alert: Alert
+    ) -> None:
         """CLOSED lifecycle state is persisted."""
         initialized_persistence.save_alert(sample_alert)
         initialized_persistence.update_lifecycle(sample_alert.alert_id, "CLOSED")
@@ -645,7 +673,9 @@ class TestLifecyclePersistence:
         assert loaded.lifecycle_state == AlertLifecycleState.ACKNOWLEDGED
         persistence2.close()
 
-    def test_lifecycle_transition_updates_persistence(self, initialized_persistence: AlertPersistence, sample_alert: Alert) -> None:
+    def test_lifecycle_transition_updates_persistence(
+        self, initialized_persistence: AlertPersistence, sample_alert: Alert
+    ) -> None:
         """Acknowledge/close updates persisted state."""
         initialized_persistence.save_alert(sample_alert)
 
@@ -655,12 +685,14 @@ class TestLifecyclePersistence:
         loaded = initialized_persistence.load_alert(sample_alert.alert_id)
         assert loaded.lifecycle_state == AlertLifecycleState.ACKNOWLEDGED
 
-    def test_lifecycle_persistence_failure(self, initialized_persistence: AlertPersistence, sample_alert: Alert) -> None:
+    def test_lifecycle_persistence_failure(
+        self, initialized_persistence: AlertPersistence, sample_alert: Alert
+    ) -> None:
         """Lifecycle transition in memory succeeds even if persistence fails."""
         initialized_persistence.save_alert(sample_alert)
 
         # Mock the connection to fail
-        with patch.object(initialized_persistence, '_get_connection') as mock_conn:
+        with patch.object(initialized_persistence, "_get_connection") as mock_conn:
             mock_conn.return_value.execute.side_effect = sqlite3.Error("disk I/O error")
 
             result = initialized_persistence.update_lifecycle(sample_alert.alert_id, "CLOSED")
@@ -683,9 +715,11 @@ class TestFailureSemantics:
         result = persistence.list_recent()
         assert result.status == AlertPersistenceStatus.UNAVAILABLE
 
-    def test_write_failure(self, initialized_persistence: AlertPersistence, sample_alert: Alert) -> None:
+    def test_write_failure(
+        self, initialized_persistence: AlertPersistence, sample_alert: Alert
+    ) -> None:
         """Write failure returns False, does not raise."""
-        with patch.object(initialized_persistence, '_get_connection') as mock_conn:
+        with patch.object(initialized_persistence, "_get_connection") as mock_conn:
             mock_conn.return_value.execute.side_effect = sqlite3.Error("disk I/O error")
 
             result = initialized_persistence.save_alert(sample_alert)
@@ -694,19 +728,21 @@ class TestFailureSemantics:
 
     def test_read_failure(self, initialized_persistence: AlertPersistence) -> None:
         """Read failure returns AlertQueryResult with UNAVAILABLE."""
-        with patch.object(initialized_persistence, '_get_connection') as mock_conn:
+        with patch.object(initialized_persistence, "_get_connection") as mock_conn:
             mock_conn.return_value.execute.side_effect = sqlite3.Error("disk I/O error")
 
             result = initialized_persistence.list_recent()
             assert result.status == AlertPersistenceStatus.UNAVAILABLE
 
-    def test_degraded_state_does_not_affect_detection(self, initialized_persistence: AlertPersistence, sample_alert: Alert) -> None:
+    def test_degraded_state_does_not_affect_detection(
+        self, initialized_persistence: AlertPersistence, sample_alert: Alert
+    ) -> None:
         """Persistence failure does not disrupt AlertQueue."""
         # Save alert successfully
         initialized_persistence.save_alert(sample_alert)
 
         # Then cause a failure
-        with patch.object(initialized_persistence, '_get_connection') as mock_conn:
+        with patch.object(initialized_persistence, "_get_connection") as mock_conn:
             mock_conn.return_value.execute.side_effect = sqlite3.Error("disk I/O error")
 
             result = initialized_persistence.save_alert(sample_alert)
@@ -760,7 +796,7 @@ class TestAlertManagerIntegration:
         manager = AlertManager(alert_queue=queue, alert_persistence=persistence)
 
         # Cause persistence to fail
-        with patch.object(persistence, 'save_alert', return_value=False):
+        with patch.object(persistence, "save_alert", return_value=False):
             alert = Alert(
                 title="Test",
                 description="Desc",
@@ -976,7 +1012,9 @@ class TestSecurity:
         # Should not raise, limit should be capped
         assert result.status in (AlertPersistenceStatus.EMPTY, AlertPersistenceStatus.AVAILABLE)
 
-    def test_parameterized_queries(self, initialized_persistence: AlertPersistence, sample_alert: Alert) -> None:
+    def test_parameterized_queries(
+        self, initialized_persistence: AlertPersistence, sample_alert: Alert
+    ) -> None:
         """All queries use parameterized SQL."""
         initialized_persistence.save_alert(sample_alert)
 
@@ -1129,7 +1167,9 @@ class TestConcurrency:
 class TestCanonicalEntityKey:
     """Tests for canonical entity key handling."""
 
-    def test_entity_key_matches_entity_correlation_service(self, initialized_persistence: AlertPersistence) -> None:
+    def test_entity_key_matches_entity_correlation_service(
+        self, initialized_persistence: AlertPersistence
+    ) -> None:
         """Persisted entity key matches EntityCorrelationService output."""
         entity_service = EntityCorrelationService()
 
@@ -1247,7 +1287,9 @@ class TestListAll:
         assert len(result.alerts) <= 100
         assert result.status == AlertPersistenceStatus.AVAILABLE
 
-    def test_list_all_limit_none_returns_full_set(self, initialized_persistence: AlertPersistence) -> None:
+    def test_list_all_limit_none_returns_full_set(
+        self, initialized_persistence: AlertPersistence
+    ) -> None:
         """list_all(None) returns the complete retained set."""
         for i in range(75):
             alert = Alert(
@@ -1332,7 +1374,9 @@ class TestListAll:
         assert result.status == AlertPersistenceStatus.UNAVAILABLE
         assert result.reason == "unavailable"
 
-    def test_list_all_deterministic_ordering(self, initialized_persistence: AlertPersistence) -> None:
+    def test_list_all_deterministic_ordering(
+        self, initialized_persistence: AlertPersistence
+    ) -> None:
         """list_all returns alerts in deterministic order."""
         base_time = datetime(2026, 1, 1, 10, 0, 0, tzinfo=UTC)
         for i in range(10):
@@ -1424,7 +1468,9 @@ class TestListAll:
         assert len(result.alerts) == 1
         assert result.alerts[0].lifecycle_state == AlertLifecycleState.ACKNOWLEDGED
 
-    def test_list_all_no_persistence_writes(self, initialized_persistence: AlertPersistence) -> None:
+    def test_list_all_no_persistence_writes(
+        self, initialized_persistence: AlertPersistence
+    ) -> None:
         """list_all does not modify the database."""
         alert = Alert(
             alert_id=uuid4(),
@@ -1506,7 +1552,9 @@ class TestClose:
         assert initialized_persistence._connection is None
         assert initialized_persistence._initialized is False
 
-    def test_operations_after_close_fail_gracefully(self, initialized_persistence: AlertPersistence) -> None:
+    def test_operations_after_close_fail_gracefully(
+        self, initialized_persistence: AlertPersistence
+    ) -> None:
         """Operations after close() fail gracefully."""
         initialized_persistence.close()
 
@@ -1644,7 +1692,13 @@ class TestPhase541StatusPropagation:
         for _ in range(2):
             conn.execute(
                 "INSERT INTO alerts (alert_id, payload, lifecycle_state, created_at, entity_key) VALUES (?, ?, ?, ?, ?)",
-                (str(uuid4()), "not valid json", "OPEN", datetime.now(UTC).isoformat(), "testhost:*"),
+                (
+                    str(uuid4()),
+                    "not valid json",
+                    "OPEN",
+                    datetime.now(UTC).isoformat(),
+                    "testhost:*",
+                ),
             )
         conn.commit()
         conn.close()

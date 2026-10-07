@@ -55,7 +55,10 @@ class TestEntityBehaviorSummary:
         assert summary.observation_count == 3
         assert summary.distinct_value_count == 2
         assert summary.top_values == [("python", 2), ("java", 1)]
-        assert summary.narrative == "Observed 3 times across 2 distinct values. Most frequently observed values: python, java."
+        assert (
+            summary.narrative
+            == "Observed 3 times across 2 distinct values. Most frequently observed values: python, java."
+        )
 
     def test_summary_first_last_timestamps(self) -> None:
         """Test first and last timestamps in summary."""
@@ -115,7 +118,9 @@ class TestEntityBehaviorSummary:
         timestamp = datetime(2026, 9, 3, 10, 0, 0, tzinfo=UTC)
 
         for i in range(20):
-            service.record_observation("hostname", "server01", "process_name", f"proc_{i}", timestamp)
+            service.record_observation(
+                "hostname", "server01", "process_name", f"proc_{i}", timestamp
+            )
 
         summary = service.get_summary("hostname", "server01", "process_name", max_top_values=5)
         assert summary is not None
@@ -129,7 +134,9 @@ class TestEntityBehaviorSummary:
         oversized_value = "this_is_a_very_long_process_name_that_exceeds_the_limit"
         expected_hash = sha256(oversized_value.encode("utf-8")).hexdigest()
 
-        service.record_observation("hostname", "server01", "process_name", oversized_value, timestamp)
+        service.record_observation(
+            "hostname", "server01", "process_name", oversized_value, timestamp
+        )
 
         summary = service.get_summary("hostname", "server01", "process_name")
         assert summary is not None
@@ -244,7 +251,9 @@ class TestEntityBehaviorSummary:
 
         def writer() -> None:
             for i in range(100):
-                service.record_observation("hostname", "server01", "process_name", f"proc_{i % 10}", timestamp)
+                service.record_observation(
+                    "hostname", "server01", "process_name", f"proc_{i % 10}", timestamp
+                )
 
         def reader() -> None:
             for _ in range(100):

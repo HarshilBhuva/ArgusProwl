@@ -141,53 +141,71 @@ class CorrelatedActivity:
         """Serialize to DetectionResult-compatible evidence entries."""
         evidence: list[dict[str, object]] = []
         if self.process_name:
-            evidence.append({
-                "field": "process_name",
-                "observed": self.process_name,
-                "condition": "equals",
-            })
+            evidence.append(
+                {
+                    "field": "process_name",
+                    "observed": self.process_name,
+                    "condition": "equals",
+                }
+            )
         if self.pid is not None:
-            evidence.append({
-                "field": "process_id",
-                "observed": self.pid,
-                "condition": "equals",
-            })
+            evidence.append(
+                {
+                    "field": "process_id",
+                    "observed": self.pid,
+                    "condition": "equals",
+                }
+            )
         if self.username:
-            evidence.append({
-                "field": "username",
-                "observed": self.username,
-                "condition": "equals",
-            })
+            evidence.append(
+                {
+                    "field": "username",
+                    "observed": self.username,
+                    "condition": "equals",
+                }
+            )
         if self.hostname:
-            evidence.append({
-                "field": "hostname",
-                "observed": self.hostname,
+            evidence.append(
+                {
+                    "field": "hostname",
+                    "observed": self.hostname,
+                    "condition": "equals",
+                }
+            )
+        evidence.append(
+            {
+                "field": "destination",
+                "observed": self.dst_ip,
                 "condition": "equals",
-            })
-        evidence.append({
-            "field": "destination",
-            "observed": self.dst_ip,
-            "condition": "equals",
-        })
-        evidence.append({
-            "field": "destination_port",
-            "observed": self.dst_port,
-            "condition": "equals",
-        })
+            }
+        )
+        evidence.append(
+            {
+                "field": "destination_port",
+                "observed": self.dst_port,
+                "condition": "equals",
+            }
+        )
         if self.protocol:
-            evidence.append({
-                "field": "protocol",
-                "observed": self.protocol,
+            evidence.append(
+                {
+                    "field": "protocol",
+                    "observed": self.protocol,
+                    "condition": "equals",
+                }
+            )
+        evidence.append(
+            {
+                "field": "direction",
+                "observed": self.direction.value,
                 "condition": "equals",
-            })
-        evidence.append({
-            "field": "direction",
-            "observed": self.direction.value,
-            "condition": "equals",
-        })
-        evidence.append({
-            "field": "observation_count",
-            "observed": self.observation_count,
-            "condition": "greater_than_or_equal",
-        })
+            }
+        )
+        evidence.append(
+            {
+                "field": "observation_count",
+                "observed": self.observation_count,
+                "condition": "greater_than_or_equal",
+            }
+        )
         return evidence

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Start the Threat Hunter API server through the repository-local .venv.
+# Start the ArgusProwl API server through the repository-local .venv.
 #
 # Usage:
 #   ./scripts/server

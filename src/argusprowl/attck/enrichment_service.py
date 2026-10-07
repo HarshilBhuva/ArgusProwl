@@ -112,7 +112,9 @@ class AttckEnrichmentService:
             if detector is None:
                 return False
 
-            if type(detector).__name__ == "EventCountCorrelationDetector" and hasattr(detector, "get_config"):
+            if type(detector).__name__ == "EventCountCorrelationDetector" and hasattr(
+                detector, "get_config"
+            ):
                 correlation = detector.get_config("correlation", {})
                 filter_config = correlation.get("filter", {})
                 event_type = filter_config.get("event_type", "")

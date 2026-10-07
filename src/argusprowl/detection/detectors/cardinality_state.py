@@ -126,7 +126,9 @@ class CardinalityState:
             self._unique_counts[cardinality_value] += 1
             return True
 
-    def check_threshold(self, threshold: int, event: NormalizedEvent | None = None) -> tuple[bool, int, Any]:
+    def check_threshold(
+        self, threshold: int, event: NormalizedEvent | None = None
+    ) -> tuple[bool, int, Any]:
         """Check if threshold is met and return detection info.
 
         Args:
@@ -138,8 +140,10 @@ class CardinalityState:
             If triggered, trigger_event_id is the event that crossed threshold.
         """
         with self._lock:
-            reference_time = event.timestamp if event is not None else (
-                self._observations[-1][0] if self._observations else None
+            reference_time = (
+                event.timestamp
+                if event is not None
+                else (self._observations[-1][0] if self._observations else None)
             )
 
             if reference_time is not None:
@@ -150,8 +154,7 @@ class CardinalityState:
             # Re-arm if the original trigger event has expired from the window
             if self._triggered:
                 trigger_still_present = any(
-                    eid == self._trigger_event_id
-                    for _, eid, _ in self._observations
+                    eid == self._trigger_event_id for _, eid, _ in self._observations
                 )
                 if not trigger_still_present:
                     self._triggered = False

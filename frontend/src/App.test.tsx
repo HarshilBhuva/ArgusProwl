@@ -45,7 +45,7 @@ const mockUseRules = useRules as ReturnType<typeof vi.fn>;
 const mockUseRuleDetail = useRuleDetail as ReturnType<typeof vi.fn>;
 const mockUseEvidence = useEvidence as ReturnType<typeof vi.fn>;
 
-describe('Threat Hunter Frontend', () => {
+describe('ArgusProwl Frontend', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     window.history.pushState({}, '', '/');

@@ -39,7 +39,6 @@ def api_client(evidence_service: MagicMock) -> TestClient:
 
 
 class TestTelemetryEvidenceApi:
-
     def test_search_evidence(self, api_client: TestClient, evidence_service: MagicMock) -> None:
         ev_id = uuid.uuid4()
         event = NormalizedEvent(
@@ -62,7 +61,9 @@ class TestTelemetryEvidenceApi:
             returned_count=1,
         )
 
-        res = api_client.get("/api/v1/evidence", params={"limit": 10, "entity_type": "ip", "entity_id": "1.2.3.4"})
+        res = api_client.get(
+            "/api/v1/evidence", params={"limit": 10, "entity_type": "ip", "entity_id": "1.2.3.4"}
+        )
         assert res.status_code == 200
         data = res.json()
         assert data["total_count"] == 1
@@ -126,7 +127,9 @@ class TestTelemetryEvidenceApi:
         assert data["record"]["event_id"] == str(ev_id)
         assert data["record"]["provenance"] == "CONTRIBUTING_EVENT"
 
-    def test_get_evidence_detail_not_found(self, api_client: TestClient, evidence_service: MagicMock) -> None:
+    def test_get_evidence_detail_not_found(
+        self, api_client: TestClient, evidence_service: MagicMock
+    ) -> None:
         evidence_service.get_detail.return_value = None
         res = api_client.get(f"/api/v1/evidence/{uuid.uuid4()}")
         assert res.status_code == 404
@@ -159,7 +162,9 @@ class TestTelemetryEvidenceApi:
 
         container.reset_instance()
 
-    def test_stats_route_not_interpreted_as_event_uuid(self, api_client: TestClient, evidence_service: MagicMock) -> None:
+    def test_stats_route_not_interpreted_as_event_uuid(
+        self, api_client: TestClient, evidence_service: MagicMock
+    ) -> None:
         """Prove /evidence/stats is never interpreted as an event UUID path."""
         evidence_service.get_stats.return_value = {
             "retained_events": 10,

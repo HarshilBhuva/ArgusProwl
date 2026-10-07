@@ -24,6 +24,7 @@ from argusprowl.models.alert import Alert
 # Fixtures
 # ---------------------------------------------------------------------------
 
+
 @pytest.fixture
 def base_alert() -> Alert:
     """Create a base alert for testing."""
@@ -135,6 +136,7 @@ def fingerprint() -> AlertFingerprint:
 # ---------------------------------------------------------------------------
 # Filtering Tests
 # ---------------------------------------------------------------------------
+
 
 class TestFilterAlerts:
     """Tests for filter_alerts() function."""
@@ -313,6 +315,7 @@ class TestFilterAlertsEdgeCases:
 # ---------------------------------------------------------------------------
 # Sorting Tests
 # ---------------------------------------------------------------------------
+
 
 class TestSortAlerts:
     """Tests for sort_alerts() function."""
@@ -532,6 +535,7 @@ def _get_sort_key(alert: Alert) -> tuple:
 # Deduplication Invariance Tests
 # ---------------------------------------------------------------------------
 
+
 class TestDeduplicationInvariance:
     """Tests proving filtering and sorting don't affect deduplication."""
 
@@ -568,6 +572,7 @@ class TestDeduplicationInvariance:
     ) -> None:
         """Priority changes should not affect fingerprint."""
         from dataclasses import replace
+
         original_fp = fingerprint.create(base_alert)
         modified = replace(base_alert, priority=AlertPriority.CRITICAL)
         assert fingerprint.create(modified) == original_fp
@@ -576,6 +581,7 @@ class TestDeduplicationInvariance:
 # ---------------------------------------------------------------------------
 # Backward Compatibility Tests
 # ---------------------------------------------------------------------------
+
 
 class TestBackwardCompatibility:
     """Tests for backward compatibility with legacy alerts."""

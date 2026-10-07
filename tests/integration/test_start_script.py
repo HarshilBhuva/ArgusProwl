@@ -129,7 +129,12 @@ def test_start_script_prints_dashboard_url_on_success():
     source = _read_start_script()
     assert "8080" in source
     assert "127.0.0.1" in source
-    assert "Frontend" in source or "dashboard" in source.lower() or "UI" in source or "http" in source.lower()
+    assert (
+        "Frontend" in source
+        or "dashboard" in source.lower()
+        or "UI" in source
+        or "http" in source.lower()
+    )
 
 
 def test_start_script_no_lan_binding():
@@ -142,9 +147,7 @@ def test_start_script_no_frontend_port_fallback():
     """Must not silently fall back to alternate frontend ports."""
     source = _read_start_script()
     for port in ("5173", "5174", "5175", "5176"):
-        assert port not in source, (
-            f"scripts/start must not reference port {port}"
-        )
+        assert port not in source, f"scripts/start must not reference port {port}"
 
 
 # ---------------------------------------------------------------------------

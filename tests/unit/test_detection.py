@@ -371,7 +371,9 @@ class TestLongConnectionDetector:
             total_bytes_received=3 * 1024 * 1024,
         )
 
-        detector = LongConnectionDetector(min_duration_seconds=3600.0, min_bytes_transferred=1024*1024)
+        detector = LongConnectionDetector(
+            min_duration_seconds=3600.0, min_bytes_transferred=1024 * 1024
+        )
         result = detector.detect(vector)
 
         assert result.matched is True

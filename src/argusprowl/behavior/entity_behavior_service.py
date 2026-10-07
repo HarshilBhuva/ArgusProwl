@@ -114,7 +114,9 @@ class EntityBehaviorService:
         if max_profiles <= 0:
             raise ValueError(f"max_profiles must be positive, got {max_profiles}")
         if max_values_per_profile <= 0:
-            raise ValueError(f"max_values_per_profile must be positive, got {max_values_per_profile}")
+            raise ValueError(
+                f"max_values_per_profile must be positive, got {max_values_per_profile}"
+            )
         if max_value_length <= 0:
             raise ValueError(f"max_value_length must be positive, got {max_value_length}")
         if rare_threshold <= 0:
@@ -122,15 +124,25 @@ class EntityBehaviorService:
         if rare_min_observations <= 0:
             raise ValueError(f"rare_min_observations must be positive, got {rare_min_observations}")
         if maturity_min_observations <= 0:
-            raise ValueError(f"maturity_min_observations must be positive, got {maturity_min_observations}")
+            raise ValueError(
+                f"maturity_min_observations must be positive, got {maturity_min_observations}"
+            )
         if maturity_window_seconds <= 0:
-            raise ValueError(f"maturity_window_seconds must be positive, got {maturity_window_seconds}")
+            raise ValueError(
+                f"maturity_window_seconds must be positive, got {maturity_window_seconds}"
+            )
         if baseline_rare_threshold <= 0:
-            raise ValueError(f"baseline_rare_threshold must be positive, got {baseline_rare_threshold}")
+            raise ValueError(
+                f"baseline_rare_threshold must be positive, got {baseline_rare_threshold}"
+            )
         if future_skew_threshold_seconds < 0:
-            raise ValueError(f"future_skew_threshold_seconds must be non-negative, got {future_skew_threshold_seconds}")
+            raise ValueError(
+                f"future_skew_threshold_seconds must be non-negative, got {future_skew_threshold_seconds}"
+            )
         if baseline_stale_after_seconds <= 0:
-            raise ValueError(f"baseline_stale_after_seconds must be positive, got {baseline_stale_after_seconds}")
+            raise ValueError(
+                f"baseline_stale_after_seconds must be positive, got {baseline_stale_after_seconds}"
+            )
 
         self._max_profiles = max_profiles
         self._max_values_per_profile = max_values_per_profile
@@ -151,10 +163,18 @@ class EntityBehaviorService:
         self._last_save_time: datetime | None = None
 
         # Register counters
-        self._summary_queries_counter = self._register_counter("entity_behavior_summary_queries_total")
-        self._summary_generated_counter = self._register_counter("entity_behavior_summary_generated_total")
-        self._summary_missing_counter = self._register_counter("entity_behavior_summary_missing_total")
-        self._baseline_classifications_counter = self._register_counter("baseline_classifications_total")
+        self._summary_queries_counter = self._register_counter(
+            "entity_behavior_summary_queries_total"
+        )
+        self._summary_generated_counter = self._register_counter(
+            "entity_behavior_summary_generated_total"
+        )
+        self._summary_missing_counter = self._register_counter(
+            "entity_behavior_summary_missing_total"
+        )
+        self._baseline_classifications_counter = self._register_counter(
+            "baseline_classifications_total"
+        )
 
         # Profile storage: profile_key -> EntityBehaviorProfile
         self._profiles: OrderedDict[str, EntityBehaviorProfile] = OrderedDict()
@@ -175,6 +195,7 @@ class EntityBehaviorService:
         """Register or retrieve a counter metric."""
         if self._metrics_collector is None:
             from argusprowl.metrics.metrics import Counter
+
             return Counter(name)
         try:
             return self._metrics_collector.get_counter(name)
@@ -345,10 +366,7 @@ class EntityBehaviorService:
                 aggregated_counts[key] = aggregated_counts.get(key, 0) + count
 
             # Sort top values: count (desc), then value (asc)
-            sorted_values = sorted(
-                aggregated_counts.items(),
-                key=lambda item: (-item[1], item[0])
-            )
+            sorted_values = sorted(aggregated_counts.items(), key=lambda item: (-item[1], item[0]))
 
             top_values = sorted_values[:max_top_values]
 
@@ -674,7 +692,9 @@ class EntityBehaviorService:
         if self._persistence is None:
             return
         try:
-            profiles, value_counts = self._persistence.load_profiles(max_profiles=self._max_profiles)
+            profiles, value_counts = self._persistence.load_profiles(
+                max_profiles=self._max_profiles
+            )
             with self._lock:
                 self._profiles = OrderedDict(profiles)
                 self._value_counts = value_counts
@@ -688,10 +708,10 @@ class EntityBehaviorService:
                     for value in self._value_counts.get(profile_key, {}):
                         value_set.add(value)
                     self._value_sets[profile_key] = value_set
-            logger = __import__('logging').getLogger(__name__)
+            logger = __import__("logging").getLogger(__name__)
             logger.info("Loaded %d persisted profiles", len(self._profiles))
         except Exception as exc:
-            logger = __import__('logging').getLogger(__name__)
+            logger = __import__("logging").getLogger(__name__)
             logger.warning("Failed to load persisted state: %s", exc)
 
     def persist_state(self) -> None:
@@ -703,7 +723,7 @@ class EntityBehaviorService:
                 self._persistence.save_all(dict(self._profiles), dict(self._value_counts))
             self._last_save_time = datetime.now(UTC)
         except Exception as exc:
-            logger = __import__('logging').getLogger(__name__)
+            logger = __import__("logging").getLogger(__name__)
             logger.warning("Failed to persist state: %s", exc)
 
     def should_persist(self) -> bool:
@@ -908,7 +928,9 @@ class EntityBehaviorService:
 
                 # Profile already has correct observation_count=1 from create()
                 # Just update maturity state
-                updated_profile = self._update_maturity_state(profile, effective_ts, processing_time)
+                updated_profile = self._update_maturity_state(
+                    profile, effective_ts, processing_time
+                )
                 self._profiles[profile_key] = updated_profile
 
                 # Map to BaselineMaturityState for result
@@ -963,7 +985,9 @@ class EntityBehaviorService:
 
             # Update profile - increment observation count
             updated_profile = profile.with_observation(effective_ts, is_new)
-            updated_profile = self._update_maturity_state(updated_profile, effective_ts, processing_time)
+            updated_profile = self._update_maturity_state(
+                updated_profile, effective_ts, processing_time
+            )
             self._profiles[profile_key] = updated_profile
 
             # Map updated profile maturity to BaselineMaturityState for result
@@ -1112,10 +1136,7 @@ class EntityBehaviorService:
             value_counts = self._value_counts.get(profile_key, {})
 
             # Build top comparison values (bounded)
-            sorted_values = sorted(
-                value_counts.items(),
-                key=lambda item: (-item[1], item[0])
-            )
+            sorted_values = sorted(value_counts.items(), key=lambda item: (-item[1], item[0]))
             top_comparison = tuple(sorted_values[:5])
 
             return {
@@ -1165,9 +1186,7 @@ class EntityBehaviorService:
         if not isinstance(entity_id, str) or not entity_id:
             raise ValueError("entity_id must be a non-empty string.")
         if len(entity_id) > self._MAX_ENTITY_ID_LENGTH:
-            raise ValueError(
-                f"entity_id exceeds maximum length of {self._MAX_ENTITY_ID_LENGTH}."
-            )
+            raise ValueError(f"entity_id exceeds maximum length of {self._MAX_ENTITY_ID_LENGTH}.")
         if dimension is not None:
             if not isinstance(dimension, str) or not dimension:
                 raise ValueError("dimension must be a non-empty string.")
@@ -1203,22 +1222,27 @@ class EntityBehaviorService:
 
                     # Build top values (bounded)
                     sorted_values = sorted(
-                        value_counts.items(),
-                        key=lambda item: (-item[1], item[0])
+                        value_counts.items(), key=lambda item: (-item[1], item[0])
                     )
-                    top_values = sorted_values[:self._MAX_TOP_VALUES_QUERY]
+                    top_values = sorted_values[: self._MAX_TOP_VALUES_QUERY]
 
-                    results.append({
-                        "entity_type": profile.entity_type,
-                        "entity_id": profile.entity_id,
-                        "dimension": profile.dimension,
-                        "observation_count": profile.observation_count,
-                        "distinct_value_count": profile.distinct_value_count,
-                        "first_seen": profile.first_seen.isoformat() if profile.first_seen else None,
-                        "last_seen": profile.last_seen.isoformat() if profile.last_seen else None,
-                        "maturity": profile.maturity.value,
-                        "top_values": top_values,
-                    })
+                    results.append(
+                        {
+                            "entity_type": profile.entity_type,
+                            "entity_id": profile.entity_id,
+                            "dimension": profile.dimension,
+                            "observation_count": profile.observation_count,
+                            "distinct_value_count": profile.distinct_value_count,
+                            "first_seen": profile.first_seen.isoformat()
+                            if profile.first_seen
+                            else None,
+                            "last_seen": profile.last_seen.isoformat()
+                            if profile.last_seen
+                            else None,
+                            "maturity": profile.maturity.value,
+                            "top_values": top_values,
+                        }
+                    )
 
         # Deterministic ordering by dimension
         results.sort(key=lambda x: x["dimension"])
@@ -1253,16 +1277,17 @@ class EntityBehaviorService:
             self._validate_query_input(entity_type, "placeholder")
 
         valid_maturities = {
-            "empty", "warming", "mature", "stale",
+            "empty",
+            "warming",
+            "mature",
+            "stale",
             ProfileMaturity.EMPTY.value,
             ProfileMaturity.WARMING.value,
             ProfileMaturity.MATURE.value,
             ProfileMaturity.STALE.value,
         }
         if maturity_filter is not None and maturity_filter not in valid_maturities:
-            raise ValueError(
-                f"maturity_filter must be one of: {sorted(valid_maturities)}"
-            )
+            raise ValueError(f"maturity_filter must be one of: {sorted(valid_maturities)}")
 
         results: list[dict] = []
         with self._lock:
@@ -1280,23 +1305,24 @@ class EntityBehaviorService:
                 value_counts = self._value_counts.get(profile_key, {})
 
                 # Build top values (bounded)
-                sorted_values = sorted(
-                    value_counts.items(),
-                    key=lambda item: (-item[1], item[0])
-                )
-                top_values = sorted_values[:self._MAX_TOP_VALUES_QUERY]
+                sorted_values = sorted(value_counts.items(), key=lambda item: (-item[1], item[0]))
+                top_values = sorted_values[: self._MAX_TOP_VALUES_QUERY]
 
-                results.append({
-                    "entity_type": profile.entity_type,
-                    "entity_id": profile.entity_id,
-                    "dimension": profile.dimension,
-                    "observation_count": profile.observation_count,
-                    "distinct_value_count": profile.distinct_value_count,
-                    "first_seen": profile.first_seen.isoformat() if profile.first_seen else None,
-                    "last_seen": profile.last_seen.isoformat() if profile.last_seen else None,
-                    "maturity": profile.maturity.value,
-                    "top_values": top_values,
-                })
+                results.append(
+                    {
+                        "entity_type": profile.entity_type,
+                        "entity_id": profile.entity_id,
+                        "dimension": profile.dimension,
+                        "observation_count": profile.observation_count,
+                        "distinct_value_count": profile.distinct_value_count,
+                        "first_seen": profile.first_seen.isoformat()
+                        if profile.first_seen
+                        else None,
+                        "last_seen": profile.last_seen.isoformat() if profile.last_seen else None,
+                        "maturity": profile.maturity.value,
+                        "top_values": top_values,
+                    }
+                )
 
                 if len(results) >= bounded_max:
                     break
@@ -1367,19 +1393,14 @@ class EntityBehaviorService:
             value_count = value_counts.get(dimension_value, 0)
 
             # Build top comparison values
-            sorted_values = sorted(
-                value_counts.items(),
-                key=lambda item: (-item[1], item[0])
-            )
+            sorted_values = sorted(value_counts.items(), key=lambda item: (-item[1], item[0]))
             top_comparison = tuple(sorted_values[:5])
 
             # Determine classification and reason code
             maturity_state = self._compute_maturity_state(
                 profile, datetime.now(UTC), datetime.now(UTC)
             )
-            classification = self._classify_value(
-                dimension_value, value_counts, maturity_state
-            )
+            classification = self._classify_value(dimension_value, value_counts, maturity_state)
 
             # Map to reason code
             reason_code_map = {
@@ -1389,7 +1410,9 @@ class EntityBehaviorService:
                 BaselineClassification.BASELINE_RARE_VALUE: BaselineReasonCode.VALUE_COUNT_BELOW_THRESHOLD,
                 BaselineClassification.BASELINE_ESTABLISHED: BaselineReasonCode.VALUE_ESTABLISHED,
             }
-            reason_code = reason_code_map.get(classification, BaselineReasonCode.VALUE_COUNT_BELOW_THRESHOLD)
+            reason_code = reason_code_map.get(
+                classification, BaselineReasonCode.VALUE_COUNT_BELOW_THRESHOLD
+            )
 
             # Build explanation
             explanation = (
@@ -1450,9 +1473,7 @@ class EntityBehaviorService:
             BaselineEvidence explaining the classification, or None if
             the result has no profile context (e.g., no profile exists).
         """
-        profile_key = self._build_profile_key(
-            "hostname", result.entity_id, result.field
-        )
+        profile_key = self._build_profile_key("hostname", result.entity_id, result.field)
 
         with self._lock:
             profile = self._profiles.get(profile_key)
@@ -1481,9 +1502,7 @@ class EntityBehaviorService:
 
             # Determine if profile was stale
             effective_time = datetime.now(UTC)
-            maturity_state = self._compute_maturity_state(
-                profile, effective_time
-            )
+            maturity_state = self._compute_maturity_state(profile, effective_time)
             is_stale = maturity_state == BaselineMaturityState.STALE
 
             # Generate evidence based on classification
@@ -1600,18 +1619,14 @@ class EntityBehaviorService:
             top_comparison = tuple(sorted_values[:5])
 
             # Compute maturity state
-            maturity_state = self._compute_maturity_state(
-                profile, processing_time, processing_time
-            )
+            maturity_state = self._compute_maturity_state(profile, processing_time, processing_time)
 
             # Handle STALE -> WARMING transition
             if maturity_state == BaselineMaturityState.STALE:
                 maturity_state = BaselineMaturityState.WARMING
 
             # Classify value
-            classification = self._classify_value(
-                dimension_value, value_counts, maturity_state
-            )
+            classification = self._classify_value(dimension_value, value_counts, maturity_state)
 
             # Generate evidence based on classification
             if classification == BaselineClassification.BASELINE_WARMING:
@@ -1626,8 +1641,10 @@ class EntityBehaviorService:
                     maturity_min_observations=self._maturity_min_observations,
                     maturity_window_seconds=self._maturity_window.total_seconds(),
                     top_comparison_values=top_comparison,
-                    is_stale=(maturity_state == BaselineMaturityState.WARMING
-                              and profile.maturity == ProfileMaturity.STALE),
+                    is_stale=(
+                        maturity_state == BaselineMaturityState.WARMING
+                        and profile.maturity == ProfileMaturity.STALE
+                    ),
                 )
             elif classification == BaselineClassification.BASELINE_NEW_VALUE:
                 return BaselineEvidence.for_new_value(

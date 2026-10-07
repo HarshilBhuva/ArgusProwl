@@ -169,10 +169,12 @@ class EndpointCorrelator:
         # Find existing correlation for this process+destination
         existing = None
         for corr in self._correlations:
-            if (corr.pid == process.pid and
-                corr.hostname == process.hostname and
-                corr.dst_ip == obs.dst_ip and
-                corr.dst_port == obs.dst_port):
+            if (
+                corr.pid == process.pid
+                and corr.hostname == process.hostname
+                and corr.dst_ip == obs.dst_ip
+                and corr.dst_port == obs.dst_port
+            ):
                 existing = corr
                 break
 
@@ -253,10 +255,10 @@ class EndpointCorrelator:
 
     def _extract_pid(self, event: NormalizedEvent) -> int | None:
         """Extract PID from event, checking attributes if not a direct field."""
-        if hasattr(event, 'pid') and event.pid is not None:
+        if hasattr(event, "pid") and event.pid is not None:
             return event.pid
         if event.attributes:
-            pid_val = event.attributes.get('process_id') or event.attributes.get('ProcessId')
+            pid_val = event.attributes.get("process_id") or event.attributes.get("ProcessId")
             if pid_val is not None:
                 try:
                     return int(pid_val)
@@ -264,7 +266,9 @@ class EndpointCorrelator:
                     pass
         return None
 
-    def get_correlations(self, dst_ip: str | None = None, dst_port: int | None = None) -> list[CorrelatedActivity]:
+    def get_correlations(
+        self, dst_ip: str | None = None, dst_port: int | None = None
+    ) -> list[CorrelatedActivity]:
         """Get correlations, optionally filtered by destination.
 
         Args:
@@ -284,7 +288,9 @@ class EndpointCorrelator:
 
         return results
 
-    def get_process_identity(self, hostname: str | None = None, pid: int | None = None) -> ProcessIdentity | None:
+    def get_process_identity(
+        self, hostname: str | None = None, pid: int | None = None
+    ) -> ProcessIdentity | None:
         """Get process identity by (hostname, pid).
 
         Args:

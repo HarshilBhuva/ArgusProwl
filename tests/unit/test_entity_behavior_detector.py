@@ -253,7 +253,7 @@ class TestEntityBehaviorDetectorFirstSeen:
             entity_type="hostname",
             entity_id="server01",
             dimension="process_name",
-            dimension_value="python"
+            dimension_value="python",
         )
         assert final_count == 51, f"Expected count 51, got {final_count}"
 
@@ -333,7 +333,7 @@ class TestEntityBehaviorDetectorFirstSeen:
         service = EntityBehaviorService(
             max_profiles=2,  # Small limit to force eviction
             rare_threshold=3,
-            rare_min_observations=1
+            rare_min_observations=1,
         )
         detector = EntityBehaviorDetector(
             name="eviction_test",
@@ -1334,10 +1334,12 @@ class TestEntityBehaviorDetectorRareValueSemantics:
             assert result1.metadata.get("detection_type") == result2.metadata.get("detection_type")
 
         # Verify final counts match
-        assert service1.get_value_count("hostname", "server01", "process_name", "python") == \
-               service2.get_value_count("hostname", "server01", "process_name", "python")
-        assert service1.get_value_count("hostname", "server01", "process_name", "java") == \
-               service2.get_value_count("hostname", "server01", "process_name", "java")
+        assert service1.get_value_count(
+            "hostname", "server01", "process_name", "python"
+        ) == service2.get_value_count("hostname", "server01", "process_name", "python")
+        assert service1.get_value_count(
+            "hostname", "server01", "process_name", "java"
+        ) == service2.get_value_count("hostname", "server01", "process_name", "java")
 
     def test_malformed_rare_configuration(self) -> None:
         """Test malformed rare configuration raises appropriate errors."""
@@ -1456,7 +1458,9 @@ class TestEntityBehaviorDetectorEvidenceContract:
 
         # Evidence must not contain raw event data
         evidence_text = str(result.evidence)
-        assert "event_id" not in evidence_text.lower() or "event_id" in [e["field"] for e in result.evidence]
+        assert "event_id" not in evidence_text.lower() or "event_id" in [
+            e["field"] for e in result.evidence
+        ]
 
     def test_evidence_value_size_limits(self) -> None:
         """Test that evidence values respect size limits."""
@@ -1684,13 +1688,17 @@ class TestEntityBehaviorDetectorEvidenceContract:
                 assert live_e["condition"] == replay_e["condition"]
 
             # Detection type should match
-            assert result_live.metadata.get("detection_type") == result_replay.metadata.get("detection_type")
+            assert result_live.metadata.get("detection_type") == result_replay.metadata.get(
+                "detection_type"
+            )
 
         # Final counts should match
-        assert service_live.get_value_count("hostname", "server01", "process_name", "python") == \
-               service_replay.get_value_count("hostname", "server01", "process_name", "python")
-        assert service_live.get_value_count("hostname", "server01", "process_name", "java") == \
-               service_replay.get_value_count("hostname", "server01", "process_name", "java")
+        assert service_live.get_value_count(
+            "hostname", "server01", "process_name", "python"
+        ) == service_replay.get_value_count("hostname", "server01", "process_name", "python")
+        assert service_live.get_value_count(
+            "hostname", "server01", "process_name", "java"
+        ) == service_replay.get_value_count("hostname", "server01", "process_name", "java")
 
 
 class TestEntityBehaviorDetectorMetrics:

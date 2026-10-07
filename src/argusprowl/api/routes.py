@@ -121,6 +121,7 @@ def _build_metrics_response(snapshot) -> MetricsResponse:
         metrics=metrics,
     )
 
+
 def _build_alert_response(alert) -> AlertResponse:
     """Build an AlertResponse from an Alert domain object."""
     from argusprowl.models.alert import Alert
@@ -143,7 +144,9 @@ def _build_alert_response(alert) -> AlertResponse:
         description=alert.description,
         severity=alert.severity.name if hasattr(alert.severity, "name") else str(alert.severity),
         priority=alert.priority.value if alert.priority else None,
-        lifecycle_state=alert.lifecycle_state.value if hasattr(alert.lifecycle_state, "value") else str(alert.lifecycle_state),
+        lifecycle_state=alert.lifecycle_state.value
+        if hasattr(alert.lifecycle_state, "value")
+        else str(alert.lifecycle_state),
         source=alert.source,
         created_at=alert.created_at.isoformat(),
         tags=list(alert.tags),
@@ -158,7 +161,9 @@ def _build_alert_response(alert) -> AlertResponse:
         investigation_pivots=list(alert.investigation_pivots),
         entity_context=dict(alert.entity_context) if alert.entity_context else None,
         incident_id=str(alert.incident_id) if alert.incident_id else None,
-        detection_source_event_id=str(alert.detection_source_event_id) if alert.detection_source_event_id else None,
+        detection_source_event_id=str(alert.detection_source_event_id)
+        if alert.detection_source_event_id
+        else None,
         contributing_event_ids=[str(eid) for eid in alert.contributing_event_ids],
         contributing_event_status=_resolve_contributing_event_status(alert.contributing_event_ids),
     )
@@ -198,6 +203,7 @@ def _resolve_contributing_event_status(
 # Incident endpoints
 # ---------------------------------------------------------------------------
 
+
 def _build_incident_response(incident) -> IncidentResponse:
     """Build an IncidentResponse from an Incident domain object."""
     from argusprowl.models.incident import Incident
@@ -217,7 +223,9 @@ def _build_incident_response(incident) -> IncidentResponse:
         incident_id=str(incident.incident_id),
         title=incident.title,
         description=incident.description,
-        severity=incident.severity.name if hasattr(incident.severity, "name") else str(incident.severity),
+        severity=incident.severity.name
+        if hasattr(incident.severity, "name")
+        else str(incident.severity),
         status=incident.status.value if hasattr(incident.status, "value") else str(incident.status),
         created_at=incident.created_at.isoformat(),
         updated_at=incident.updated_at.isoformat(),
@@ -251,7 +259,9 @@ async def list_incidents(
             parsed_status = IncidentStatus(status)
         except ValueError:
             return JSONResponse(
-                content={"detail": f"Invalid status. Valid values: {', '.join(s.value for s in IncidentStatus)}"},
+                content={
+                    "detail": f"Invalid status. Valid values: {', '.join(s.value for s in IncidentStatus)}"
+                },
                 status_code=422,
             )
 
@@ -261,7 +271,9 @@ async def list_incidents(
             parsed_severity = Severity.from_string(severity)
         except ValueError:
             return JSONResponse(
-                content={"detail": f"Invalid severity. Valid values: {', '.join(s.name for s in Severity)}"},
+                content={
+                    "detail": f"Invalid severity. Valid values: {', '.join(s.name for s in Severity)}"
+                },
                 status_code=422,
             )
 
@@ -274,7 +286,9 @@ async def list_incidents(
     )
 
 
-@router.get("/incidents/{incident_id}", summary="Get incident detail", response_model=IncidentResponse)
+@router.get(
+    "/incidents/{incident_id}", summary="Get incident detail", response_model=IncidentResponse
+)
 async def get_incident_detail(incident_id: str) -> IncidentResponse:
     """Get detailed information for a single incident."""
     import uuid
@@ -405,7 +419,6 @@ async def get_incident_timeline(
                 pass
         if alert and alert.entity_context and alert.entity_context.get("host"):
             host_entities.add(alert.entity_context["host"])
-
 
     if not host_entities:
         return {
@@ -547,7 +560,11 @@ async def create_incident_annotation(
         raise HTTPException(status_code=500, detail="Internal server error") from err
 
 
-@router.post("/incidents/{incident_id}/close", summary="Close an incident", response_model=LifecycleActionResponse)
+@router.post(
+    "/incidents/{incident_id}/close",
+    summary="Close an incident",
+    response_model=LifecycleActionResponse,
+)
 async def close_incident(incident_id: str) -> LifecycleActionResponse:
     """Close an incident (marks status as CLOSED)."""
     import uuid
@@ -587,10 +604,13 @@ async def close_incident(incident_id: str) -> LifecycleActionResponse:
     )
 
 
-@router.post("/incidents/{incident_id}/transition", summary="Transition incident status", response_model=LifecycleActionResponse)
+@router.post(
+    "/incidents/{incident_id}/transition",
+    summary="Transition incident status",
+    response_model=LifecycleActionResponse,
+)
 async def transition_incident(
-    incident_id: str,
-    status: str = Query(..., description="The target status for the transition")
+    incident_id: str, status: str = Query(..., description="The target status for the transition")
 ) -> LifecycleActionResponse:
     """Update incident status with authoritative lifecycle validation."""
     import uuid
@@ -634,7 +654,9 @@ async def transition_incident(
         current_state=updated_incident.status.value,
     )
 
+
 # ---------------------------------------------------------------------------
+
 
 @router.get("/health", summary="System health check", response_model=HealthResponse)
 async def health_check() -> HealthResponse:
@@ -682,6 +704,7 @@ async def health_check() -> HealthResponse:
 # Operational Health endpoint (no prefix)
 # ---------------------------------------------------------------------------
 
+
 @operational_router.get("/health", summary="Operational health check")
 async def operational_health_check() -> JSONResponse:
     """Return system health status at operational root path.
@@ -697,7 +720,7 @@ async def operational_health_check() -> JSONResponse:
             health_service = container.resolve(HealthService)
             status = health_service.check_health()
             response = _build_health_response(status)
-            return JSONResponse(content=response.model_dump(mode='json'), status_code=200)
+            return JSONResponse(content=response.model_dump(mode="json"), status_code=200)
         else:
             return JSONResponse(
                 content={
@@ -726,6 +749,7 @@ async def operational_health_check() -> JSONResponse:
 # ---------------------------------------------------------------------------
 # Alert detail endpoint
 # ---------------------------------------------------------------------------
+
 
 @router.get("/alerts/{alert_id}", summary="Get alert detail", response_model=AlertResponse)
 async def get_alert_detail(alert_id: str) -> AlertResponse:
@@ -783,7 +807,12 @@ async def get_alert_detail(alert_id: str) -> AlertResponse:
 # Lifecycle action endpoints
 # ---------------------------------------------------------------------------
 
-@router.post("/alerts/{alert_id}/acknowledge", summary="Acknowledge an alert", response_model=LifecycleActionResponse)
+
+@router.post(
+    "/alerts/{alert_id}/acknowledge",
+    summary="Acknowledge an alert",
+    response_model=LifecycleActionResponse,
+)
 async def acknowledge_alert(alert_id: str) -> LifecycleActionResponse:
     """Acknowledge an alert (OPEN -> ACKNOWLEDGED).
 
@@ -831,6 +860,7 @@ async def acknowledge_alert(alert_id: str) -> LifecycleActionResponse:
         # Dry-run the transition to validate it before touching persistence.
         # Raises ValueError for invalid transitions (e.g. ACKNOWLEDGED -> ACKNOWLEDGED).
         from argusprowl.lifecycle.transition import transition_lifecycle
+
         updated_alert = transition_lifecycle(existing_alert, AlertLifecycleState.ACKNOWLEDGED)
 
         # Persist first so a failed HTTP request never leaves an unexplained
@@ -838,7 +868,9 @@ async def acknowledge_alert(alert_id: str) -> LifecycleActionResponse:
         if container.is_registered(AlertPersistence):
             alert_persistence = container.resolve(AlertPersistence)
             try:
-                success = alert_persistence.update_lifecycle(parsed_alert_id, AlertLifecycleState.ACKNOWLEDGED.value)
+                success = alert_persistence.update_lifecycle(
+                    parsed_alert_id, AlertLifecycleState.ACKNOWLEDGED.value
+                )
             except Exception as exc:
                 logger.warning("Error persisting lifecycle update for alert %s: %s", alert_id, exc)
                 raise HTTPException(
@@ -867,7 +899,9 @@ async def acknowledge_alert(alert_id: str) -> LifecycleActionResponse:
         raise HTTPException(status_code=500, detail="Failed to acknowledge alert") from exc
 
 
-@router.post("/alerts/{alert_id}/close", summary="Close an alert", response_model=LifecycleActionResponse)
+@router.post(
+    "/alerts/{alert_id}/close", summary="Close an alert", response_model=LifecycleActionResponse
+)
 async def close_alert(alert_id: str) -> LifecycleActionResponse:
     """Close an alert (OPEN -> CLOSED or ACKNOWLEDGED -> CLOSED).
 
@@ -914,6 +948,7 @@ async def close_alert(alert_id: str) -> LifecycleActionResponse:
         # Dry-run the transition to validate it before touching persistence.
         # Raises ValueError for invalid transitions (e.g. CLOSED -> CLOSED).
         from argusprowl.lifecycle.transition import transition_lifecycle
+
         updated_alert = transition_lifecycle(existing_alert, AlertLifecycleState.CLOSED)
 
         # Persist first so a failed HTTP request never leaves an unexplained
@@ -921,7 +956,9 @@ async def close_alert(alert_id: str) -> LifecycleActionResponse:
         if container.is_registered(AlertPersistence):
             alert_persistence = container.resolve(AlertPersistence)
             try:
-                success = alert_persistence.update_lifecycle(parsed_alert_id, AlertLifecycleState.CLOSED.value)
+                success = alert_persistence.update_lifecycle(
+                    parsed_alert_id, AlertLifecycleState.CLOSED.value
+                )
             except Exception as exc:
                 logger.warning("Error persisting lifecycle update for alert %s: %s", alert_id, exc)
                 raise HTTPException(
@@ -953,6 +990,7 @@ async def close_alert(alert_id: str) -> LifecycleActionResponse:
 # ---------------------------------------------------------------------------
 # Metrics endpoint
 # ---------------------------------------------------------------------------
+
 
 @router.get("/metrics", summary="Application metrics snapshot", response_model=MetricsResponse)
 async def get_metrics() -> MetricsResponse:
@@ -995,16 +1033,27 @@ async def get_metrics() -> MetricsResponse:
 # Alerts endpoint
 # ---------------------------------------------------------------------------
 
+
 @router.get("/alerts", summary="Search alerts", response_model=AlertSearchResponse)
 async def search_alerts(
-    limit: int = Query(20, ge=1, le=100, description="Maximum number of alerts to return. Bounded to [1, 100]."),
+    limit: int = Query(
+        20, ge=1, le=100, description="Maximum number of alerts to return. Bounded to [1, 100]."
+    ),
     min_priority: str | None = Query(None, description="Keep alerts with priority >= this value."),
     min_severity: str | None = Query(None, description="Keep alerts with severity >= this value."),
-    rule_id: str | None = Query(None, max_length=128, description="Keep alerts whose metadata contains this rule_id."),
-    host: str | None = Query(None, max_length=256, description="Keep alerts whose entity_context.host matches."),
+    rule_id: str | None = Query(
+        None, max_length=128, description="Keep alerts whose metadata contains this rule_id."
+    ),
+    host: str | None = Query(
+        None, max_length=256, description="Keep alerts whose entity_context.host matches."
+    ),
     lifecycle_state: str | None = Query(None, description="Keep alerts with this lifecycle state."),
-    entity_key: str | None = Query(None, max_length=256, description="Keep alerts whose canonical entity key matches."),
-    incident_id: str | None = Query(None, max_length=36, description="Keep alerts whose incident_id matches (as string)."),
+    entity_key: str | None = Query(
+        None, max_length=256, description="Keep alerts whose canonical entity key matches."
+    ),
+    incident_id: str | None = Query(
+        None, max_length=36, description="Keep alerts whose incident_id matches (as string)."
+    ),
 ) -> AlertSearchResponse:
     """Search alerts using existing AlertSearchService.
 
@@ -1070,6 +1119,7 @@ async def search_alerts(
     # Validate UUID format for incident_id if provided
     if incident_id is not None:
         import uuid
+
         try:
             uuid.UUID(incident_id)
         except ValueError:
@@ -1133,7 +1183,9 @@ _SUPPORTED_CORRELATION_TYPES = frozenset({"hostname", "dst_ip", "process"})
 
 @router.get("/entities", summary="List behavioral entities", response_model=EntityListResponse)
 async def list_entities(
-    entity_type: str | None = Query(None, max_length=64, description="Optional entity type filter."),
+    entity_type: str | None = Query(
+        None, max_length=64, description="Optional entity type filter."
+    ),
     limit: int = Query(100, ge=1, le=100, description="Maximum entities to return."),
 ) -> EntityListResponse:
     """Return bounded behavioral entity list representing entity identities."""
@@ -1185,14 +1237,20 @@ async def list_entities(
         raise HTTPException(status_code=500, detail="Internal server error") from exc
 
 
-@router.get("/entities/{entity_type}/{entity_id}", summary="Get entity investigation detail", response_model=EntityDetailResponse)
+@router.get(
+    "/entities/{entity_type}/{entity_id}",
+    summary="Get entity investigation detail",
+    response_model=EntityDetailResponse,
+)
 async def get_entity_detail(
     entity_type: str,
     entity_id: str,
 ) -> EntityDetailResponse:
     """Get entity detail preserving clear distinction between entity identity and correlation keys."""
     if len(entity_type) > 64 or len(entity_id) > 256:
-        raise HTTPException(status_code=400, detail="Entity type or ID parameter exceeds maximum length")
+        raise HTTPException(
+            status_code=400, detail="Entity type or ID parameter exceeds maximum length"
+        )
 
     from argusprowl.alerting.alert_persistence import AlertPersistence
     from argusprowl.behavior.analyst_annotation_service import AnalystAnnotationService
@@ -1246,8 +1304,16 @@ async def get_entity_detail(
 
     # For supported types: hostname, dst_ip, process
     # Inspect actual candidate alerts from queue and persistence
-    ecs = container.resolve(EntityCorrelationService) if container.is_registered(EntityCorrelationService) else EntityCorrelationService()
-    search_service = container.resolve(AlertSearchService) if container.is_registered(AlertSearchService) else None
+    ecs = (
+        container.resolve(EntityCorrelationService)
+        if container.is_registered(EntityCorrelationService)
+        else EntityCorrelationService()
+    )
+    search_service = (
+        container.resolve(AlertSearchService)
+        if container.is_registered(AlertSearchService)
+        else None
+    )
 
     # Collect candidate alerts to discover actual matching entity_context
     candidate_alerts = []
@@ -1315,7 +1381,9 @@ async def get_entity_detail(
 
     # Resolve incidents for observed correlation keys
     incidents_list: list[dict[str, Any]] = []
-    incident_service = container.resolve(IncidentService) if container.is_registered(IncidentService) else None
+    incident_service = (
+        container.resolve(IncidentService) if container.is_registered(IncidentService) else None
+    )
 
     if incident_service and sorted_observed_keys:
         seen_incident_ids: set[str] = set()
@@ -1327,13 +1395,19 @@ async def get_entity_detail(
                     if inc_str not in seen_incident_ids:
                         seen_incident_ids.add(inc_str)
                         inc_obj = incident_service.get_incident(inc_id)
-                        incidents_list.append({
-                            "incident_id": inc_str,
-                            "correlation_key": key,
-                            "title": inc_obj.title,
-                            "severity": inc_obj.severity.name if hasattr(inc_obj.severity, "name") else str(inc_obj.severity),
-                            "status": inc_obj.status.value if hasattr(inc_obj.status, "value") else str(inc_obj.status),
-                        })
+                        incidents_list.append(
+                            {
+                                "incident_id": inc_str,
+                                "correlation_key": key,
+                                "title": inc_obj.title,
+                                "severity": inc_obj.severity.name
+                                if hasattr(inc_obj.severity, "name")
+                                else str(inc_obj.severity),
+                                "status": inc_obj.status.value
+                                if hasattr(inc_obj.status, "value")
+                                else str(inc_obj.status),
+                            }
+                        )
             except Exception as exc:
                 logger.warning("Failed to resolve incident for key %s: %s", key, exc)
 
@@ -1352,14 +1426,20 @@ async def get_entity_detail(
     )
 
 
-@router.get("/entities/{entity_type}/{entity_id}/annotations", summary="Get entity annotations", response_model=list[AnnotationResponse])
+@router.get(
+    "/entities/{entity_type}/{entity_id}/annotations",
+    summary="Get entity annotations",
+    response_model=list[AnnotationResponse],
+)
 async def get_entity_annotations(
     entity_type: str,
     entity_id: str,
 ) -> list[AnnotationResponse]:
     """Read annotations for entity identity target (entity:{entity_type}:{entity_id})."""
     if len(entity_type) > 64 or len(entity_id) > 256:
-        raise HTTPException(status_code=400, detail="Entity type or ID parameter exceeds maximum length")
+        raise HTTPException(
+            status_code=400, detail="Entity type or ID parameter exceeds maximum length"
+        )
 
     from argusprowl.behavior.analyst_annotation_service import AnalystAnnotationService
     from argusprowl.dependency_injection.container import ServiceContainer
@@ -1389,7 +1469,11 @@ async def get_entity_annotations(
         raise HTTPException(status_code=500, detail="Internal server error") from exc
 
 
-@router.post("/entities/{entity_type}/{entity_id}/annotations", summary="Create entity annotation", response_model=AnnotationResponse)
+@router.post(
+    "/entities/{entity_type}/{entity_id}/annotations",
+    summary="Create entity annotation",
+    response_model=AnnotationResponse,
+)
 async def create_entity_annotation(
     entity_type: str,
     entity_id: str,
@@ -1397,7 +1481,9 @@ async def create_entity_annotation(
 ) -> AnnotationResponse:
     """Create a new annotation for entity identity target (entity:{entity_type}:{entity_id})."""
     if len(entity_type) > 64 or len(entity_id) > 256:
-        raise HTTPException(status_code=400, detail="Entity type or ID parameter exceeds maximum length")
+        raise HTTPException(
+            status_code=400, detail="Entity type or ID parameter exceeds maximum length"
+        )
 
     from argusprowl.behavior.analyst_annotation_service import AnalystAnnotationService
     from argusprowl.dependency_injection.container import ServiceContainer
@@ -1436,11 +1522,18 @@ async def create_entity_annotation(
 # Investigation Timeline endpoint (Phase 7.4)
 # ---------------------------------------------------------------------------
 
-@router.get("/entities/{entity_type}/{entity_id}/timeline", summary="Get entity investigation timeline", response_model=TimelineResponse)
+
+@router.get(
+    "/entities/{entity_type}/{entity_id}/timeline",
+    summary="Get entity investigation timeline",
+    response_model=TimelineResponse,
+)
 async def get_entity_timeline(
     entity_type: str,
     entity_id: str,
-    limit: int = Query(50, ge=1, le=100, description="Maximum timeline items to return. Bounded to [1, 100]."),
+    limit: int = Query(
+        50, ge=1, le=100, description="Maximum timeline items to return. Bounded to [1, 100]."
+    ),
 ) -> TimelineResponse:
     """Get a bounded, deterministic investigation timeline for an entity.
 
@@ -1470,6 +1563,7 @@ async def get_entity_timeline(
         logger.warning("Failed to build timeline: %s", exc)
         raise HTTPException(status_code=500, detail="Internal server error") from exc
 
+
 # ---------------------------------------------------------------------------
 # Detection Rule endpoints (Phase 7.5)
 # ---------------------------------------------------------------------------
@@ -1479,6 +1573,7 @@ def _sanitize_dict(data: dict) -> dict:
     """Coerce dictionary values to JSON-safe primitives."""
     from datetime import timedelta
     from pathlib import Path
+
     safe_data = {}
     for k, v in data.items():
         if isinstance(v, dict):
@@ -1538,13 +1633,12 @@ async def list_rules(
             )
         )
 
-    return RuleListResponse(
-        rules=items,
-        total_count=len(items)
-    )
+    return RuleListResponse(rules=items, total_count=len(items))
 
 
-@router.get("/rules/{rule_id}", summary="Get detection rule detail", response_model=RuleDetailResponse)
+@router.get(
+    "/rules/{rule_id}", summary="Get detection rule detail", response_model=RuleDetailResponse
+)
 async def get_rule_detail(
     rule_id: str,
 ) -> RuleDetailResponse:
@@ -1573,13 +1667,16 @@ async def get_rule_detail(
     if container.is_registered(AttckMappingRegistry):
         attck_registry = container.resolve(AttckMappingRegistry)
         import pydantic
+
         try:
             mappings = attck_registry.get_for_rule(rule_id)
             for m in mappings:
                 attck_mappings.append(
                     AttckMappingResponse(
                         technique_id=m.technique_id,
-                        mapping_type=m.mapping_type.value if hasattr(m.mapping_type, "value") else str(m.mapping_type),
+                        mapping_type=m.mapping_type.value
+                        if hasattr(m.mapping_type, "value")
+                        else str(m.mapping_type),
                         subtechnique_id=m.subtechnique_id,
                         rationale=m.rationale,
                     )
@@ -1589,7 +1686,7 @@ async def get_rule_detail(
         except ValueError:
             pass
 
-    safe_params = _sanitize_dict(detector._config if hasattr(detector, '_config') else {})
+    safe_params = _sanitize_dict(detector._config if hasattr(detector, "_config") else {})
 
     return RuleDetailResponse(
         rule_id=rule_id,
@@ -1608,7 +1705,10 @@ async def get_rule_detail(
 # IOC Investigation endpoint (Phase 7.6)
 # ---------------------------------------------------------------------------
 
-@router.get("/iocs/{indicator}", summary="Investigate an IOC", response_model=IocInvestigationResponse)
+
+@router.get(
+    "/iocs/{indicator}", summary="Investigate an IOC", response_model=IocInvestigationResponse
+)
 async def investigate_ioc(indicator: str) -> IocInvestigationResponse:
     """Investigate an IP or domain indicator against threat intelligence and retained alerts."""
     from argusprowl.dependency_injection.container import ServiceContainer
@@ -1617,7 +1717,9 @@ async def investigate_ioc(indicator: str) -> IocInvestigationResponse:
     if not indicator or not indicator.strip():
         raise HTTPException(status_code=400, detail="Indicator must be a non-empty string.")
     if len(indicator) > 256:
-        raise HTTPException(status_code=400, detail="Indicator exceeds maximum length of 256 characters.")
+        raise HTTPException(
+            status_code=400, detail="Indicator exceeds maximum length of 256 characters."
+        )
 
     container = ServiceContainer.get_instance()
     if not container.is_registered(IocInvestigationService):
@@ -1685,19 +1787,26 @@ async def investigate_ioc(indicator: str) -> IocInvestigationResponse:
 # Telemetry Evidence endpoints (Phase 7.8)
 # ---------------------------------------------------------------------------
 
+
 @router.get("/evidence", summary="Search telemetry evidence")
 async def search_evidence(
     limit: int = Query(50, ge=1, le=500, description="Maximum evidence records to return."),
     event_id: str | None = Query(None, description="Exact event ID lookup."),
     start_time: str | None = Query(None, description="ISO 8601 start timestamp (inclusive)."),
     end_time: str | None = Query(None, description="ISO 8601 end timestamp (inclusive)."),
-    entity_type: str | None = Query(None, max_length=64, description="Entity type filter (hostname, src_ip, dst_ip, process, user)."),
+    entity_type: str | None = Query(
+        None,
+        max_length=64,
+        description="Entity type filter (hostname, src_ip, dst_ip, process, user).",
+    ),
     entity_id: str | None = Query(None, max_length=256, description="Entity ID filter."),
     src_ip: str | None = Query(None, max_length=64, description="Source IP filter."),
     dst_ip: str | None = Query(None, max_length=64, description="Destination IP filter."),
     domain: str | None = Query(None, max_length=256, description="Domain name filter."),
     event_type: str | None = Query(None, max_length=128, description="Event type filter."),
-    source_type: str | None = Query(None, max_length=128, description="Source type filter (e.g. zeek, sysmon)."),
+    source_type: str | None = Query(
+        None, max_length=128, description="Source type filter (e.g. zeek, sysmon)."
+    ),
 ) -> dict[str, Any]:
     """Search telemetry evidence with bounded filters.
 
@@ -1900,7 +2009,9 @@ async def get_evidence_detail(event_id: str) -> dict[str, Any]:
         record_response = EvidenceRecordResponse(
             event_id=str(record.event_id),
             provenance=record.provenance,
-            detection_result_id=str(record.detection_result_id) if record.detection_result_id else None,
+            detection_result_id=str(record.detection_result_id)
+            if record.detection_result_id
+            else None,
             contributing_event_ids=[str(eid) for eid in record.contributing_event_ids],
         )
 

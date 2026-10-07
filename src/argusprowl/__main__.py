@@ -48,7 +48,9 @@ def create_parser() -> argparse.ArgumentParser:
     subparsers = parser.add_subparsers(dest="command", help="Subcommands")
 
     # ``run`` remains an alias for backward compatibility; ``start`` is canonical.
-    run_parser = subparsers.add_parser("start", aliases=["run"], help="Start argusprowl application.")
+    run_parser = subparsers.add_parser(
+        "start", aliases=["run"], help="Start argusprowl application."
+    )
     run_parser.add_argument(
         "--config",
         type=str,
@@ -181,7 +183,10 @@ def main() -> int:
             application.startup(start_api=False)
             api_cfg = application.config.api
             if not api_cfg.enabled:
-                print("[!] API server is disabled in configuration. Set api.enabled=true to start.", file=sys.stderr)
+                print(
+                    "[!] API server is disabled in configuration. Set api.enabled=true to start.",
+                    file=sys.stderr,
+                )
                 return ExitCode.CONFIG_ERROR
             print(f"\n[+] argusprowl API server running at: http://{api_cfg.host}:{api_cfg.port}")
             print(f"    Interactive Docs available at: http://{api_cfg.host}:{api_cfg.port}/docs\n")

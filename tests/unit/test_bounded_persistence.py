@@ -26,9 +26,7 @@ class TestEntityBehaviorPersistence:
         persistence.initialize()
 
         conn = sqlite3.connect(str(db_path))
-        tables = conn.execute(
-            "SELECT name FROM sqlite_master WHERE type='table'"
-        ).fetchall()
+        tables = conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
         conn.close()
 
         table_names = {t[0] for t in tables}
@@ -545,6 +543,7 @@ class TestPersistenceFailureIsolation:
         # Make persistence fail on save
         def failing_save(*args, **kwargs):
             raise sqlite3.OperationalError("disk I/O error")
+
         persistence.save_all = failing_save
 
         service = EntityBehaviorService(

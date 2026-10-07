@@ -36,6 +36,4 @@ class Severity(IntEnum):
             return cls[value.upper()]
         except KeyError:
             valid = ", ".join(m.name for m in cls)
-            raise ValueError(
-                f"Unknown severity '{value}'. Valid values: {valid}"
-            ) from None
+            raise ValueError(f"Unknown severity '{value}'. Valid values: {valid}") from None

@@ -37,11 +37,19 @@ def test_multiple_processes() -> None:
     """Verify process+destination host counting."""
     tracker = EnvironmentPrevalenceTracker(min_observations=0)
 
-    tracker.record_connection(hostname="HostA", dst_ip="203.0.113.10", dst_port=8443, process_name="powershell.exe")
-    tracker.record_connection(hostname="HostB", dst_ip="203.0.113.10", dst_port=8443, process_name="powershell.exe")
-    tracker.record_connection(hostname="HostC", dst_ip="203.0.113.10", dst_port=8443, process_name="cmd.exe")
+    tracker.record_connection(
+        hostname="HostA", dst_ip="203.0.113.10", dst_port=8443, process_name="powershell.exe"
+    )
+    tracker.record_connection(
+        hostname="HostB", dst_ip="203.0.113.10", dst_port=8443, process_name="powershell.exe"
+    )
+    tracker.record_connection(
+        hostname="HostC", dst_ip="203.0.113.10", dst_port=8443, process_name="cmd.exe"
+    )
 
-    res_ps = tracker.get_prevalence(dst_ip="203.0.113.10", dst_port=8443, process_name="powershell.exe")
+    res_ps = tracker.get_prevalence(
+        dst_ip="203.0.113.10", dst_port=8443, process_name="powershell.exe"
+    )
     assert res_ps.dest_host_count == 3
     assert res_ps.process_dest_count == 2
 
@@ -122,14 +130,18 @@ def test_expiration() -> None:
     base_time = datetime(2026, 8, 31, 12, 0, 0, tzinfo=UTC)
 
     tracker.record_connection(hostname="HostA", dst_ip="203.0.113.10", timestamp=base_time)
-    tracker.record_connection(hostname="HostB", dst_ip="203.0.113.10", timestamp=base_time + timedelta(minutes=5))
+    tracker.record_connection(
+        hostname="HostB", dst_ip="203.0.113.10", timestamp=base_time + timedelta(minutes=5)
+    )
 
     # Query at T+5m -> both active
     res1 = tracker.get_prevalence(dst_ip="203.0.113.10", timestamp=base_time + timedelta(minutes=5))
     assert res1.dest_host_count == 2
 
     # Query at T+11m -> HostA (T+0m) expired
-    res2 = tracker.get_prevalence(dst_ip="203.0.113.10", timestamp=base_time + timedelta(minutes=11))
+    res2 = tracker.get_prevalence(
+        dst_ip="203.0.113.10", timestamp=base_time + timedelta(minutes=11)
+    )
     assert res2.dest_host_count == 1
 
 
@@ -190,7 +202,9 @@ def test_record_event_integration() -> None:
 
     tracker.record_event(event)
 
-    res_ip = tracker.get_prevalence(dst_ip="203.0.113.50", dst_port=8443, process_name="svchost.exe")
+    res_ip = tracker.get_prevalence(
+        dst_ip="203.0.113.50", dst_port=8443, process_name="svchost.exe"
+    )
     assert res_ip.dest_host_count == 1
     assert res_ip.process_dest_count == 1
 

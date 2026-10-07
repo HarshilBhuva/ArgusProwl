@@ -17,165 +17,183 @@ from argusprowl.exceptions.exceptions import ParserError
 from argusprowl.models.normalized_event import NormalizedEvent
 
 # Sample EVE JSON Fixtures
-ALERT_EVE = json.dumps({
-    "timestamp": "2026-03-15T12:34:56.789012+0000",
-    "flow_id": 123456789,
-    "in_iface": "eth0",
-    "event_type": "alert",
-    "src_ip": "192.168.1.100",
-    "src_port": 54321,
-    "dest_ip": "10.0.0.1",
-    "dest_port": 80,
-    "proto": "TCP",
-    "app_proto": "http",
-    "community_id": "1:9/Wp4M1F...",
-    "alert": {
-        "action": "allowed",
-        "gid": 1,
-        "signature_id": 2000001,
-        "rev": 5,
-        "signature": "ET MALWARE Suspicious User-Agent",
-        "category": "A Network Trojan was detected",
-        "severity": 1,
-        "metadata": {"affected_product": ["Web_Browsers"]},
-        "references": ["url,example.com/cve"],
-    },
-})
+ALERT_EVE = json.dumps(
+    {
+        "timestamp": "2026-03-15T12:34:56.789012+0000",
+        "flow_id": 123456789,
+        "in_iface": "eth0",
+        "event_type": "alert",
+        "src_ip": "192.168.1.100",
+        "src_port": 54321,
+        "dest_ip": "10.0.0.1",
+        "dest_port": 80,
+        "proto": "TCP",
+        "app_proto": "http",
+        "community_id": "1:9/Wp4M1F...",
+        "alert": {
+            "action": "allowed",
+            "gid": 1,
+            "signature_id": 2000001,
+            "rev": 5,
+            "signature": "ET MALWARE Suspicious User-Agent",
+            "category": "A Network Trojan was detected",
+            "severity": 1,
+            "metadata": {"affected_product": ["Web_Browsers"]},
+            "references": ["url,example.com/cve"],
+        },
+    }
+)
 
-FLOW_EVE = json.dumps({
-    "timestamp": "2026-03-15T12:34:57.000Z",
-    "flow_id": 987654321,
-    "event_type": "flow",
-    "src_ip": "192.168.1.50",
-    "src_port": 44444,
-    "dest_ip": "8.8.8.8",
-    "dest_port": 53,
-    "proto": "UDP",
-    "community_id": "1:abc...",
-    "flow": {
-        "pkts_toserver": 2,
-        "pkts_toclient": 2,
-        "bytes_toserver": 120,
-        "bytes_toclient": 240,
-        "start": "2026-03-15T12:34:50.000Z",
-        "end": "2026-03-15T12:34:57.000Z",
-        "age": 7,
-        "state": "closed",
-        "reason": "idle",
-        "alerted": False,
-    },
-})
+FLOW_EVE = json.dumps(
+    {
+        "timestamp": "2026-03-15T12:34:57.000Z",
+        "flow_id": 987654321,
+        "event_type": "flow",
+        "src_ip": "192.168.1.50",
+        "src_port": 44444,
+        "dest_ip": "8.8.8.8",
+        "dest_port": 53,
+        "proto": "UDP",
+        "community_id": "1:abc...",
+        "flow": {
+            "pkts_toserver": 2,
+            "pkts_toclient": 2,
+            "bytes_toserver": 120,
+            "bytes_toclient": 240,
+            "start": "2026-03-15T12:34:50.000Z",
+            "end": "2026-03-15T12:34:57.000Z",
+            "age": 7,
+            "state": "closed",
+            "reason": "idle",
+            "alerted": False,
+        },
+    }
+)
 
-DNS_EVE = json.dumps({
-    "timestamp": "2026-03-15T12:35:00.123+02:00",
-    "event_type": "dns",
-    "src_ip": "192.168.1.100",
-    "src_port": 53535,
-    "dest_ip": "1.1.1.1",
-    "dest_port": 53,
-    "proto": "UDP",
-    "dns": {
-        "type": "query",
-        "id": 1234,
-        "rrname": "malicious.example.com",
-        "rrtype": "A",
-        "rcode": "NOERROR",
-        "answers": [{"rrname": "malicious.example.com", "rrtype": "A", "rdata": "93.184.216.34"}],
-        "grouped": {"A": ["93.184.216.34"]},
-        "flags": "8180",
-    },
-})
+DNS_EVE = json.dumps(
+    {
+        "timestamp": "2026-03-15T12:35:00.123+02:00",
+        "event_type": "dns",
+        "src_ip": "192.168.1.100",
+        "src_port": 53535,
+        "dest_ip": "1.1.1.1",
+        "dest_port": 53,
+        "proto": "UDP",
+        "dns": {
+            "type": "query",
+            "id": 1234,
+            "rrname": "malicious.example.com",
+            "rrtype": "A",
+            "rcode": "NOERROR",
+            "answers": [
+                {"rrname": "malicious.example.com", "rrtype": "A", "rdata": "93.184.216.34"}
+            ],
+            "grouped": {"A": ["93.184.216.34"]},
+            "flags": "8180",
+        },
+    }
+)
 
-HTTP_EVE = json.dumps({
-    "timestamp": "2026-03-15T12:35:05.000000Z",
-    "event_type": "http",
-    "src_ip": "10.1.1.5",
-    "src_port": 12345,
-    "dest_ip": "93.184.216.34",
-    "dest_port": 80,
-    "proto": "TCP",
-    "http": {
-        "hostname": "example.com",
-        "url": "/login.php",
-        "http_method": "POST",
-        "protocol": "HTTP/1.1",
-        "status": 200,
-        "length": 450,
-        "user_agent": "Mozilla/5.0",
-        "http_content_type": "text/html",
-        "referer": "http://example.com/",
-    },
-})
+HTTP_EVE = json.dumps(
+    {
+        "timestamp": "2026-03-15T12:35:05.000000Z",
+        "event_type": "http",
+        "src_ip": "10.1.1.5",
+        "src_port": 12345,
+        "dest_ip": "93.184.216.34",
+        "dest_port": 80,
+        "proto": "TCP",
+        "http": {
+            "hostname": "example.com",
+            "url": "/login.php",
+            "http_method": "POST",
+            "protocol": "HTTP/1.1",
+            "status": 200,
+            "length": 450,
+            "user_agent": "Mozilla/5.0",
+            "http_content_type": "text/html",
+            "referer": "http://example.com/",
+        },
+    }
+)
 
-TLS_EVE = json.dumps({
-    "timestamp": "2026-03-15T12:35:10.000Z",
-    "event_type": "tls",
-    "src_ip": "10.1.1.5",
-    "src_port": 54322,
-    "dest_ip": "104.16.132.229",
-    "dest_port": 443,
-    "proto": "TCP",
-    "tls": {
-        "subject": "CN=example.com",
-        "issuer": "CN=Let's Encrypt Authority X3",
-        "serial": "03:A1:...",
-        "fingerprint": "a1b2c3d4...",
-        "sni": "example.com",
-        "version": "TLS 1.3",
-        "ja3": "771,4865-4866-4867...",
-        "ja3s": "771,4865...",
-        "notbefore": "2026-01-01T00:00:00Z",
-        "notafter": "2026-04-01T00:00:00Z",
-    },
-})
+TLS_EVE = json.dumps(
+    {
+        "timestamp": "2026-03-15T12:35:10.000Z",
+        "event_type": "tls",
+        "src_ip": "10.1.1.5",
+        "src_port": 54322,
+        "dest_ip": "104.16.132.229",
+        "dest_port": 443,
+        "proto": "TCP",
+        "tls": {
+            "subject": "CN=example.com",
+            "issuer": "CN=Let's Encrypt Authority X3",
+            "serial": "03:A1:...",
+            "fingerprint": "a1b2c3d4...",
+            "sni": "example.com",
+            "version": "TLS 1.3",
+            "ja3": "771,4865-4866-4867...",
+            "ja3s": "771,4865...",
+            "notbefore": "2026-01-01T00:00:00Z",
+            "notafter": "2026-04-01T00:00:00Z",
+        },
+    }
+)
 
-SSH_EVE = json.dumps({
-    "timestamp": "2026-03-15T12:35:15.000Z",
-    "event_type": "ssh",
-    "src_ip": "192.168.1.200",
-    "src_port": 45000,
-    "dest_ip": "10.0.0.5",
-    "dest_port": 22,
-    "proto": "TCP",
-    "ssh": {
-        "client": {"proto_version": "2.0", "software_version": "OpenSSH_8.9p1"},
-        "server": {"proto_version": "2.0", "software_version": "OpenSSH_8.2p1"},
-        "hassh": "bf116662...",
-        "hasshServer": "10712398...",
-        "auth_attempt": True,
-        "auth_success": True,
-        "auth_method": "publickey",
-    },
-})
+SSH_EVE = json.dumps(
+    {
+        "timestamp": "2026-03-15T12:35:15.000Z",
+        "event_type": "ssh",
+        "src_ip": "192.168.1.200",
+        "src_port": 45000,
+        "dest_ip": "10.0.0.5",
+        "dest_port": 22,
+        "proto": "TCP",
+        "ssh": {
+            "client": {"proto_version": "2.0", "software_version": "OpenSSH_8.9p1"},
+            "server": {"proto_version": "2.0", "software_version": "OpenSSH_8.2p1"},
+            "hassh": "bf116662...",
+            "hasshServer": "10712398...",
+            "auth_attempt": True,
+            "auth_success": True,
+            "auth_method": "publickey",
+        },
+    }
+)
 
-FILEINFO_EVE = json.dumps({
-    "timestamp": "2026-03-15T12:35:20.000Z",
-    "event_type": "fileinfo",
-    "src_ip": "10.0.0.50",
-    "src_port": 80,
-    "dest_ip": "192.168.1.100",
-    "dest_port": 50000,
-    "proto": "TCP",
-    "fileinfo": {
-        "filename": "payload.exe",
-        "size": 1048576,
-        "state": "CLOSED",
-        "stored": True,
-        "md5": "e10adc3949ba59abbe56e057f20f883e",
-        "sha1": "7c4a8d09ca3762af61e59520943dc26494f8941b",
-        "sha256": "f2ca1bb6c7e907d06dafe4687e579fce76b37e4e93b7605022da52e6ccc26fd2",
-        "magic": "PE32 executable (GUI) Intel 80386, for MS Windows",
-        "gtype": "executable",
-        "tx_id": 1,
-    },
-})
+FILEINFO_EVE = json.dumps(
+    {
+        "timestamp": "2026-03-15T12:35:20.000Z",
+        "event_type": "fileinfo",
+        "src_ip": "10.0.0.50",
+        "src_port": 80,
+        "dest_ip": "192.168.1.100",
+        "dest_port": 50000,
+        "proto": "TCP",
+        "fileinfo": {
+            "filename": "payload.exe",
+            "size": 1048576,
+            "state": "CLOSED",
+            "stored": True,
+            "md5": "e10adc3949ba59abbe56e057f20f883e",
+            "sha1": "7c4a8d09ca3762af61e59520943dc26494f8941b",
+            "sha256": "f2ca1bb6c7e907d06dafe4687e579fce76b37e4e93b7605022da52e6ccc26fd2",
+            "magic": "PE32 executable (GUI) Intel 80386, for MS Windows",
+            "gtype": "executable",
+            "tx_id": 1,
+        },
+    }
+)
 
-UNKNOWN_EVE = json.dumps({
-    "timestamp": "2026-03-15T12:35:25.000Z",
-    "event_type": "future_suricata_type",
-    "src_ip": "1.2.3.4",
-    "dest_ip": "5.6.7.8",
-})
+UNKNOWN_EVE = json.dumps(
+    {
+        "timestamp": "2026-03-15T12:35:25.000Z",
+        "event_type": "future_suricata_type",
+        "src_ip": "1.2.3.4",
+        "dest_ip": "5.6.7.8",
+    }
+)
 
 
 # 35.1 ALERT TESTS
@@ -457,30 +475,34 @@ def test_source_record_id_is_string_and_survives_serialization() -> None:
 
 def test_source_record_id_distinct_events_same_flow() -> None:
     """Events on the same flow with different tx_ids get distinct source_record_ids."""
-    dns_with_tx = json.dumps({
-        "timestamp": "2026-03-15T12:35:00.123+02:00",
-        "event_type": "dns",
-        "src_ip": "192.168.1.100",
-        "src_port": 53535,
-        "dest_ip": "1.1.1.1",
-        "dest_port": 53,
-        "proto": "UDP",
-        "flow_id": 999,
-        "tx_id": 10,
-        "dns": {"type": "query", "rrname": "a.example.com"},
-    })
-    http_with_tx = json.dumps({
-        "timestamp": "2026-03-15T12:35:01.000Z",
-        "event_type": "http",
-        "src_ip": "192.168.1.100",
-        "src_port": 12345,
-        "dest_ip": "93.184.216.34",
-        "dest_port": 80,
-        "proto": "TCP",
-        "flow_id": 999,
-        "tx_id": 20,
-        "http": {"url": "/"},
-    })
+    dns_with_tx = json.dumps(
+        {
+            "timestamp": "2026-03-15T12:35:00.123+02:00",
+            "event_type": "dns",
+            "src_ip": "192.168.1.100",
+            "src_port": 53535,
+            "dest_ip": "1.1.1.1",
+            "dest_port": 53,
+            "proto": "UDP",
+            "flow_id": 999,
+            "tx_id": 10,
+            "dns": {"type": "query", "rrname": "a.example.com"},
+        }
+    )
+    http_with_tx = json.dumps(
+        {
+            "timestamp": "2026-03-15T12:35:01.000Z",
+            "event_type": "http",
+            "src_ip": "192.168.1.100",
+            "src_port": 12345,
+            "dest_ip": "93.184.216.34",
+            "dest_port": 80,
+            "proto": "TCP",
+            "flow_id": 999,
+            "tx_id": 20,
+            "http": {"url": "/"},
+        }
+    )
     parser = SuricataParser()
     dns_event = parser.parse(dns_with_tx)
     http_event = parser.parse(http_with_tx)
@@ -491,17 +513,19 @@ def test_source_record_id_distinct_events_same_flow() -> None:
 
 def test_source_record_id_falls_back_to_flow_id_when_tx_id_missing() -> None:
     """When tx_id is absent, flow_id is used as fallback for transaction events."""
-    dns_no_tx = json.dumps({
-        "timestamp": "2026-03-15T12:35:00.123+02:00",
-        "event_type": "dns",
-        "src_ip": "192.168.1.100",
-        "src_port": 53535,
-        "dest_ip": "1.1.1.1",
-        "dest_port": 53,
-        "proto": "UDP",
-        "flow_id": 777,
-        "dns": {"type": "query", "rrname": "a.example.com"},
-    })
+    dns_no_tx = json.dumps(
+        {
+            "timestamp": "2026-03-15T12:35:00.123+02:00",
+            "event_type": "dns",
+            "src_ip": "192.168.1.100",
+            "src_port": 53535,
+            "dest_ip": "1.1.1.1",
+            "dest_port": 53,
+            "proto": "UDP",
+            "flow_id": 777,
+            "dns": {"type": "query", "rrname": "a.example.com"},
+        }
+    )
     parser = SuricataParser()
     event = parser.parse(dns_no_tx)
     assert event.source_record_id == "777"

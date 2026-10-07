@@ -105,7 +105,9 @@ def query_service(behavior_service: EntityBehaviorService) -> AnalystBehaviorQue
 class TestAnalystBehaviorQueryService:
     """Tests for the analyst query service."""
 
-    def test_get_entity_behavior_single_dimension(self, query_service: AnalystBehaviorQueryService) -> None:
+    def test_get_entity_behavior_single_dimension(
+        self, query_service: AnalystBehaviorQueryService
+    ) -> None:
         """Test getting behavior for entity with single dimension."""
         results = query_service.get_entity_behavior("hostname", "server02")
         assert len(results) == 1
@@ -114,7 +116,9 @@ class TestAnalystBehaviorQueryService:
         assert results[0]["distinct_value_count"] == 1
         assert results[0]["top_values"] == [("chrome", 5)]
 
-    def test_get_entity_behavior_multi_dimension(self, query_service: AnalystBehaviorQueryService) -> None:
+    def test_get_entity_behavior_multi_dimension(
+        self, query_service: AnalystBehaviorQueryService
+    ) -> None:
         """Test getting behavior for entity with multiple dimensions."""
         results = query_service.get_entity_behavior("hostname", "server01")
         assert len(results) == 2
@@ -122,7 +126,9 @@ class TestAnalystBehaviorQueryService:
         assert results[0]["dimension"] == "dst_ip"
         assert results[1]["dimension"] == "process_name"
 
-    def test_get_entity_behavior_missing_entity(self, query_service: AnalystBehaviorQueryService) -> None:
+    def test_get_entity_behavior_missing_entity(
+        self, query_service: AnalystBehaviorQueryService
+    ) -> None:
         """Test getting behavior for missing entity returns empty list."""
         results = query_service.get_entity_behavior("hostname", "nonexistent")
         assert results == []
@@ -147,21 +153,30 @@ class TestAnalystBehaviorQueryService:
         results = query_service.list_entities(entity_type="hostname", limit=10)
         assert all(r["entity_type"] == "hostname" for r in results)
 
-    def test_list_entities_maturity_filter(self, query_service: AnalystBehaviorQueryService) -> None:
+    def test_list_entities_maturity_filter(
+        self, query_service: AnalystBehaviorQueryService
+    ) -> None:
         """Test listing entities with maturity filter."""
         results = query_service.list_entities(maturity=ProfileMaturity.MATURE, limit=10)
         assert all(r["maturity"] == "mature" for r in results)
 
-    def test_get_baseline_evidence_established(self, query_service: AnalystBehaviorQueryService) -> None:
+    def test_get_baseline_evidence_established(
+        self, query_service: AnalystBehaviorQueryService
+    ) -> None:
         """Test getting baseline evidence for established value."""
         evidence = query_service.get_baseline_evidence(
             "hostname", "server01", "process_name", "python"
         )
         assert evidence is not None
         # Profile may be stale due to time passing since fixture creation
-        assert evidence.reason_code in (BaselineReasonCode.VALUE_ESTABLISHED, BaselineReasonCode.PROFILE_WARMING)
+        assert evidence.reason_code in (
+            BaselineReasonCode.VALUE_ESTABLISHED,
+            BaselineReasonCode.PROFILE_WARMING,
+        )
 
-    def test_get_baseline_evidence_missing(self, query_service: AnalystBehaviorQueryService) -> None:
+    def test_get_baseline_evidence_missing(
+        self, query_service: AnalystBehaviorQueryService
+    ) -> None:
         """Test getting baseline evidence for missing profile."""
         evidence = query_service.get_baseline_evidence(
             "hostname", "nonexistent", "process_name", "python"
@@ -187,52 +202,72 @@ class TestAnalystBehaviorQueryService:
 class TestQueryInputValidation:
     """Tests for input validation."""
 
-    def test_get_entity_behavior_empty_entity_type(self, query_service: AnalystBehaviorQueryService) -> None:
+    def test_get_entity_behavior_empty_entity_type(
+        self, query_service: AnalystBehaviorQueryService
+    ) -> None:
         """Test empty entity_type raises."""
         with pytest.raises(ValueError, match="entity_type"):
             query_service.get_entity_behavior("", "server01")
 
-    def test_get_entity_behavior_empty_entity_id(self, query_service: AnalystBehaviorQueryService) -> None:
+    def test_get_entity_behavior_empty_entity_id(
+        self, query_service: AnalystBehaviorQueryService
+    ) -> None:
         """Test empty entity_id raises."""
         with pytest.raises(ValueError, match="entity_id"):
             query_service.get_entity_behavior("hostname", "")
 
-    def test_get_entity_behavior_non_string_entity_type(self, query_service: AnalystBehaviorQueryService) -> None:
+    def test_get_entity_behavior_non_string_entity_type(
+        self, query_service: AnalystBehaviorQueryService
+    ) -> None:
         """Test non-string entity_type raises."""
         with pytest.raises(ValueError, match="entity_type"):
             query_service.get_entity_behavior(123, "server01")
 
-    def test_get_entity_behavior_non_string_entity_id(self, query_service: AnalystBehaviorQueryService) -> None:
+    def test_get_entity_behavior_non_string_entity_id(
+        self, query_service: AnalystBehaviorQueryService
+    ) -> None:
         """Test non-string entity_id raises."""
         with pytest.raises(ValueError, match="entity_id"):
             query_service.get_entity_behavior("hostname", 123)
 
-    def test_get_entity_behavior_oversized_entity_type(self, query_service: AnalystBehaviorQueryService) -> None:
+    def test_get_entity_behavior_oversized_entity_type(
+        self, query_service: AnalystBehaviorQueryService
+    ) -> None:
         """Test oversized entity_type raises."""
         with pytest.raises(ValueError, match="entity_type"):
             query_service.get_entity_behavior("x" * 65, "server01")
 
-    def test_get_entity_behavior_oversized_entity_id(self, query_service: AnalystBehaviorQueryService) -> None:
+    def test_get_entity_behavior_oversized_entity_id(
+        self, query_service: AnalystBehaviorQueryService
+    ) -> None:
         """Test oversized entity_id raises."""
         with pytest.raises(ValueError, match="entity_id"):
             query_service.get_entity_behavior("hostname", "x" * 257)
 
-    def test_get_dimension_values_empty_dimension(self, query_service: AnalystBehaviorQueryService) -> None:
+    def test_get_dimension_values_empty_dimension(
+        self, query_service: AnalystBehaviorQueryService
+    ) -> None:
         """Test empty dimension raises."""
         with pytest.raises(ValueError, match="dimension"):
             query_service.get_dimension_values("hostname", "server01", "")
 
-    def test_get_dimension_values_non_string_dimension(self, query_service: AnalystBehaviorQueryService) -> None:
+    def test_get_dimension_values_non_string_dimension(
+        self, query_service: AnalystBehaviorQueryService
+    ) -> None:
         """Test non-string dimension raises."""
         with pytest.raises(ValueError, match="dimension"):
             query_service.get_dimension_values("hostname", "server01", 123)
 
-    def test_get_dimension_values_oversized_dimension(self, query_service: AnalystBehaviorQueryService) -> None:
+    def test_get_dimension_values_oversized_dimension(
+        self, query_service: AnalystBehaviorQueryService
+    ) -> None:
         """Test oversized dimension raises."""
         with pytest.raises(ValueError, match="dimension"):
             query_service.get_dimension_values("hostname", "server01", "x" * 65)
 
-    def test_get_dimension_values_negative_max_values(self, query_service: AnalystBehaviorQueryService) -> None:
+    def test_get_dimension_values_negative_max_values(
+        self, query_service: AnalystBehaviorQueryService
+    ) -> None:
         """Test negative max_values raises."""
         with pytest.raises(ValueError, match="max_values"):
             query_service.get_dimension_values("hostname", "server01", "process_name", max_values=0)
@@ -247,22 +282,26 @@ class TestQueryInputValidation:
         with pytest.raises(ValueError, match="limit"):
             query_service.list_entities(limit="10")
 
-    def test_list_entities_invalid_maturity(self, query_service: AnalystBehaviorQueryService) -> None:
+    def test_list_entities_invalid_maturity(
+        self, query_service: AnalystBehaviorQueryService
+    ) -> None:
         """Test invalid maturity raises."""
         with pytest.raises(ValueError, match="maturity"):
             query_service.list_entities(maturity="invalid")
 
-    def test_get_baseline_evidence_empty_dimension_value(self, query_service: AnalystBehaviorQueryService) -> None:
+    def test_get_baseline_evidence_empty_dimension_value(
+        self, query_service: AnalystBehaviorQueryService
+    ) -> None:
         """Test empty dimension_value raises."""
         with pytest.raises(ValueError, match="dimension_value"):
             query_service.get_baseline_evidence("hostname", "server01", "process_name", "")
 
-    def test_get_baseline_evidence_oversized_dimension_value(self, query_service: AnalystBehaviorQueryService) -> None:
+    def test_get_baseline_evidence_oversized_dimension_value(
+        self, query_service: AnalystBehaviorQueryService
+    ) -> None:
         """Test oversized dimension_value raises."""
         with pytest.raises(ValueError, match="dimension_value"):
-            query_service.get_baseline_evidence(
-                "hostname", "server01", "process_name", "x" * 129
-            )
+            query_service.get_baseline_evidence("hostname", "server01", "process_name", "x" * 129)
 
 
 # ── TestQueryBoundedness ──────────────────────────────────────────────────────
@@ -271,15 +310,21 @@ class TestQueryInputValidation:
 class TestQueryBoundedness:
     """Tests for query output bounds."""
 
-    def test_get_entity_behavior_max_values_bound(self, query_service: AnalystBehaviorQueryService) -> None:
+    def test_get_entity_behavior_max_values_bound(
+        self, query_service: AnalystBehaviorQueryService
+    ) -> None:
         """Test max_values is bounded to 10."""
         results = query_service.get_entity_behavior("hostname", "server01", max_values=1000)
         for result in results:
             assert len(result["top_values"]) <= 10
 
-    def test_get_dimension_values_max_bound(self, query_service: AnalystBehaviorQueryService) -> None:
+    def test_get_dimension_values_max_bound(
+        self, query_service: AnalystBehaviorQueryService
+    ) -> None:
         """Test dimension values are bounded."""
-        values = query_service.get_dimension_values("hostname", "server01", "process_name", max_values=1000)
+        values = query_service.get_dimension_values(
+            "hostname", "server01", "process_name", max_values=1000
+        )
         assert len(values) <= 10
 
     def test_list_entities_limit_bound(self, query_service: AnalystBehaviorQueryService) -> None:
@@ -287,7 +332,9 @@ class TestQueryBoundedness:
         results = query_service.list_entities(limit=1000)
         assert len(results) <= 100
 
-    def test_get_entity_behavior_dimensions_bound(self, query_service: AnalystBehaviorQueryService) -> None:
+    def test_get_entity_behavior_dimensions_bound(
+        self, query_service: AnalystBehaviorQueryService
+    ) -> None:
         """Test dimensions per entity are bounded."""
         results = query_service.get_entity_behavior("hostname", "server01", max_values=1000)
         assert len(results) <= 10
@@ -314,51 +361,69 @@ class TestQueryReadOnly:
         assert before["profiles"] == after["profiles"], "Profiles changed"
         assert before["value_counts"] == after["value_counts"], "Value counts changed"
 
-    def test_get_entity_behavior_read_only(self, query_service: AnalystBehaviorQueryService, behavior_service: EntityBehaviorService) -> None:
+    def test_get_entity_behavior_read_only(
+        self, query_service: AnalystBehaviorQueryService, behavior_service: EntityBehaviorService
+    ) -> None:
         """Test get_entity_behavior does not modify state."""
         before = self._snapshot_state(behavior_service)
         query_service.get_entity_behavior("hostname", "server01")
         after = self._snapshot_state(behavior_service)
         self._compare_state(before, after)
 
-    def test_get_dimension_values_read_only(self, query_service: AnalystBehaviorQueryService, behavior_service: EntityBehaviorService) -> None:
+    def test_get_dimension_values_read_only(
+        self, query_service: AnalystBehaviorQueryService, behavior_service: EntityBehaviorService
+    ) -> None:
         """Test get_dimension_values does not modify state."""
         before = self._snapshot_state(behavior_service)
         query_service.get_dimension_values("hostname", "server01", "process_name")
         after = self._snapshot_state(behavior_service)
         self._compare_state(before, after)
 
-    def test_list_entities_read_only(self, query_service: AnalystBehaviorQueryService, behavior_service: EntityBehaviorService) -> None:
+    def test_list_entities_read_only(
+        self, query_service: AnalystBehaviorQueryService, behavior_service: EntityBehaviorService
+    ) -> None:
         """Test list_entities does not modify state."""
         before = self._snapshot_state(behavior_service)
         query_service.list_entities(limit=10)
         after = self._snapshot_state(behavior_service)
         self._compare_state(before, after)
 
-    def test_get_baseline_evidence_read_only(self, query_service: AnalystBehaviorQueryService, behavior_service: EntityBehaviorService) -> None:
+    def test_get_baseline_evidence_read_only(
+        self, query_service: AnalystBehaviorQueryService, behavior_service: EntityBehaviorService
+    ) -> None:
         """Test get_baseline_evidence does not modify state."""
         before = self._snapshot_state(behavior_service)
         query_service.get_baseline_evidence("hostname", "server01", "process_name", "python")
         after = self._snapshot_state(behavior_service)
         self._compare_state(before, after)
 
-    def test_get_entity_summary_read_only(self, query_service: AnalystBehaviorQueryService, behavior_service: EntityBehaviorService) -> None:
+    def test_get_entity_summary_read_only(
+        self, query_service: AnalystBehaviorQueryService, behavior_service: EntityBehaviorService
+    ) -> None:
         """Test get_entity_summary does not modify state."""
         before = self._snapshot_state(behavior_service)
         query_service.get_entity_summary("hostname", "server01", "process_name")
         after = self._snapshot_state(behavior_service)
         self._compare_state(before, after)
 
-    def test_queries_do_not_increment_observations(self, query_service: AnalystBehaviorQueryService, behavior_service: EntityBehaviorService) -> None:
+    def test_queries_do_not_increment_observations(
+        self, query_service: AnalystBehaviorQueryService, behavior_service: EntityBehaviorService
+    ) -> None:
         """Test queries do not increment observation counts."""
-        before_count = behavior_service.get_profile("hostname", "server01", "process_name").observation_count
+        before_count = behavior_service.get_profile(
+            "hostname", "server01", "process_name"
+        ).observation_count
         query_service.get_entity_behavior("hostname", "server01")
         query_service.get_dimension_values("hostname", "server01", "process_name")
         query_service.get_baseline_evidence("hostname", "server01", "process_name", "python")
-        after_count = behavior_service.get_profile("hostname", "server01", "process_name").observation_count
+        after_count = behavior_service.get_profile(
+            "hostname", "server01", "process_name"
+        ).observation_count
         assert before_count == after_count
 
-    def test_queries_do_not_update_timestamps(self, query_service: AnalystBehaviorQueryService, behavior_service: EntityBehaviorService) -> None:
+    def test_queries_do_not_update_timestamps(
+        self, query_service: AnalystBehaviorQueryService, behavior_service: EntityBehaviorService
+    ) -> None:
         """Test queries do not update timestamps."""
         profile = behavior_service.get_profile("hostname", "server01", "process_name")
         before_first_seen = profile.first_seen
@@ -371,14 +436,20 @@ class TestQueryReadOnly:
         assert profile.first_seen == before_first_seen
         assert profile.last_seen == before_last_seen
 
-    def test_queries_do_not_alter_maturity(self, query_service: AnalystBehaviorQueryService, behavior_service: EntityBehaviorService) -> None:
+    def test_queries_do_not_alter_maturity(
+        self, query_service: AnalystBehaviorQueryService, behavior_service: EntityBehaviorService
+    ) -> None:
         """Test queries do not alter maturity."""
-        before_maturity = behavior_service.get_profile("hostname", "server01", "process_name").maturity
+        before_maturity = behavior_service.get_profile(
+            "hostname", "server01", "process_name"
+        ).maturity
 
         query_service.get_entity_behavior("hostname", "server01")
         query_service.get_dimension_values("hostname", "server01", "process_name")
 
-        after_maturity = behavior_service.get_profile("hostname", "server01", "process_name").maturity
+        after_maturity = behavior_service.get_profile(
+            "hostname", "server01", "process_name"
+        ).maturity
         assert before_maturity == after_maturity
 
 
@@ -388,7 +459,9 @@ class TestQueryReadOnly:
 class TestQueryDecisionNeutrality:
     """Tests proving queries don't affect decision logic."""
 
-    def test_queries_dont_affect_classification(self, query_service: AnalystBehaviorQueryService, behavior_service: EntityBehaviorService) -> None:
+    def test_queries_dont_affect_classification(
+        self, query_service: AnalystBehaviorQueryService, behavior_service: EntityBehaviorService
+    ) -> None:
         """Test queries don't affect baseline classification."""
         # Get evidence before
         evidence_before = query_service.get_baseline_evidence(
@@ -418,19 +491,25 @@ class TestQueryDecisionNeutrality:
 class TestQueryDeterministicOrdering:
     """Tests for deterministic query ordering."""
 
-    def test_get_entity_behavior_deterministic_order(self, query_service: AnalystBehaviorQueryService) -> None:
+    def test_get_entity_behavior_deterministic_order(
+        self, query_service: AnalystBehaviorQueryService
+    ) -> None:
         """Test get_entity_behavior returns deterministic order."""
         results1 = query_service.get_entity_behavior("hostname", "server01")
         results2 = query_service.get_entity_behavior("hostname", "server01")
         assert results1 == results2
 
-    def test_list_entities_deterministic_order(self, query_service: AnalystBehaviorQueryService) -> None:
+    def test_list_entities_deterministic_order(
+        self, query_service: AnalystBehaviorQueryService
+    ) -> None:
         """Test list_entities returns deterministic order."""
         results1 = query_service.list_entities(limit=100)
         results2 = query_service.list_entities(limit=100)
         assert results1 == results2
 
-    def test_get_dimension_values_deterministic_order(self, query_service: AnalystBehaviorQueryService) -> None:
+    def test_get_dimension_values_deterministic_order(
+        self, query_service: AnalystBehaviorQueryService
+    ) -> None:
         """Test get_dimension_values returns deterministic order."""
         values1 = query_service.get_dimension_values("hostname", "server01", "process_name")
         values2 = query_service.get_dimension_values("hostname", "server01", "process_name")
@@ -510,7 +589,9 @@ class TestQueryPersistence:
 class TestQueryConcurrency:
     """Tests for concurrent query access."""
 
-    def test_concurrent_reads(self, query_service: AnalystBehaviorQueryService, behavior_service: EntityBehaviorService) -> None:
+    def test_concurrent_reads(
+        self, query_service: AnalystBehaviorQueryService, behavior_service: EntityBehaviorService
+    ) -> None:
         """Test concurrent reads don't corrupt state."""
         errors = []
 
@@ -548,7 +629,9 @@ class TestQueryConcurrency:
 
         assert errors == [], f"Concurrent reads failed: {errors}"
 
-    def test_concurrent_reads_with_writes(self, query_service: AnalystBehaviorQueryService, behavior_service: EntityBehaviorService) -> None:
+    def test_concurrent_reads_with_writes(
+        self, query_service: AnalystBehaviorQueryService, behavior_service: EntityBehaviorService
+    ) -> None:
         """Test concurrent reads during writes don't corrupt state."""
         errors = []
 
@@ -618,7 +701,9 @@ class TestQueryBaselineEvidence:
         )
         assert evidence is None
 
-    def test_evidence_contains_real_state(self, query_service: AnalystBehaviorQueryService, behavior_service: EntityBehaviorService) -> None:
+    def test_evidence_contains_real_state(
+        self, query_service: AnalystBehaviorQueryService, behavior_service: EntityBehaviorService
+    ) -> None:
         """Test evidence corresponds to real existing state."""
         evidence = query_service.get_baseline_evidence(
             "hostname", "server01", "process_name", "python"
@@ -631,7 +716,9 @@ class TestQueryBaselineEvidence:
         assert evidence.first_seen == profile.first_seen
         assert evidence.last_seen == profile.last_seen
 
-    def test_evidence_reason_code_matches_classification(self, query_service: AnalystBehaviorQueryService) -> None:
+    def test_evidence_reason_code_matches_classification(
+        self, query_service: AnalystBehaviorQueryService
+    ) -> None:
         """Test evidence reason code is consistent with classification."""
         evidence = query_service.get_baseline_evidence(
             "hostname", "server01", "process_name", "python"
@@ -691,7 +778,9 @@ class TestQueryEdgeCases:
         with pytest.raises(ValueError):
             query_service.list_entities(limit=-1)
         with pytest.raises(ValueError):
-            query_service.get_dimension_values("hostname", "server01", "process_name", max_values=-1)
+            query_service.get_dimension_values(
+                "hostname", "server01", "process_name", max_values=-1
+            )
 
 
 # ── Run all tests ─────────────────────────────────────────────────────────────

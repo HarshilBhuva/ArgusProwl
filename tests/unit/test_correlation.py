@@ -21,11 +21,13 @@ from argusprowl.models.normalized_event import NormalizedEvent
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _free_port() -> int:
     """Return a randomly available TCP port."""
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         s.bind(("127.0.0.1", 0))
         return s.getsockname()[1]
+
 
 def _make_event(
     dst_ip: str = "203.0.113.10",
@@ -87,6 +89,7 @@ def _make_process_event(
 # ProcessIdentity tests
 # ---------------------------------------------------------------------------
 
+
 class TestProcessIdentity:
     def test_creates_with_required_fields(self) -> None:
         identity = ProcessIdentity(process_name="test.exe", pid=1234)
@@ -112,6 +115,7 @@ class TestProcessIdentity:
 # ---------------------------------------------------------------------------
 # NetworkObservation tests
 # ---------------------------------------------------------------------------
+
 
 class TestNetworkObservation:
     def test_creates_with_required_fields(self) -> None:
@@ -159,6 +163,7 @@ class TestNetworkObservation:
 # ---------------------------------------------------------------------------
 # CorrelatedActivity tests
 # ---------------------------------------------------------------------------
+
 
 class TestCorrelatedActivity:
     def test_explanation_with_process(self) -> None:
@@ -261,6 +266,7 @@ class TestCorrelatedActivity:
 # ---------------------------------------------------------------------------
 # EndpointCorrelator tests
 # ---------------------------------------------------------------------------
+
 
 class TestEndpointCorrelator:
     def test_empty_initial_state(self) -> None:
@@ -482,11 +488,18 @@ class TestEndpointCorrelator:
         corr.observe(net1)
 
         # Later, same PID on same host (PID reuse) - update process identity
-        proc2 = _make_process_event(pid=1234, hostname="host1", timestamp=now + timedelta(seconds=10))
+        proc2 = _make_process_event(
+            pid=1234, hostname="host1", timestamp=now + timedelta(seconds=10)
+        )
         corr.observe(proc2)
 
         # Network event after reuse with explicit hostname and process name
-        net2 = _make_event(pid=1234, hostname="host1", process_name="test.exe", timestamp=now + timedelta(seconds=10))
+        net2 = _make_event(
+            pid=1234,
+            hostname="host1",
+            process_name="test.exe",
+            timestamp=now + timedelta(seconds=10),
+        )
         corr.observe(net2)
 
         correlations = corr.get_correlations()
@@ -566,7 +579,10 @@ class TestEndpointCorrelator:
         # Should not infer outbound from private IP
         correlations = corr.get_correlations()
         for corr_item in correlations:
-            assert corr_item.direction != NetworkDirection.OUTBOUND or corr_item.direction == NetworkDirection.UNKNOWN
+            assert (
+                corr_item.direction != NetworkDirection.OUTBOUND
+                or corr_item.direction == NetworkDirection.UNKNOWN
+            )
 
     def test_sysmon_correlation(self) -> None:
         corr = EndpointCorrelator()
@@ -811,7 +827,9 @@ class TestEndpointCorrelator:
 
         with tempfile.TemporaryDirectory() as tmpdir:
             cfg = Path(tmpdir) / "config.yaml"
-            cfg.write_text(f"app_name: 'Test'\nenvironment: 'test'\napi:\n  enabled: true\n  port: {_free_port()}\n")
+            cfg.write_text(
+                f"app_name: 'Test'\nenvironment: 'test'\napi:\n  enabled: true\n  port: {_free_port()}\n"
+            )
             app = Application(config_path=cfg)
             app.startup()
             try:
@@ -1047,6 +1065,7 @@ class TestEndpointCorrelator:
 # ---------------------------------------------------------------------------
 # CorrelationDetector tests
 # ---------------------------------------------------------------------------
+
 
 class TestCorrelationDetector:
     """Tests for the CorrelationDetector that produces DetectionResults."""

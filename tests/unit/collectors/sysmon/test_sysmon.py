@@ -19,23 +19,44 @@ from argusprowl.exceptions.exceptions import ParserError
 def _xml(event_id: int, record_id: int = 1, data: dict[str, str] | None = None) -> str:
     values = data or {}
     payload = "".join(f'<Data Name="{key}">{value}</Data>' for key, value in values.items())
-    return f'''<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event">
+    return f"""<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event">
  <System><EventID>{event_id}</EventID><EventRecordID>{record_id}</EventRecordID>
  <TimeCreated SystemTime="2026-01-02T03:04:05.000Z"/><Computer>HOST01</Computer></System>
- <EventData>{payload}</EventData></Event>'''
+ <EventData>{payload}</EventData></Event>"""
 
 
-@pytest.mark.parametrize(("event_id", "event_type"), [
-    (1, EventType.PROCESS_CREATE), (3, EventType.NETWORK_CONNECTION), (7, EventType.IMAGE_LOAD),
-    (8, EventType.REMOTE_THREAD), (10, EventType.PROCESS_ACCESS), (11, EventType.FILE_CREATE),
-    (12, EventType.REGISTRY_CREATE), (13, EventType.REGISTRY_SET), (14, EventType.REGISTRY_RENAME), (22, EventType.DNS_QUERY),
-])
+@pytest.mark.parametrize(
+    ("event_id", "event_type"),
+    [
+        (1, EventType.PROCESS_CREATE),
+        (3, EventType.NETWORK_CONNECTION),
+        (7, EventType.IMAGE_LOAD),
+        (8, EventType.REMOTE_THREAD),
+        (10, EventType.PROCESS_ACCESS),
+        (11, EventType.FILE_CREATE),
+        (12, EventType.REGISTRY_CREATE),
+        (13, EventType.REGISTRY_SET),
+        (14, EventType.REGISTRY_RENAME),
+        (22, EventType.DNS_QUERY),
+    ],
+)
 def test_parser_maps_supported_sysmon_events(event_id: int, event_type: str) -> None:
-    event = SysmonParser().parse(_xml(event_id, data={
-        "Image": r"C:\Windows\cmd.exe", "CommandLine": "cmd /c whoami", "User": "DOMAIN\\alice",
-        "SourceIp": "10.0.0.1", "SourcePort": "1234", "DestinationIp": "10.0.0.2",
-        "DestinationPort": "443", "Protocol": "tcp", "Unicode": "Δ",
-    }))
+    event = SysmonParser().parse(
+        _xml(
+            event_id,
+            data={
+                "Image": r"C:\Windows\cmd.exe",
+                "CommandLine": "cmd /c whoami",
+                "User": "DOMAIN\\alice",
+                "SourceIp": "10.0.0.1",
+                "SourcePort": "1234",
+                "DestinationIp": "10.0.0.2",
+                "DestinationPort": "443",
+                "Protocol": "tcp",
+                "Unicode": "Δ",
+            },
+        )
+    )
     assert event.source_type == SourceType.SYSMON and event.event_type == event_type
     assert event.hostname == "HOST01" and event.src_ip == "10.0.0.1" and event.dst_port == 443
     assert event.username == "DOMAIN\\alice" and event.process_name == r"C:\Windows\cmd.exe"
@@ -44,7 +65,9 @@ def test_parser_maps_supported_sysmon_events(event_id: int, event_type: str) -> 
 
 
 def test_parser_uses_native_event_record_id_for_source_record_id() -> None:
-    event = SysmonParser().parse(_xml(3, record_id=42, data={"Image": r"C:\Windows\System32\svchost.exe"}))
+    event = SysmonParser().parse(
+        _xml(3, record_id=42, data={"Image": r"C:\Windows\System32\svchost.exe"})
+    )
     assert event.source_record_id == "42"
     assert event.attributes["event_record_id"] == 42
     assert event.attributes["sysmon_event_id"] == 3
@@ -76,7 +99,9 @@ def test_bookmark_is_atomic_and_restart_safe(tmp_path: Path) -> None:
 def test_collector_replays_parses_dead_letters_and_checkpoints(tmp_path: Path) -> None:
     records = [SysmonRawRecord(_xml(1, 7), 7), SysmonRawRecord("<Event>", 8)]
     collector = SysmonCollector(source=ReplaySysmonEventSource(records))
-    collector.initialize({"bookmark_path": str(tmp_path / "checkpoint.json"), "polling_interval": .001})
+    collector.initialize(
+        {"bookmark_path": str(tmp_path / "checkpoint.json"), "polling_interval": 0.001}
+    )
     collector.start()
     iterator = collector.collect()
     event = next(iterator)
@@ -85,10 +110,12 @@ def test_collector_replays_parses_dead_letters_and_checkpoints(tmp_path: Path) -
     # The malformed record is handled when the iterator advances, without
     # propagating a parser failure to the collector.
     import threading
+
     def advance() -> None:
         with contextlib.suppress(StopIteration):
             next(iterator)
+
     thread = threading.Thread(target=advance, daemon=True)
     thread.start()
-    thread.join(.05)
+    thread.join(0.05)
     collector.stop()

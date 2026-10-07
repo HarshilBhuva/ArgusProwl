@@ -106,7 +106,9 @@ class IocInvestigationService:
 
         # Threat intelligence lookup via the existing provider.
         if ioc_type == IocType.IP:
-            reputation: ThreatIntelReputation = self._intelligence.threat_intel_provider.lookup_ip(norm_indicator)
+            reputation: ThreatIntelReputation = self._intelligence.threat_intel_provider.lookup_ip(
+                norm_indicator
+            )
         else:
             reputation = self._intelligence.threat_intel_provider.lookup_domain(norm_indicator)
 
@@ -161,8 +163,12 @@ class IocInvestigationService:
                         field=field_name,
                         value=norm,
                         host=ctx.get("host"),
-                        rule_id=alert.metadata.get("rule_id") if isinstance(alert.metadata, dict) else None,
-                        severity=alert.severity.name if hasattr(alert.severity, "name") else str(alert.severity),
+                        rule_id=alert.metadata.get("rule_id")
+                        if isinstance(alert.metadata, dict)
+                        else None,
+                        severity=alert.severity.name
+                        if hasattr(alert.severity, "name")
+                        else str(alert.severity),
                     )
                 )
                 alert_ids.add(str(alert.alert_id))
@@ -211,7 +217,9 @@ class IocInvestigationService:
         # Build timeline: observations first (newest), then reputation context.
         timeline_items: list[IocTimelineItem] = []
         # Observation events.
-        for obs in sorted(observations, key=lambda o: (o.timestamp, o.field, o.alert_id), reverse=True)[:_MAX_TIMELINE_ITEMS]:
+        for obs in sorted(
+            observations, key=lambda o: (o.timestamp, o.field, o.alert_id), reverse=True
+        )[:_MAX_TIMELINE_ITEMS]:
             timeline_items.append(
                 IocTimelineItem(
                     timeline_item_id=str(uuid4()),
@@ -220,7 +228,11 @@ class IocInvestigationService:
                     title=f"IOC observed as {obs.field}",
                     summary=f"Alert {obs.alert_id} referenced {obs.field}={obs.value} on {obs.timestamp.isoformat()}",
                     source_id=obs.alert_id,
-                    metadata={"field": obs.field, "severity": obs.severity or "", "host": obs.host or ""},
+                    metadata={
+                        "field": obs.field,
+                        "severity": obs.severity or "",
+                        "host": obs.host or "",
+                    },
                 )
             )
 
@@ -246,7 +258,7 @@ class IocInvestigationService:
         )
 
         # Related IOC pivots as timeline items (no invented timestamp).
-        for rel in related_iocs[:_MAX_TIMELINE_ITEMS - len(timeline_items)]:
+        for rel in related_iocs[: _MAX_TIMELINE_ITEMS - len(timeline_items)]:
             timeline_items.append(
                 IocTimelineItem(
                     timeline_item_id=str(uuid4()),

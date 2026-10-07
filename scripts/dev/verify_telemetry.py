@@ -51,8 +51,12 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description="Verify the Zeek -> Vector -> ClickHouse telemetry pipeline."
     )
-    parser.add_argument("--host", default=CLICKHOUSE_HOST, help="ClickHouse HTTP host (default: localhost)")
-    parser.add_argument("--port", type=int, default=CLICKHOUSE_PORT, help="ClickHouse HTTP port (default: 8123)")
+    parser.add_argument(
+        "--host", default=CLICKHOUSE_HOST, help="ClickHouse HTTP host (default: localhost)"
+    )
+    parser.add_argument(
+        "--port", type=int, default=CLICKHOUSE_PORT, help="ClickHouse HTTP port (default: 8123)"
+    )
     args = parser.parse_args()
 
     separator = "=" * 70
@@ -102,8 +106,10 @@ def main() -> int:
         if not rows_str:
             print("  (no rows yet — the pipeline may still be warming up)")
         else:
-            print(f"  {'timestamp':<28s} {'source_ip':<18s} {'dest_ip':<18s} {'version':<8s}  server_name")
-            print(f"  {'-'*26}  {'-'*16}  {'-'*16}  {'-'*6}  {'-'*20}")
+            print(
+                f"  {'timestamp':<28s} {'source_ip':<18s} {'dest_ip':<18s} {'version':<8s}  server_name"
+            )
+            print(f"  {'-' * 26}  {'-' * 16}  {'-' * 16}  {'-' * 6}  {'-' * 20}")
             for row in rows_str.splitlines():
                 parts = row.split("\t")
                 if len(parts) >= 5:
@@ -121,7 +127,9 @@ def main() -> int:
     except RuntimeError:
         ssl_count = 0
     if ssl_count == 0:
-        print("  RESULT: No SSL records found. Verify the data plane is running and traffic is flowing.")
+        print(
+            "  RESULT: No SSL records found. Verify the data plane is running and traffic is flowing."
+        )
         print("  Commands:")
         print("    docker compose up -d clickhouse zeek vector")
         print("    # generate traffic:")

@@ -59,7 +59,9 @@ class NormalizedEvent:
                 try:
                     ip_address(value)
                 except ValueError as exc:
-                    raise ValueError(f"NormalizedEvent {label} must be a valid IP address.") from exc
+                    raise ValueError(
+                        f"NormalizedEvent {label} must be a valid IP address."
+                    ) from exc
         for value, label in ((self.src_port, "src_port"), (self.dst_port, "dst_port")):
             if value is not None and (not isinstance(value, int) or not 0 <= value <= 65535):
                 raise ValueError(f"NormalizedEvent {label} must be between 0 and 65535.")
@@ -67,15 +69,28 @@ class NormalizedEvent:
     def to_dict(self) -> dict[str, Any]:
         """Serialize explicitly so adapters do not need dataclass knowledge."""
         return {
-            "schema_version": self.schema_version, "event_id": str(self.event_id),
-            "source_type": self.source_type, "event_type": self.event_type,
-            "timestamp": self.timestamp.isoformat(), "hostname": self.hostname,
-            "sensor": self.sensor, "src_ip": self.src_ip, "src_port": self.src_port,
-            "dst_ip": self.dst_ip, "dst_port": self.dst_port, "protocol": self.protocol,
-            "username": self.username, "process_name": self.process_name,
-            "pid": self.pid, "command_line": self.command_line, "severity": self.severity.value,
-            "raw_event": copy.deepcopy(self.raw_event), "metadata": copy.deepcopy(self.metadata), "tags": list(self.tags),
-            "attributes": copy.deepcopy(self.attributes), "source_record_id": self.source_record_id,
+            "schema_version": self.schema_version,
+            "event_id": str(self.event_id),
+            "source_type": self.source_type,
+            "event_type": self.event_type,
+            "timestamp": self.timestamp.isoformat(),
+            "hostname": self.hostname,
+            "sensor": self.sensor,
+            "src_ip": self.src_ip,
+            "src_port": self.src_port,
+            "dst_ip": self.dst_ip,
+            "dst_port": self.dst_port,
+            "protocol": self.protocol,
+            "username": self.username,
+            "process_name": self.process_name,
+            "pid": self.pid,
+            "command_line": self.command_line,
+            "severity": self.severity.value,
+            "raw_event": copy.deepcopy(self.raw_event),
+            "metadata": copy.deepcopy(self.metadata),
+            "tags": list(self.tags),
+            "attributes": copy.deepcopy(self.attributes),
+            "source_record_id": self.source_record_id,
         }
 
     @classmethod

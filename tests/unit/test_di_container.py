@@ -7,13 +7,11 @@ from argusprowl.exceptions.exceptions import ConfigurationError
 
 
 class ServiceA:
-
     def __init__(self, value: int = 42) -> None:
         self.value = value
 
 
 class ServiceB:
-
     def __init__(self, service_a: ServiceA) -> None:
         self.service_a = service_a
 

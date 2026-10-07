@@ -73,7 +73,9 @@ class EnvironmentPrevalenceTracker:
         self._min_observations = min_observations
 
         self._destinations: OrderedDict[str, deque[PrevalenceObservation]] = OrderedDict()
-        self._process_destinations: OrderedDict[tuple[str, str], deque[PrevalenceObservation]] = OrderedDict()
+        self._process_destinations: OrderedDict[tuple[str, str], deque[PrevalenceObservation]] = (
+            OrderedDict()
+        )
 
         self._total_observations = 0
         self._lock = Lock()
@@ -96,7 +98,9 @@ class EnvironmentPrevalenceTracker:
             self._process_destinations.clear()
             self._total_observations = 0
 
-    def _format_dest_key(self, dst_ip: str | None, dst_port: int | None, domain: str | None) -> str | None:
+    def _format_dest_key(
+        self, dst_ip: str | None, dst_port: int | None, domain: str | None
+    ) -> str | None:
         """Format a canonical destination key."""
         if dst_ip and dst_ip.strip():
             ip_str = dst_ip.strip()
@@ -215,7 +219,9 @@ class EnvironmentPrevalenceTracker:
             bucket = deque([obs])
             self._destinations[dest_key] = bucket
 
-    def _record_proc_key_obs_unlocked(self, key: tuple[str, str], obs: PrevalenceObservation) -> None:
+    def _record_proc_key_obs_unlocked(
+        self, key: tuple[str, str], obs: PrevalenceObservation
+    ) -> None:
         cutoff = obs.timestamp - self._window_duration
 
         if key in self._process_destinations:
@@ -235,7 +241,9 @@ class EnvironmentPrevalenceTracker:
             bucket = deque([obs])
             self._process_destinations[key] = bucket
 
-    def _is_duplicate_unlocked(self, bucket: deque[PrevalenceObservation], obs: PrevalenceObservation) -> bool:
+    def _is_duplicate_unlocked(
+        self, bucket: deque[PrevalenceObservation], obs: PrevalenceObservation
+    ) -> bool:
         for existing in bucket:
             if obs.source_record_id and obs.source_record_id == existing.source_record_id:
                 return True
@@ -306,9 +314,7 @@ class EnvironmentPrevalenceTracker:
 
             has_enough_warmup = self._total_observations >= self._min_observations
             is_rare = (
-                has_enough_warmup
-                and dest_host_count > 0
-                and dest_host_count < self._rare_threshold
+                has_enough_warmup and dest_host_count > 0 and dest_host_count < self._rare_threshold
             )
             is_env_wide = dest_host_count >= self._environment_wide_threshold
 

@@ -93,11 +93,13 @@ class TestPhase45bAcceptance:
         base = datetime(2026, 8, 31, 12, 0, 0, tzinfo=UTC)
 
         for i in range(30):
-            engine.observe(_make_event(
-                timestamp=base + timedelta(seconds=i * 60),
-                process_name=None,
-                attributes={},
-            ))
+            engine.observe(
+                _make_event(
+                    timestamp=base + timedelta(seconds=i * 60),
+                    process_name=None,
+                    attributes={},
+                )
+            )
 
         event = _make_event(
             timestamp=base + timedelta(seconds=30 * 60),
@@ -116,11 +118,13 @@ class TestPhase45bAcceptance:
         base = datetime(2026, 8, 31, 12, 0, 0, tzinfo=UTC)
 
         for i in range(20):
-            engine.observe(_make_event(
-                dst_port=80,
-                timestamp=base + timedelta(seconds=i * 60),
-                process_name="curl",
-            ))
+            engine.observe(
+                _make_event(
+                    dst_port=80,
+                    timestamp=base + timedelta(seconds=i * 60),
+                    process_name="curl",
+                )
+            )
 
         event = _make_event(
             dst_port=80,
@@ -138,11 +142,13 @@ class TestPhase45bAcceptance:
         base = datetime(2026, 8, 31, 12, 0, 0, tzinfo=UTC)
 
         for i in range(20):
-            engine.observe(_make_event(
-                dst_port=443,
-                timestamp=base + timedelta(seconds=i * 60),
-                process_name="chrome.exe",
-            ))
+            engine.observe(
+                _make_event(
+                    dst_port=443,
+                    timestamp=base + timedelta(seconds=i * 60),
+                    process_name="chrome.exe",
+                )
+            )
 
         event = _make_event(
             dst_port=443,
@@ -160,12 +166,14 @@ class TestPhase45bAcceptance:
         base = datetime(2026, 8, 31, 12, 0, 0, tzinfo=UTC)
 
         for i in range(20):
-            engine.observe(_make_event(
-                dst_port=123,
-                protocol="UDP",
-                timestamp=base + timedelta(seconds=i * 64),
-                process_name="ntpd",
-            ))
+            engine.observe(
+                _make_event(
+                    dst_port=123,
+                    protocol="UDP",
+                    timestamp=base + timedelta(seconds=i * 64),
+                    process_name="ntpd",
+                )
+            )
 
         event = _make_event(
             dst_port=123,
@@ -216,10 +224,12 @@ class TestPhase45bAcceptance:
 
         # Changing destinations: 10 different IPs
         for i in range(10):
-            engine.observe(_make_event(
-                dst_ip=f"10.0.0.{i+1}",
-                timestamp=base + timedelta(seconds=i * 60),
-            ))
+            engine.observe(
+                _make_event(
+                    dst_ip=f"10.0.0.{i + 1}",
+                    timestamp=base + timedelta(seconds=i * 60),
+                )
+            )
 
         event = _make_event(
             dst_ip="10.0.0.10",
@@ -238,10 +248,12 @@ class TestPhase45bAcceptance:
 
         # Case A: With process name
         for i in range(15):
-            engine_a.observe(_make_event(
-                timestamp=base + timedelta(seconds=i * 60),
-                process_name="malware.exe",
-            ))
+            engine_a.observe(
+                _make_event(
+                    timestamp=base + timedelta(seconds=i * 60),
+                    process_name="malware.exe",
+                )
+            )
         event_a = _make_event(
             timestamp=base + timedelta(seconds=15 * 60),
             process_name="malware.exe",
@@ -250,10 +262,12 @@ class TestPhase45bAcceptance:
 
         # Case B: Without process name
         for i in range(15):
-            engine_b.observe(_make_event(
-                timestamp=base + timedelta(seconds=i * 60),
-                process_name=None,
-            ))
+            engine_b.observe(
+                _make_event(
+                    timestamp=base + timedelta(seconds=i * 60),
+                    process_name=None,
+                )
+            )
         event_b = _make_event(
             timestamp=base + timedelta(seconds=15 * 60),
             process_name=None,
@@ -271,10 +285,12 @@ class TestPhase45bAcceptance:
         base = datetime(2026, 8, 31, 12, 0, 0, tzinfo=UTC)
 
         for i in range(15):
-            engine.observe(_make_event(
-                timestamp=base + timedelta(seconds=i * 60),
-                process_name=None,
-            ))
+            engine.observe(
+                _make_event(
+                    timestamp=base + timedelta(seconds=i * 60),
+                    process_name=None,
+                )
+            )
 
         event = _make_event(
             timestamp=base + timedelta(seconds=15 * 60),
@@ -294,21 +310,25 @@ class TestPhase45bAcceptance:
 
         # Host A events every 60s
         for i in range(15):
-            engine.observe(_make_event(
-                src_ip="192.168.1.10",
-                dst_ip="203.0.113.50",
-                dst_port=8443,
-                timestamp=base + timedelta(seconds=i * 60),
-            ))
+            engine.observe(
+                _make_event(
+                    src_ip="192.168.1.10",
+                    dst_ip="203.0.113.50",
+                    dst_port=8443,
+                    timestamp=base + timedelta(seconds=i * 60),
+                )
+            )
 
         # Host B events at arbitrary different times
         for i in range(15):
-            engine.observe(_make_event(
-                src_ip="192.168.1.20",
-                dst_ip="203.0.113.50",
-                dst_port=8443,
-                timestamp=base + timedelta(seconds=i * 60 + 17),
-            ))
+            engine.observe(
+                _make_event(
+                    src_ip="192.168.1.20",
+                    dst_ip="203.0.113.50",
+                    dst_port=8443,
+                    timestamp=base + timedelta(seconds=i * 60 + 17),
+                )
+            )
 
         # Query Host A analysis
         analysis_a = engine.get_analysis("203.0.113.50", 8443, src_ip="192.168.1.10")
@@ -368,10 +388,12 @@ class TestPhase45bAcceptance:
         base = datetime(2026, 8, 31, 12, 0, 0, tzinfo=UTC)
 
         for i in range(15):
-            engine.observe(_make_event(
-                timestamp=base + timedelta(seconds=i * 60),
-                process_name="svchost.exe",
-            ))
+            engine.observe(
+                _make_event(
+                    timestamp=base + timedelta(seconds=i * 60),
+                    process_name="svchost.exe",
+                )
+            )
 
         event = _make_event(
             timestamp=base + timedelta(seconds=15 * 60),
@@ -410,7 +432,7 @@ class TestPhase45bAcceptance:
 
         # Observe 20 different destinations
         for i in range(20):
-            engine.observe(_make_event(dst_ip=f"10.0.0.{i+1}", timestamp=base))
+            engine.observe(_make_event(dst_ip=f"10.0.0.{i + 1}", timestamp=base))
 
         assert engine.get_key_count() <= 5
 

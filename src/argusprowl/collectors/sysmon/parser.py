@@ -49,14 +49,23 @@ class SysmonParser(Parser):
             event_id = int(event_id_text)
         except (TypeError, ValueError) as exc:
             raise ParserError("Sysmon XML has invalid EventID") from exc
-        raw_fields = {element.get("Name", ""): self._text(element) or "" for element in root.findall(f"{_NS}EventData/{_NS}Data")}
+        raw_fields = {
+            element.get("Name", ""): self._text(element) or ""
+            for element in root.findall(f"{_NS}EventData/{_NS}Data")
+        }
         hostname = self._text(system.find(f"{_NS}Computer"))
         timestamp = self._timestamp(system.find(f"{_NS}TimeCreated"))
         native_record_id = self._integer(self._text(system.find(f"{_NS}EventRecordID")))
-        source_record_id = str(native_record_id) if native_record_id is not None else (str(record.record_id) if record.record_id is not None else None)
+        source_record_id = (
+            str(native_record_id)
+            if native_record_id is not None
+            else (str(record.record_id) if record.record_id is not None else None)
+        )
         attributes: dict[str, Any] = {**raw_fields, "sysmon_event_id": event_id}
         if native_record_id is not None or record.record_id is not None:
-            attributes["event_record_id"] = native_record_id if native_record_id is not None else record.record_id
+            attributes["event_record_id"] = (
+                native_record_id if native_record_id is not None else record.record_id
+            )
         if event_id == 1:
             attributes.pop("Image", None)
             attributes.pop("CommandLine", None)
@@ -65,7 +74,14 @@ class SysmonParser(Parser):
             for key in ("SourceIp", "SourcePort", "DestinationIp", "DestinationPort", "Protocol"):
                 attributes.pop(key, None)
         elif event_id in {7, 8, 10, 11, 12, 13, 14}:
-            for key in ("Image", "User", "ProcessId", "ProcessGuid", "ParentImage", "ParentCommandLine"):
+            for key in (
+                "Image",
+                "User",
+                "ProcessId",
+                "ProcessGuid",
+                "ParentImage",
+                "ParentCommandLine",
+            ):
                 attributes.pop(key, None)
         try:
             return NormalizedEvent(

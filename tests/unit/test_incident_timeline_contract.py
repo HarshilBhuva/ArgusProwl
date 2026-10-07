@@ -1,6 +1,5 @@
 """Tests for Incident Timeline UUID contract."""
 
-
 import pytest
 from fastapi.testclient import TestClient
 
@@ -16,6 +15,7 @@ from argusprowl.models.alert import Alert
 def container():
     return ServiceContainer.get_instance()
 
+
 @pytest.fixture
 def api_client(container):
     # Setup fresh services
@@ -28,6 +28,7 @@ def api_client(container):
     app = create_api_app()
     return TestClient(app), incident_service, alert_queue
 
+
 def test_timeline_retrieves_alerts_with_uuid_ids(api_client):
     """Prove that timeline correctly retrieves alerts when alert_ids are UUIDs."""
     client, incident_service, alert_queue = api_client
@@ -35,7 +36,13 @@ def test_timeline_retrieves_alerts_with_uuid_ids(api_client):
     # 1. Create alerts with a specific host
     target_host = "victim-host-01"
     alerts = [
-        Alert(title=f"Alert {i}", description="desc", severity=Severity.HIGH, source="test", entity_context={"host": target_host})
+        Alert(
+            title=f"Alert {i}",
+            description="desc",
+            severity=Severity.HIGH,
+            source="test",
+            entity_context={"host": target_host},
+        )
         for i in range(3)
     ]
 

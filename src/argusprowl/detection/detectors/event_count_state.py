@@ -108,19 +108,18 @@ class EventCountState:
 
             # Check for duplicate by source_record_id (when present) or event_id
             for obs in self._observations:
-                if (
-                    obs.event_id == event.event_id
-                    or (
-                        obs.source_record_id is not None
-                        and obs.source_record_id == event.source_record_id
-                    )
+                if obs.event_id == event.event_id or (
+                    obs.source_record_id is not None
+                    and obs.source_record_id == event.source_record_id
                 ):
                     return False
 
             self._observations.append(event)
             return True
 
-    def check_threshold(self, threshold: int, event: NormalizedEvent | None = None) -> tuple[bool, int, Any]:
+    def check_threshold(
+        self, threshold: int, event: NormalizedEvent | None = None
+    ) -> tuple[bool, int, Any]:
         """Check if threshold is met and return detection info.
 
         Args:
@@ -133,8 +132,10 @@ class EventCountState:
         """
         with self._lock:
             # Use the provided event's timestamp or the last observation's timestamp
-            reference_time = event.timestamp if event is not None else (
-                self._observations[-1].timestamp if self._observations else None
+            reference_time = (
+                event.timestamp
+                if event is not None
+                else (self._observations[-1].timestamp if self._observations else None)
             )
 
             # Remove expired events
@@ -148,8 +149,7 @@ class EventCountState:
             # Re-arm if the original trigger event has expired from the window
             if self._triggered:
                 trigger_still_present = any(
-                    obs.event_id == self._trigger_event_id
-                    for obs in self._observations
+                    obs.event_id == self._trigger_event_id for obs in self._observations
                 )
                 if not trigger_still_present:
                     self._triggered = False

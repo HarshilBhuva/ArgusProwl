@@ -35,8 +35,3 @@ def test_buffer_is_safe_for_concurrent_producer_consumer() -> None:
     producer.join()
     consumer.join()
     assert consumed == list(range(20))
-
-
-
-
-

@@ -107,7 +107,7 @@ class BaselineEvidence:
             object.__setattr__(
                 self,
                 "top_comparison_values",
-                self.top_comparison_values[: _MAX_COMPARISON_VALUES],
+                self.top_comparison_values[:_MAX_COMPARISON_VALUES],
             )
         # Bound value strings in comparison values
         bounded: list[tuple[str, int]] = []
@@ -214,9 +214,7 @@ class BaselineEvidence:
             BaselineEvidence for warming classification.
         """
         reason = (
-            BaselineReasonCode.PROFILE_STALE
-            if is_stale
-            else BaselineReasonCode.PROFILE_WARMING
+            BaselineReasonCode.PROFILE_STALE if is_stale else BaselineReasonCode.PROFILE_WARMING
         )
         status = "stale and re-warming" if is_stale else "warming"
 
@@ -229,9 +227,7 @@ class BaselineEvidence:
                     f"only {observation_count} observations (need {maturity_min_observations})"
                 )
             if age < maturity_window_seconds:
-                age_reasons.append(
-                    f"only {age:.0f}s age (need {maturity_window_seconds:.0f}s)"
-                )
+                age_reasons.append(f"only {age:.0f}s age (need {maturity_window_seconds:.0f}s)")
         elif observation_count < maturity_min_observations:
             age_reasons.append(
                 f"only {observation_count} observations (need {maturity_min_observations})"

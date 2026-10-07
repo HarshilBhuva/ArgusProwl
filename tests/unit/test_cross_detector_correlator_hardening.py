@@ -521,6 +521,7 @@ class TestDuplicateCorrelations:
 
         # Wait for expiration
         import time
+
         time.sleep(1.1)
 
         # New sequence after expiration
@@ -1085,7 +1086,9 @@ class TestEdgeCases:
         result_a = create_detection_result("rule_a", event1.event_id)
         correlator.process(event1, [result_a])
 
-        event2 = create_event(t0 + timedelta(seconds=1), src_ip="192.168.1.1", event_type="connection")
+        event2 = create_event(
+            t0 + timedelta(seconds=1), src_ip="192.168.1.1", event_type="connection"
+        )
         result_b = create_detection_result("rule_b", event2.event_id)
         results = correlator.process(event2, [result_b])
         assert len(results) == 1
@@ -1122,16 +1125,16 @@ class TestEdgeCases:
         def process_events(start_idx, count):
             try:
                 for i in range(count):
-                    event = create_event(t0 + timedelta(seconds=start_idx + i), src_ip=f"192.168.1.{(start_idx + i) % 10}")
+                    event = create_event(
+                        t0 + timedelta(seconds=start_idx + i),
+                        src_ip=f"192.168.1.{(start_idx + i) % 10}",
+                    )
                     result_a = create_detection_result("rule_a", event.event_id)
                     correlator.process(event, [result_a])
             except Exception as e:
                 errors.append(e)
 
-        threads = [
-            threading.Thread(target=process_events, args=(i * 10, 10))
-            for i in range(5)
-        ]
+        threads = [threading.Thread(target=process_events, args=(i * 10, 10)) for i in range(5)]
         for t in threads:
             t.start()
         for t in threads:

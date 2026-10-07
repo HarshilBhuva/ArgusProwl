@@ -128,6 +128,7 @@ class BaseDetector(Detector):
         status = "enabled" if self._enabled else "disabled"
         return f"{self.__class__.__name__}(name={self._name!r}, status={status})"
 
+
 # Example query pattern executed by BeaconingDetector against ClickHouse
 BEACONING_FEATURE_QUERY = """
 SELECT

@@ -30,8 +30,12 @@ class BoundedIngestionBuffer[T]:
     their source can safely apply backpressure.
     """
 
-    def __init__(self, max_size: int, overflow_policy: OverflowPolicy | str = OverflowPolicy.DROP_NEWEST,
-                 metrics_collector: MetricsCollector | None = None) -> None:
+    def __init__(
+        self,
+        max_size: int,
+        overflow_policy: OverflowPolicy | str = OverflowPolicy.DROP_NEWEST,
+        metrics_collector: MetricsCollector | None = None,
+    ) -> None:
         if not isinstance(max_size, int) or max_size <= 0:
             raise ValueError("max_size must be a positive integer")
         self.max_size = max_size
@@ -50,7 +54,9 @@ class BoundedIngestionBuffer[T]:
         self.blocked_producer_count = self._counter(metrics_collector, "blocked_producer_count")
         self.queue_depth = self._gauge(metrics_collector, "queue_depth")
         self.max_queue_depth = self._gauge(metrics_collector, "max_queue_depth")
-        self.consumer_processing_latency = self._histogram(metrics_collector, "consumer_processing_latency_seconds")
+        self.consumer_processing_latency = self._histogram(
+            metrics_collector, "consumer_processing_latency_seconds"
+        )
 
     @staticmethod
     def _counter(metrics: MetricsCollector | None, name: str) -> Counter:

@@ -8,8 +8,13 @@ from argusprowl.models.normalized_event import NormalizedEvent
 
 def test_normalized_event_has_uuid_schema_and_round_trip() -> None:
     event = NormalizedEvent(
-        source_type="zeek", event_type="network_connection", timestamp=datetime.now(UTC),
-        src_ip="192.0.2.10", src_port=443, tags=("network",), attributes={"uid": "C1"},
+        source_type="zeek",
+        event_type="network_connection",
+        timestamp=datetime.now(UTC),
+        src_ip="192.0.2.10",
+        src_port=443,
+        tags=("network",),
+        attributes={"uid": "C1"},
     )
     assert isinstance(event.event_id, UUID)
     assert event.schema_version == 1
@@ -67,7 +72,7 @@ def test_normalized_event_serialization_isolation() -> None:
         event_type="y",
         metadata={"nested": {"a": 1}},
         attributes={"nested": {"b": 2}},
-        raw_event={"nested": {"c": 3}}
+        raw_event={"nested": {"c": 3}},
     )
 
     serialized = event.to_dict()
@@ -94,7 +99,7 @@ def test_normalized_event_backward_compatibility() -> None:
         "severity": 0,
         "tags": [],
         "metadata": {},
-        "attributes": {}
+        "attributes": {},
     }
 
     restored = NormalizedEvent.from_dict(old_dict)

@@ -65,7 +65,7 @@ class Condition:
             raise ValueError(
                 f"Condition field is malformed: {self.field!r}. "
                 "Expected a canonical field like 'process_name' or "
-                "attributes[\"QueryName\"]."
+                'attributes["QueryName"].'
             )
         if self.operator is Operator.EXISTS:
             # exists ignores value; allow arbitrary value but keep it None
@@ -80,9 +80,7 @@ class Condition:
                     f"got {type(self.value).__name__}."
                 )
             if not self.value:
-                raise ValueError(
-                    f"Operator {self.operator.value} requires a non-empty collection."
-                )
+                raise ValueError(f"Operator {self.operator.value} requires a non-empty collection.")
             object.__setattr__(self, "value", list(self.value))
         if isinstance(self.missing_field_policy, str):
             try:
@@ -106,7 +104,9 @@ class Condition:
         """Serialize to a plain mapping compatible with YAML/JSON."""
         return {
             "field": self.field,
-            "operator": self.operator.value if isinstance(self.operator, Operator) else str(self.operator),
+            "operator": self.operator.value
+            if isinstance(self.operator, Operator)
+            else str(self.operator),
             "value": self.value,
             "missing_field_policy": self.missing_field_policy.value,
             "description": self.description,
@@ -133,7 +133,9 @@ def _coerce_operator(operator: Operator | str) -> Operator:
     if isinstance(operator, Operator):
         return operator
     if not isinstance(operator, str):
-        raise ValueError(f"Condition operator must be an Operator or str, got {type(operator).__name__}.")
+        raise ValueError(
+            f"Condition operator must be an Operator or str, got {type(operator).__name__}."
+        )
     lowered = operator.strip().lower()
     if lowered in OPERATOR_ALIASES:
         return OPERATOR_ALIASES[lowered]

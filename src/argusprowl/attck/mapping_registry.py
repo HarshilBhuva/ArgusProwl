@@ -27,7 +27,14 @@ _MAX_RATIONALE_LENGTH = 512
 _RULE_ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")
 _TECHNIQUE_ID_PATTERN = re.compile(r"^T\d{4}(?:\.\d{3})?$")
 _ALLOWED_ROOT_KEYS = {"mappings"}
-_ALLOWED_MAPPING_KEYS = {"rule_id", "technique_id", "subtechnique_id", "mapping_type", "rationale", "condition"}
+_ALLOWED_MAPPING_KEYS = {
+    "rule_id",
+    "technique_id",
+    "subtechnique_id",
+    "mapping_type",
+    "rationale",
+    "condition",
+}
 
 
 class MappingType(StrEnum):
@@ -181,19 +188,27 @@ class AttckMappingRegistry:
         if rationale is not None and (
             not isinstance(rationale, str) or len(rationale) > _MAX_RATIONALE_LENGTH
         ):
-            raise ValidationError("Invalid or oversized mapping rationale.", details={"index": index})
+            raise ValidationError(
+                "Invalid or oversized mapping rationale.", details={"index": index}
+            )
 
         condition = raw_mapping.get("condition")
         if condition is not None and (
             not isinstance(condition, str) or len(condition) > _MAX_RATIONALE_LENGTH
         ):
-            raise ValidationError("Invalid or oversized mapping condition.", details={"index": index})
+            raise ValidationError(
+                "Invalid or oversized mapping condition.", details={"index": index}
+            )
 
         key = (rule_id, technique_id, mapping_type)
         if key in seen:
             raise ValidationError(
                 "Duplicate ATT&CK mapping entry.",
-                details={"rule_id": rule_id, "technique_id": technique_id, "mapping_type": mapping_type.value},
+                details={
+                    "rule_id": rule_id,
+                    "technique_id": technique_id,
+                    "mapping_type": mapping_type.value,
+                },
             )
         seen.add(key)
 
@@ -212,7 +227,11 @@ class AttckMappingRegistry:
 
     @staticmethod
     def _validate_technique_id(value: Any, field: str, index: int) -> None:
-        if not isinstance(value, str) or len(value) > _MAX_TECHNIQUE_ID_LENGTH or not _TECHNIQUE_ID_PATTERN.fullmatch(value):
+        if (
+            not isinstance(value, str)
+            or len(value) > _MAX_TECHNIQUE_ID_LENGTH
+            or not _TECHNIQUE_ID_PATTERN.fullmatch(value)
+        ):
             raise ValidationError(
                 f"Invalid {field} in ATT&CK mapping.", details={"index": index, field: value}
             )
@@ -237,7 +256,11 @@ class AttckMappingRegistry:
         if subtechnique is None or subtechnique.parent_technique_id != parent_id:
             raise ValidationError(
                 "ATT&CK sub-technique does not belong to the declared parent technique.",
-                details={"index": index, "technique_id": parent_id, "subtechnique_id": subtechnique_id},
+                details={
+                    "index": index,
+                    "technique_id": parent_id,
+                    "subtechnique_id": subtechnique_id,
+                },
             )
 
     @staticmethod

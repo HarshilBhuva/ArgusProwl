@@ -60,6 +60,7 @@ def _project_runtime_dependencies() -> set[str]:
 # Dependency contract tests
 # ---------------------------------------------------------------------------
 
+
 def test_runtime_dependency_contract_includes_api_packages():
     """fastapi and uvicorn must be declared runtime dependencies.
 
@@ -67,8 +68,12 @@ def test_runtime_dependency_contract_includes_api_packages():
     must be part of the project's normal installation path.
     """
     deps = _project_runtime_dependencies()
-    assert "fastapi" in deps, "fastapi must be a declared runtime dependency (API enabled by default)"
-    assert "uvicorn" in deps, "uvicorn must be a declared runtime dependency (API enabled by default)"
+    assert "fastapi" in deps, (
+        "fastapi must be a declared runtime dependency (API enabled by default)"
+    )
+    assert "uvicorn" in deps, (
+        "uvicorn must be a declared runtime dependency (API enabled by default)"
+    )
 
 
 def test_api_dependencies_are_not_dev_or_optional():
@@ -89,6 +94,7 @@ def test_api_dependencies_are_not_dev_or_optional():
 # Uvicorn invocation tests
 # ---------------------------------------------------------------------------
 
+
 def test_run_api_server_passes_app_instance():
     """_run_api_server must call uvicorn.run with the FastAPI app instance."""
     app_instance = Application()
@@ -105,11 +111,14 @@ def test_run_api_server_passes_app_instance():
 
     def _fake_asyncio_run(coro):
         import asyncio
+
         asyncio.get_event_loop().run_until_complete(coro)
 
-    with patch("uvicorn.Config", return_value=mock_config) as mock_config_cls, \
-         patch("uvicorn.Server", return_value=mock_server) as mock_server_cls, \
-         patch("asyncio.run", _fake_asyncio_run):
+    with (
+        patch("uvicorn.Config", return_value=mock_config) as mock_config_cls,
+        patch("uvicorn.Server", return_value=mock_server) as mock_server_cls,
+        patch("asyncio.run", _fake_asyncio_run),
+    ):
         app_instance._run_api_server("127.0.0.1", 8080)
         mock_config_cls.assert_called_once_with(
             app=mock_fastapi_app,
@@ -138,10 +147,13 @@ def test_run_api_server_preserves_host_port_logging_accesslog():
 
     def _fake_asyncio_run(coro):
         import asyncio
+
         asyncio.get_event_loop().run_until_complete(coro)
 
-    with patch("uvicorn.Config", return_value=mock_config) as mock_config_cls, \
-         patch("uvicorn.Server", return_value=mock_server):
+    with (
+        patch("uvicorn.Config", return_value=mock_config) as mock_config_cls,
+        patch("uvicorn.Server", return_value=mock_server),
+    ):
         app_instance._run_api_server("127.0.0.1", 8080)
         _, kwargs = mock_config_cls.call_args
         assert kwargs["host"] == "127.0.0.1"
@@ -168,6 +180,7 @@ def test_run_api_server_records_error_without_reraise():
 # Startup failure tests (regression for "API started" logged despite failure)
 # ---------------------------------------------------------------------------
 
+
 def test_application_api_startup_failure_not_reported_as_success(temp_dir, caplog, recwarn):
     """A uvicorn startup failure must NOT be reported as successful startup."""
     cfg_file = temp_dir / "failed_api.yaml"
@@ -182,10 +195,9 @@ def test_application_api_startup_failure_not_reported_as_success(temp_dir, caplo
         with pytest.raises(LifecycleError):
             app_instance.startup()
 
-        assert not any(
-            "API server started" in record.getMessage()
-            for record in caplog.records
-        ), "API start must not be logged on startup failure"
+        assert not any("API server started" in record.getMessage() for record in caplog.records), (
+            "API start must not be logged on startup failure"
+        )
 
         unhandled = [
             warning
@@ -214,22 +226,23 @@ def test_application_api_startup_timeout_not_reported_as_success(temp_dir, caplo
 
     def _fake_asyncio_run(coro):
         import asyncio
+
         asyncio.get_event_loop().run_until_complete(coro)
 
     with (
         patch("argusprowl.api.app.create_api_app", return_value=MagicMock()),
         patch("asyncio.run", side_effect=_fake_asyncio_run),
         patch.object(application_mod, "Event", return_value=mock_event),
-        caplog.at_level(logging.INFO),pytest.raises(LifecycleError) as exc_info
+        caplog.at_level(logging.INFO),
+        pytest.raises(LifecycleError) as exc_info,
     ):
         app_instance._start_api_server()
 
     message = str(exc_info.value).lower()
     assert "timeout" in message or "timed out" in message
-    assert not any(
-        "API server started" in record.getMessage()
-        for record in caplog.records
-    ), "API start must not be logged when readiness times out"
+    assert not any("API server started" in record.getMessage() for record in caplog.records), (
+        "API start must not be logged when readiness times out"
+    )
 
 
 def test_application_logs_api_started_when_uvicorn_succeeds(temp_dir, caplog):
@@ -252,6 +265,7 @@ def test_application_logs_api_started_when_uvicorn_succeeds(temp_dir, caplog):
 
     def _fake_asyncio_run(coro):
         import asyncio
+
         asyncio.get_event_loop().run_until_complete(coro)
 
     with (
@@ -264,15 +278,15 @@ def test_application_logs_api_started_when_uvicorn_succeeds(temp_dir, caplog):
             app_instance.startup()
             app_instance.shutdown()
 
-        assert any(
-            "API server started" in record.getMessage()
-            for record in caplog.records
-        ), "Expected 'API server started' to be logged on success"
+        assert any("API server started" in record.getMessage() for record in caplog.records), (
+            "Expected 'API server started' to be logged on success"
+        )
 
 
 # ---------------------------------------------------------------------------
 # Disabled API tests
 # ---------------------------------------------------------------------------
+
 
 def test_application_does_not_start_api_if_disabled(temp_dir):
     """When api.enabled is False, uvicorn.run must never be called."""
@@ -294,9 +308,10 @@ def test_application_does_not_log_api_started_when_disabled(temp_dir):
 
     app_instance = Application(config_path=cfg_file)
 
-    with patch("uvicorn.run") as mock_uvicorn, patch.object(
-        app_instance._logger, "info"
-    ) as mock_info:
+    with (
+        patch("uvicorn.run") as mock_uvicorn,
+        patch.object(app_instance._logger, "info") as mock_info,
+    ):
         app_instance.startup()
         mock_uvicorn.assert_not_called()
         for call in mock_info.call_args_list:
@@ -324,6 +339,7 @@ def test_application_api_startup_event_is_none_when_disabled(temp_dir):
 # ---------------------------------------------------------------------------
 # Default configuration tests
 # ---------------------------------------------------------------------------
+
 
 def test_api_enabled_by_default():
     """Verify API is enabled by default in ApiConfig."""

@@ -1,4 +1,5 @@
 """Source collector extension point."""
+
 from abc import ABC, abstractmethod
 from collections.abc import Iterator
 

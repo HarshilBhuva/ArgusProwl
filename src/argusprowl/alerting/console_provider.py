@@ -24,11 +24,11 @@ class ConsoleAlertProvider(AlertProvider):
     # ANSI color codes
     COLORS: ClassVar[dict[str, str]] = {
         "CRITICAL": "\033[91m",  # Red
-        "HIGH": "\033[93m",      # Yellow
-        "MEDIUM": "\033[94m",    # Blue
-        "LOW": "\033[92m",       # Green
-        "INFO": "\033[90m",      # Gray
-        "RESET": "\033[0m",      # Reset
+        "HIGH": "\033[93m",  # Yellow
+        "MEDIUM": "\033[94m",  # Blue
+        "LOW": "\033[92m",  # Green
+        "INFO": "\033[90m",  # Gray
+        "RESET": "\033[0m",  # Reset
     }
 
     def __init__(
@@ -103,7 +103,9 @@ class ConsoleAlertProvider(AlertProvider):
                 if ctx.get("process_name"):
                     proc = ctx["process_name"]
                     pid = ctx.get("pid")
-                    entity_lines.append(f"Process: {proc}" + (f" (PID {pid})" if pid is not None else ""))
+                    entity_lines.append(
+                        f"Process: {proc}" + (f" (PID {pid})" if pid is not None else "")
+                    )
                 if ctx.get("username"):
                     entity_lines.append(f"Username: {ctx['username']}")
                 if ctx.get("src_ip"):
@@ -111,7 +113,9 @@ class ConsoleAlertProvider(AlertProvider):
                 if ctx.get("dst_ip"):
                     dst = ctx["dst_ip"]
                     port = ctx.get("dst_port")
-                    entity_lines.append(f"Destination: {dst}" + (f":{port}" if port is not None else ""))
+                    entity_lines.append(
+                        f"Destination: {dst}" + (f":{port}" if port is not None else "")
+                    )
                 if ctx.get("domain"):
                     entity_lines.append(f"Domain: {ctx['domain']}")
                 if entity_lines:
@@ -193,7 +197,9 @@ class ConsoleAlertProvider(AlertProvider):
 
         # Header line with entity and dimension
         lines.append(f"  Entity: {entity_type}/{entity_id} [{dimension}]")
-        lines.append(f"  Observations: {observation_count} across {distinct_value_count} distinct values")
+        lines.append(
+            f"  Observations: {observation_count} across {distinct_value_count} distinct values"
+        )
         lines.append(f"  Maturity: {maturity}")
 
         # First/last seen

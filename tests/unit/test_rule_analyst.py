@@ -15,8 +15,10 @@ class MockDetector(BaseDetector):
 
     def process_event(self, event):
         return []
+
     def detect(self, event):
         return None
+
 
 @pytest.fixture
 def test_client():
@@ -24,8 +26,12 @@ def test_client():
     container.clear()
 
     registry = DetectorRegistry()
-    registry.register(MockDetector("port_scan", "Port Scan Description", True, {"min_ports": 10}, 0.8, 2))
-    registry.register(MockDetector("syn_scan", "Syn Scan Description", False, {"rate": 5.0}, 0.9, 1))
+    registry.register(
+        MockDetector("port_scan", "Port Scan Description", True, {"min_ports": 10}, 0.8, 2)
+    )
+    registry.register(
+        MockDetector("syn_scan", "Syn Scan Description", False, {"rate": 5.0}, 0.9, 1)
+    )
 
     class MockDetectionManager:
         def get_registry(self):
@@ -36,24 +42,30 @@ def test_client():
     class MockAttckRegistry:
         def __init__(self):
             self.mappings = []
+
         def register(self, m):
             self.mappings.append(m)
+
         def get_for_rule(self, rule_id):
             return [m for m in self.mappings if m.rule_id == rule_id]
+
     attck_registry = MockAttckRegistry()
-    attck_registry.register(AttckMapping(
-        rule_id="port_scan",
-        technique_id="T1046",
-        mapping_type=MappingType.DIRECT,
-        subtechnique_id=None,
-        rationale="Scans ports"
-    ))
+    attck_registry.register(
+        AttckMapping(
+            rule_id="port_scan",
+            technique_id="T1046",
+            mapping_type=MappingType.DIRECT,
+            subtechnique_id=None,
+            rationale="Scans ports",
+        )
+    )
     container.register_singleton(AttckMappingRegistry, lambda: attck_registry)
 
     app = create_api_app()
     yield TestClient(app)
 
     container.clear()
+
 
 def test_list_rules(test_client):
     response = test_client.get("/api/v1/rules")
@@ -66,12 +78,14 @@ def test_list_rules(test_client):
     assert data["rules"][0]["rule_id"] == "port_scan"
     assert data["rules"][1]["rule_id"] == "syn_scan"
 
+
 def test_list_rules_with_filters(test_client):
     response = test_client.get("/api/v1/rules?enabled=true")
     assert response.status_code == 200
     data = response.json()
     assert data["total_count"] == 1
     assert data["rules"][0]["rule_id"] == "port_scan"
+
 
 def test_get_rule_detail_with_attck(test_client):
     response = test_client.get("/api/v1/rules/port_scan")
@@ -85,8 +99,8 @@ def test_get_rule_detail_with_attck(test_client):
     assert len(data["attck_mappings"]) == 1
     assert data["attck_mappings"][0]["technique_id"] == "T1046"
 
+
 def test_get_rule_detail_not_found(test_client):
     response = test_client.get("/api/v1/rules/unknown_rule")
     assert response.status_code == 404
     assert response.json()["detail"] == "Rule not found"
-

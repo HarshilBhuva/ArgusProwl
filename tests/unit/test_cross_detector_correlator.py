@@ -501,6 +501,7 @@ class TestCrossDetectorCorrelator:
 
         # Wait for expiration
         import time
+
         time.sleep(1.1)
 
         # Event 2: rule_b detection (after expiration)
@@ -567,7 +568,9 @@ class TestCrossDetectorCorrelator:
         correlator.process(event1, [result_a])
 
         # Event 2: rule_b with event_type "connection"
-        event2 = create_event(t0 + timedelta(seconds=1), src_ip="192.168.1.1", event_type="connection")
+        event2 = create_event(
+            t0 + timedelta(seconds=1), src_ip="192.168.1.1", event_type="connection"
+        )
         result_b = create_detection_result("rule_b", event2.event_id)
         results = correlator.process(event2, [result_b])
         assert len(results) == 1

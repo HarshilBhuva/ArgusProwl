@@ -312,8 +312,7 @@ class EventCountCorrelationDetector(Detector):
 
         # Build group key description
         group_desc = ", ".join(
-            f"{field}={value}"
-            for field, value in zip(self._group_by, group_key, strict=False)
+            f"{field}={value}" for field, value in zip(self._group_by, group_key, strict=False)
         )
 
         description = (

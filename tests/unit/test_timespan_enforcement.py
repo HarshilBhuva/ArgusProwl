@@ -16,6 +16,7 @@ def test_timespan_maximum_enforcement():
             timespan=timedelta(days=31),
         )
 
+
 def test_timespan_within_limit_accepted():
     """Test that timespans within the limit are accepted."""
     # 30 days should be accepted.

@@ -20,6 +20,7 @@ from argusprowl.temporal.engine import TemporalEngine
 # Zeek conn.log helpers
 # ---------------------------------------------------------------------------
 
+
 # Deterministic Zeek UIDs for stable source_record_id across replay
 def _zeek_uid(index: int) -> str:
     """Deterministic Zeek UID string."""
@@ -75,6 +76,7 @@ def _write_zeek_log(path: Path, lines: list[str]) -> None:
 # ---------------------------------------------------------------------------
 # Live-path event factory (matches the semantic content of the Zeek lines)
 # ---------------------------------------------------------------------------
+
 
 def create_live_event(
     index: int,
@@ -149,10 +151,7 @@ class TestTemporalEquivalence:
                 live_results.append(result)
 
         # ---- Replay processing path (real Zeek conn.log) ----
-        zeek_lines = [
-            _zeek_conn_line(i, start_time + i * interval)
-            for i in range(count)
-        ]
+        zeek_lines = [_zeek_conn_line(i, start_time + i * interval) for i in range(count)]
         log_file = tmp_path / "equiv_conn.log"
         _write_zeek_log(log_file, zeek_lines)
 
@@ -183,8 +182,13 @@ class TestTemporalEquivalence:
         assert live_analysis["count"] == replay_analysis["count"]
         assert live_analysis["duration_seconds"] == replay_analysis["duration_seconds"]
         assert abs(live_analysis["mean_interval"] - replay_analysis["mean_interval"]) < 0.001
-        assert live_analysis["periodicity_classification"] == replay_analysis["periodicity_classification"]
-        assert abs(live_analysis["periodicity_score"] - replay_analysis["periodicity_score"]) < 0.001
+        assert (
+            live_analysis["periodicity_classification"]
+            == replay_analysis["periodicity_classification"]
+        )
+        assert (
+            abs(live_analysis["periodicity_score"] - replay_analysis["periodicity_score"]) < 0.001
+        )
 
         # Compare detection outcomes - replay may have more alerts due to behavior detection
         # The key check is that replay processed all events successfully
@@ -204,8 +208,8 @@ class TestTemporalEquivalence:
         # Build a sequence where each event is delivered twice (same event_id)
         duplicate_sequence: list[NormalizedEvent] = []
         for event in base_sequence:
-            duplicate_sequence.append(event)   # Original delivery
-            duplicate_sequence.append(event)   # Duplicate delivery (same object = same event_id)
+            duplicate_sequence.append(event)  # Original delivery
+            duplicate_sequence.append(event)  # Duplicate delivery (same object = same event_id)
 
         temporal_engine = TemporalEngine(max_keys=10, max_observations_per_key=100)
 

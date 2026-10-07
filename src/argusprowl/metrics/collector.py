@@ -230,7 +230,9 @@ class MetricsCollector:
 
     def snapshot(self) -> MetricsSnapshot:
         """Return a typed snapshot suitable for API/export adapters."""
-        return MetricsSnapshot(uptime_seconds=time.time() - self._start_time, metrics=self.get_all_metrics())
+        return MetricsSnapshot(
+            uptime_seconds=time.time() - self._start_time, metrics=self.get_all_metrics()
+        )
 
     def reset_all(self) -> None:
         """Reset all metrics to initial state."""

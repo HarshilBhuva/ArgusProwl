@@ -27,4 +27,3 @@ class LogName:
     COLLECTOR: str = "argusprowl.collector"
     COLLECTOR_MANAGER: str = "argusprowl.collector.manager"
     ATTCK: str = "argusprowl.attck"
-

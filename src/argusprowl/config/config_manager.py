@@ -162,7 +162,9 @@ class ConfigManager:
         endpoint_corr_data = raw.get("endpoint_correlation", {})
         endpoint_corr_cfg = EndpointCorrelationConfig(
             enabled=endpoint_corr_data.get("enabled", True),
-            correlation_window_seconds=float(endpoint_corr_data.get("correlation_window_seconds", 30.0)),
+            correlation_window_seconds=float(
+                endpoint_corr_data.get("correlation_window_seconds", 30.0)
+            ),
             max_processes=int(endpoint_corr_data.get("max_processes", 10000)),
             max_observations=int(endpoint_corr_data.get("max_observations", 1000)),
         )
@@ -206,13 +208,16 @@ class ConfigManager:
 
         # Baseline configuration (Phase 5.1.5)
         from argusprowl.models.configuration import BaselineConfig
+
         baseline_data = raw.get("baseline", {})
         baseline_cfg = BaselineConfig(
             enabled=baseline_data.get("enabled", True),
             maturity_min_observations=baseline_data.get("maturity_min_observations", 20),
             maturity_window_seconds=float(baseline_data.get("maturity_window_seconds", 3600.0)),
             rare_threshold=baseline_data.get("rare_threshold", 5),
-            future_skew_threshold_seconds=float(baseline_data.get("future_skew_threshold_seconds", 60.0)),
+            future_skew_threshold_seconds=float(
+                baseline_data.get("future_skew_threshold_seconds", 60.0)
+            ),
             max_distinct_values=baseline_data.get("max_distinct_values", 1000),
             max_observations_retained=baseline_data.get("max_observations_retained", 10000),
             stale_after_seconds=float(baseline_data.get("stale_after_seconds", 86400.0)),
@@ -220,6 +225,7 @@ class ConfigManager:
 
         # Behavior persistence configuration (Phase 5.1.8)
         from argusprowl.models.configuration import BehaviorPersistenceConfig
+
         persistence_data = raw.get("behavior_persistence", {})
         persistence_cfg = BehaviorPersistenceConfig(
             enabled=persistence_data.get("enabled", False),
@@ -230,6 +236,7 @@ class ConfigManager:
 
         # Analyst annotation configuration (Phase 5.2)
         from argusprowl.models.configuration import AnalystAnnotationConfig
+
         annotation_data = raw.get("analyst_annotations", {})
         annotation_cfg = AnalystAnnotationConfig(
             enabled=annotation_data.get("enabled", False),

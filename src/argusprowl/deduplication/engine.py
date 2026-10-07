@@ -33,10 +33,18 @@ class AlertDeduplicationEngine:
     The cache interface permits a distributed atomic-store implementation later.
     """
 
-    def __init__(self, *, cooldown: float = 300.0, state_ttl: float | None = None, max_fingerprints: int = 10_000,
-                 fingerprint: AlertFingerprint | None = None, cache: DeduplicationCache | None = None,
-                 detector_cooldowns: dict[str, float] | None = None,
-                 clock: Callable[[], datetime] | None = None, metrics_collector: MetricsCollector | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        cooldown: float = 300.0,
+        state_ttl: float | None = None,
+        max_fingerprints: int = 10_000,
+        fingerprint: AlertFingerprint | None = None,
+        cache: DeduplicationCache | None = None,
+        detector_cooldowns: dict[str, float] | None = None,
+        clock: Callable[[], datetime] | None = None,
+        metrics_collector: MetricsCollector | None = None,
+    ) -> None:
         if cooldown < 0:
             raise ValueError("cooldown must be non-negative")
         self.cooldown = cooldown
@@ -86,14 +94,27 @@ class AlertDeduplicationEngine:
             self._expire(now)
             previous = self._cache.get(fingerprint)
             if previous is None:
-                state = DeduplicationState(fingerprint, alert.source, now, now, 1, now + timedelta(seconds=cooldown), alert.alert_id, fingerprint_version=self._fingerprint.config.version)
+                state = DeduplicationState(
+                    fingerprint,
+                    alert.source,
+                    now,
+                    now,
+                    1,
+                    now + timedelta(seconds=cooldown),
+                    alert.alert_id,
+                    fingerprint_version=self._fingerprint.config.version,
+                )
                 self._cache.put(state)
                 self._schedule_expiry(state)
                 self.active_fingerprints.set(len(self._cache))
                 self.alerts_emitted.increment()
                 return DeduplicationResult(True, self._with_state(alert, state), state)
-            state = replace(previous, last_seen=now, occurrence_count=previous.occurrence_count + 1,
-                            cooldown_until=now + timedelta(seconds=cooldown))
+            state = replace(
+                previous,
+                last_seen=now,
+                occurrence_count=previous.occurrence_count + 1,
+                cooldown_until=now + timedelta(seconds=cooldown),
+            )
             self._cache.put(state)
             self._schedule_expiry(state)
             self.duplicate_occurrences.increment()
@@ -129,7 +150,10 @@ class AlertDeduplicationEngine:
         while self._expiry_heap and self._expiry_heap[0][0] <= now_ts:
             expiry, fingerprint = heapq.heappop(self._expiry_heap)
             state = self._cache.get(fingerprint)
-            if state is not None and (state.last_seen + timedelta(seconds=self.state_ttl)).timestamp() == expiry:
+            if (
+                state is not None
+                and (state.last_seen + timedelta(seconds=self.state_ttl)).timestamp() == expiry
+            ):
                 self._cache.remove(fingerprint)
                 removed += 1
                 self.fingerprint_expirations.increment()
@@ -138,14 +162,24 @@ class AlertDeduplicationEngine:
         return removed
 
     def _schedule_expiry(self, state: DeduplicationState) -> None:
-        heapq.heappush(self._expiry_heap, ((state.last_seen + timedelta(seconds=self.state_ttl)).timestamp(), state.fingerprint))
+        heapq.heappush(
+            self._expiry_heap,
+            ((state.last_seen + timedelta(seconds=self.state_ttl)).timestamp(), state.fingerprint),
+        )
 
     @staticmethod
     def _with_state(alert: Alert, state: DeduplicationState) -> Alert:
         metadata = dict(alert.metadata)
-        metadata.update({"fingerprint": state.fingerprint, "fingerprint_version": state.fingerprint_version,
-                         "first_seen": state.first_seen.isoformat(), "last_seen": state.last_seen.isoformat(),
-                         "occurrence_count": state.occurrence_count, "deduplicated_alert_id": str(state.alert_id)})
+        metadata.update(
+            {
+                "fingerprint": state.fingerprint,
+                "fingerprint_version": state.fingerprint_version,
+                "first_seen": state.first_seen.isoformat(),
+                "last_seen": state.last_seen.isoformat(),
+                "occurrence_count": state.occurrence_count,
+                "deduplicated_alert_id": str(state.alert_id),
+            }
+        )
         return replace(alert, metadata=metadata)
 
     @staticmethod

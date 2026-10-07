@@ -207,9 +207,11 @@ class TestCardinalityState:
         assert triggered
         assert count == 3  # 80, 81, 82
 
+
 # ---------------------------------------------------------------------------
 # Replay tests
 # ---------------------------------------------------------------------------
+
 
 class TestCardinalityReplay:
     def test_semantic_replay_sequence(self) -> None:
@@ -223,29 +225,46 @@ class TestCardinalityReplay:
         # 1. produces fewer than threshold events (2 unique ports, threshold is 3)
         events = [
             create_event(timestamp=base_time, src_ip="10.0.0.1", dst_port=80),
-            create_event(timestamp=base_time + timedelta(seconds=10), src_ip="10.0.0.1", dst_port=81),
+            create_event(
+                timestamp=base_time + timedelta(seconds=10), src_ip="10.0.0.1", dst_port=81
+            ),
         ]
 
         # 2. reaches threshold (3rd unique port)
-        events.append(create_event(timestamp=base_time + timedelta(seconds=20), src_ip="10.0.0.1", dst_port=82))
+        events.append(
+            create_event(
+                timestamp=base_time + timedelta(seconds=20), src_ip="10.0.0.1", dst_port=82
+            )
+        )
 
         # 3. adds another event while already triggered (4th unique port)
-        events.append(create_event(timestamp=base_time + timedelta(seconds=30), src_ip="10.0.0.1", dst_port=83))
+        events.append(
+            create_event(
+                timestamp=base_time + timedelta(seconds=30), src_ip="10.0.0.1", dst_port=83
+            )
+        )
 
         # 4. lets the window clear (wait 6 minutes, window is 5 minutes)
         clear_time = base_time + timedelta(minutes=6)
 
         # 5. reaches threshold again (3 more unique ports)
-        events.extend([
-            create_event(timestamp=clear_time, src_ip="10.0.0.1", dst_port=80),
-            create_event(timestamp=clear_time + timedelta(seconds=10), src_ip="10.0.0.1", dst_port=81),
-            create_event(timestamp=clear_time + timedelta(seconds=20), src_ip="10.0.0.1", dst_port=82),
-        ])
+        events.extend(
+            [
+                create_event(timestamp=clear_time, src_ip="10.0.0.1", dst_port=80),
+                create_event(
+                    timestamp=clear_time + timedelta(seconds=10), src_ip="10.0.0.1", dst_port=81
+                ),
+                create_event(
+                    timestamp=clear_time + timedelta(seconds=20), src_ip="10.0.0.1", dst_port=82
+                ),
+            ]
+        )
 
         # Mock ReplayReader to yield our events directly instead of parsing a file
         class MockReplayReader:
             def __init__(self, log_path):
                 self._log_path = log_path
+
             def read_events(self):
                 yield from events
 
@@ -254,7 +273,7 @@ class TestCardinalityReplay:
                 cardinality_field="dst_port",
                 threshold=3,
                 timespan=timedelta(minutes=5),
-                group_by=["src_ip"]
+                group_by=["src_ip"],
             )
             manager = DetectionManager()
             manager.register_detector(correlator)
@@ -356,7 +375,9 @@ class TestCardinalityCorrelationDetector:
         detector.observe(create_event(t0, src_ip="192.168.1.1", dst_port=80))
         detector.observe(create_event(t0, src_ip="192.168.1.2", dst_port=81))
 
-        res1 = detector.detect(create_event(t0 + timedelta(seconds=1), src_ip="192.168.1.1", dst_port=80))
+        res1 = detector.detect(
+            create_event(t0 + timedelta(seconds=1), src_ip="192.168.1.1", dst_port=80)
+        )
         assert not res1.matched  # Same port, count is 1
 
         event3 = create_event(t0 + timedelta(seconds=1), src_ip="192.168.1.1", dst_port=82)

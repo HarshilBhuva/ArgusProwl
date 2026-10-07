@@ -38,11 +38,24 @@ class WindowsEventLogSource(SysmonEventSource):
     def read(self, after_record_id: int | None, limit: int) -> Iterable[SysmonRawRecord]:
         if not self._open:
             raise SysmonSourceError("Windows Event Log source is not open")
-        query = "*" if after_record_id is None else f"*[System[(EventRecordID > {after_record_id})]]"
+        query = (
+            "*" if after_record_id is None else f"*[System[(EventRecordID > {after_record_id})]]"
+        )
         try:
             completed = subprocess.run(
-                ["wevtutil", "qe", self._channel, f"/q:{query}", "/f:xml", "/rd:false", f"/c:{limit}"],
-                capture_output=True, text=True, check=False, timeout=30,
+                [
+                    "wevtutil",
+                    "qe",
+                    self._channel,
+                    f"/q:{query}",
+                    "/f:xml",
+                    "/rd:false",
+                    f"/c:{limit}",
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=30,
             )
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise SysmonSourceError("Windows Event Log query failed") from exc
@@ -58,5 +71,7 @@ class WindowsEventLogSource(SysmonEventSource):
         for event in root.findall(f"{_NS}Event"):
             record_text = event.findtext(f"{_NS}System/{_NS}EventRecordID")
             record_id = int(record_text) if record_text and record_text.isdigit() else None
-            records.append(SysmonRawRecord(xml=ET.tostring(event, encoding="unicode"), record_id=record_id))
+            records.append(
+                SysmonRawRecord(xml=ET.tostring(event, encoding="unicode"), record_id=record_id)
+            )
         return tuple(records)

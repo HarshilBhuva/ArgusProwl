@@ -21,9 +21,6 @@ def _line(uid: str) -> str:
     )
 
 
-
-
-
 def test_offset_store(tmp_path: Path) -> None:
     """Test offset store functionality."""
     offset_file = tmp_path / "offsets.json"

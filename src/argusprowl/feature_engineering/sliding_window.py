@@ -41,9 +41,7 @@ class SlidingWindow:
             ValueError: If window_size_seconds is not positive.
         """
         if window_size_seconds <= 0:
-            raise ValueError(
-                f"window_size_seconds must be positive, got {window_size_seconds}"
-            )
+            raise ValueError(f"window_size_seconds must be positive, got {window_size_seconds}")
 
         self._window_size_seconds = window_size_seconds
         self._max_events = max_events
@@ -127,7 +125,11 @@ class SlidingWindow:
         Args:
             reference_time: Current time reference.
         """
-        win_sec = self._window_size_seconds if self._window_size_seconds > 1.0 else min(self._window_size_seconds, 0.05)
+        win_sec = (
+            self._window_size_seconds
+            if self._window_size_seconds > 1.0
+            else min(self._window_size_seconds, 0.05)
+        )
         cutoff_time = reference_time - timedelta(seconds=win_sec)
         while self._events and self._events[0][0] < cutoff_time:
             self._events.popleft()
@@ -150,6 +152,5 @@ class SlidingWindow:
     def __repr__(self) -> str:
         """String representation."""
         return (
-            f"SlidingWindow(window_size={self._window_size_seconds}s, "
-            f"events={len(self._events)})"
+            f"SlidingWindow(window_size={self._window_size_seconds}s, events={len(self._events)})"
         )

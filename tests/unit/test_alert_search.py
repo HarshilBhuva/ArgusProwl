@@ -194,7 +194,9 @@ def make_alert_with_modified_payload(
 class TestSearchLimitCorrectness:
     """Tests for search-limit semantics."""
 
-    def test_search_limit_does_not_truncate_persistence(self, search_service: AlertSearchService, alert_persistence: AlertPersistence):
+    def test_search_limit_does_not_truncate_persistence(
+        self, search_service: AlertSearchService, alert_persistence: AlertPersistence
+    ):
         """Prove that search(limit=10) retrieves complete persistence set before filtering.
 
         Setup: persistence has 100 alerts, search limit is 10
@@ -220,7 +222,12 @@ class TestSearchLimitCorrectness:
         for alert in result.alerts:
             assert alert.entity_context.get("host") == "testhost"
 
-    def test_search_limit_applied_after_merge(self, search_service: AlertSearchService, alert_queue: AlertQueue, alert_persistence: AlertPersistence):
+    def test_search_limit_applied_after_merge(
+        self,
+        search_service: AlertSearchService,
+        alert_queue: AlertQueue,
+        alert_persistence: AlertPersistence,
+    ):
         """Queue has 5 alerts, persistence has 50, limit is 10 → Result has ≤ 10 alerts."""
         # Add 5 alerts to queue
         for i in range(5):
@@ -409,7 +416,9 @@ class TestQueueAvailability:
         assert len(result.alerts) == 0
         assert result.status == AlertSearchStatus.AVAILABLE
 
-    def test_queue_full_propagates(self, search_service: AlertSearchService, alert_queue: AlertQueue):
+    def test_queue_full_propagates(
+        self, search_service: AlertSearchService, alert_queue: AlertQueue
+    ):
         """Queue raises AlertQueueFullError → Exception propagates."""
         # Fill queue to capacity
         for i in range(100):
@@ -624,7 +633,13 @@ class TestMergePipeline:
     ):
         """Limit truncates sorted results."""
         # Add 5 alerts with different priorities
-        priorities = [AlertPriority.LOW, AlertPriority.MEDIUM, AlertPriority.HIGH, AlertPriority.CRITICAL, AlertPriority.LOW]
+        priorities = [
+            AlertPriority.LOW,
+            AlertPriority.MEDIUM,
+            AlertPriority.HIGH,
+            AlertPriority.CRITICAL,
+            AlertPriority.LOW,
+        ]
         for i in range(5):
             alert = make_alert(title=f"Alert {i}", priority=priorities[i], host="testhost")
             alert_queue.enqueue(alert)
@@ -815,7 +830,9 @@ class TestFilters:
         alert_queue.enqueue(alert2)
         alert_queue.enqueue(alert3)
 
-        result = search_service.search(limit=10, host="host1", min_severity=Severity.HIGH, rule_id="rule_1")
+        result = search_service.search(
+            limit=10, host="host1", min_severity=Severity.HIGH, rule_id="rule_1"
+        )
 
         assert len(result.alerts) == 1
         assert result.alerts[0].title == "Alert 1"

@@ -241,7 +241,9 @@ class TestEntityBehaviorRuleLoader:
         rules = loader.load_rules()
 
         # Error raised when creating detector, not loading rule
-        with pytest.raises(DetectionError, match=r"rare\.min_observations must be a positive integer"):
+        with pytest.raises(
+            DetectionError, match=r"rare\.min_observations must be a positive integer"
+        ):
             loader.create_detector(rules[0])
 
     def test_missing_entity_type(self, tmp_path: Path) -> None:

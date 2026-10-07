@@ -39,7 +39,9 @@ def fusion_engine() -> EvidenceFusionEngine:
     return EvidenceFusionEngine()
 
 
-def test_base_confidence_preserved(base_detection: DetectionResult, fusion_engine: EvidenceFusionEngine) -> None:
+def test_base_confidence_preserved(
+    base_detection: DetectionResult, fusion_engine: EvidenceFusionEngine
+) -> None:
     """Base detector confidence is preserved when no contextual adjustments apply."""
     assessment = fusion_engine.fuse(detection_result=base_detection)
     assert assessment.final_confidence == 0.85
@@ -50,7 +52,9 @@ def test_base_confidence_preserved(base_detection: DetectionResult, fusion_engin
     assert len(assessment.contradictory_evidence) == 0
 
 
-def test_rare_destination_supporting(base_detection: DetectionResult, fusion_engine: EvidenceFusionEngine) -> None:
+def test_rare_destination_supporting(
+    base_detection: DetectionResult, fusion_engine: EvidenceFusionEngine
+) -> None:
     """Rare destination adds supporting evidence with configured weight."""
     prevalence = PrevalenceResult(dest_host_count=1, process_dest_count=1, is_rare_destination=True)
     assessment = fusion_engine.fuse(detection_result=base_detection, prevalence=prevalence)
@@ -66,7 +70,9 @@ def test_environment_wide_destination_contradictory(
     base_detection: DetectionResult, fusion_engine: EvidenceFusionEngine
 ) -> None:
     """Environment-wide destination adds contradictory evidence and reduces score."""
-    prevalence = PrevalenceResult(dest_host_count=120, process_dest_count=80, is_environment_wide=True)
+    prevalence = PrevalenceResult(
+        dest_host_count=120, process_dest_count=80, is_environment_wide=True
+    )
     assessment = fusion_engine.fuse(detection_result=base_detection, prevalence=prevalence)
 
     assert assessment.final_confidence == 0.45  # 0.85 - 0.40
@@ -77,7 +83,9 @@ def test_environment_wide_destination_contradictory(
     assert env_ev[0].evidence_type == EvidenceType.CONTRADICTORY
 
 
-def test_malicious_ti_supporting(base_detection: DetectionResult, fusion_engine: EvidenceFusionEngine) -> None:
+def test_malicious_ti_supporting(
+    base_detection: DetectionResult, fusion_engine: EvidenceFusionEngine
+) -> None:
     """MALICIOUS TI verdict adds supporting evidence scaled by confidence."""
     ti = ThreatIntelReputation(
         indicator="203.0.113.50",
@@ -96,7 +104,9 @@ def test_malicious_ti_supporting(base_detection: DetectionResult, fusion_engine:
     assert "MALICIOUS" in ti_ev[0].description
 
 
-def test_suspicious_ti_supporting(base_detection: DetectionResult, fusion_engine: EvidenceFusionEngine) -> None:
+def test_suspicious_ti_supporting(
+    base_detection: DetectionResult, fusion_engine: EvidenceFusionEngine
+) -> None:
     """SUSPICIOUS TI verdict adds supporting evidence scaled by confidence."""
     ti = ThreatIntelReputation(
         indicator="203.0.113.50",
@@ -112,7 +122,9 @@ def test_suspicious_ti_supporting(base_detection: DetectionResult, fusion_engine
     assert ti_ev[0].weight == 0.10
 
 
-def test_benign_ti_contradictory(base_detection: DetectionResult, fusion_engine: EvidenceFusionEngine) -> None:
+def test_benign_ti_contradictory(
+    base_detection: DetectionResult, fusion_engine: EvidenceFusionEngine
+) -> None:
     """BENIGN TI verdict adds contradictory evidence scaled by confidence."""
     ti = ThreatIntelReputation(
         indicator="203.0.113.50",
@@ -129,16 +141,22 @@ def test_benign_ti_contradictory(base_detection: DetectionResult, fusion_engine:
     assert ti_ev[0].weight == -0.35
 
 
-def test_unknown_ti_no_adjustment(base_detection: DetectionResult, fusion_engine: EvidenceFusionEngine) -> None:
+def test_unknown_ti_no_adjustment(
+    base_detection: DetectionResult, fusion_engine: EvidenceFusionEngine
+) -> None:
     """UNKNOWN TI verdict produces no score adjustment and states verdict unavailable."""
-    ti = ThreatIntelReputation(indicator="203.0.113.50", verdict=ThreatIntelVerdict.UNKNOWN, confidence=0.0)
+    ti = ThreatIntelReputation(
+        indicator="203.0.113.50", verdict=ThreatIntelVerdict.UNKNOWN, confidence=0.0
+    )
     assessment = fusion_engine.fuse(detection_result=base_detection, reputation=ti)
 
     assert assessment.final_confidence == 0.85
     assert "No threat-intelligence verdict was available" in assessment.explanation
 
 
-def test_process_attribution(base_detection: DetectionResult, fusion_engine: EvidenceFusionEngine) -> None:
+def test_process_attribution(
+    base_detection: DetectionResult, fusion_engine: EvidenceFusionEngine
+) -> None:
     """Process identity in EntityContext adds process attribution evidence."""
     ctx = EntityContext(
         host="workstation-01",
@@ -185,7 +203,10 @@ def test_score_clamping_upper_and_lower(fusion_engine: EvidenceFusionEngine) -> 
     ctx = EntityContext(process_name="powershell.exe", pid=123)
 
     high_assessment = fusion_engine.fuse(
-        detection_result=high_det, entity_context=ctx, prevalence=prevalence_rare, reputation=ti_malicious
+        detection_result=high_det,
+        entity_context=ctx,
+        prevalence=prevalence_rare,
+        reputation=ti_malicious,
     )
     assert high_assessment.final_confidence == 1.0
 
@@ -217,11 +238,15 @@ def test_severity_mapping_boundaries(fusion_engine: EvidenceFusionEngine) -> Non
     assert fusion_engine._map_confidence_to_severity(1.0) == Severity.CRITICAL
 
 
-def test_evidence_polarity_guarantee(base_detection: DetectionResult, fusion_engine: EvidenceFusionEngine) -> None:
+def test_evidence_polarity_guarantee(
+    base_detection: DetectionResult, fusion_engine: EvidenceFusionEngine
+) -> None:
     """Supporting evidence contains ONLY SUPPORTING items; contradictory contains ONLY CONTRADICTORY."""
     prevalence = PrevalenceResult(dest_host_count=100, is_environment_wide=True)
     ctx = EntityContext(process_name="powershell.exe", pid=100)
-    ti = ThreatIntelReputation(indicator="203.0.113.1", verdict=ThreatIntelVerdict.MALICIOUS, confidence=1.0)
+    ti = ThreatIntelReputation(
+        indicator="203.0.113.1", verdict=ThreatIntelVerdict.MALICIOUS, confidence=1.0
+    )
 
     assessment = fusion_engine.fuse(
         detection_result=base_detection, entity_context=ctx, prevalence=prevalence, reputation=ti
@@ -239,7 +264,9 @@ def test_evidence_ordering_deterministic(
     """Evidence tuples maintain identical category and description ordering across multiple executions."""
     ctx = EntityContext(process_name="powershell.exe", pid=100)
     prevalence = PrevalenceResult(dest_host_count=1, is_rare_destination=True)
-    ti = ThreatIntelReputation(indicator="203.0.113.1", verdict=ThreatIntelVerdict.MALICIOUS, confidence=0.8)
+    ti = ThreatIntelReputation(
+        indicator="203.0.113.1", verdict=ThreatIntelVerdict.MALICIOUS, confidence=0.8
+    )
 
     assessment1 = fusion_engine.fuse(
         detection_result=base_detection, entity_context=ctx, prevalence=prevalence, reputation=ti
@@ -253,9 +280,13 @@ def test_evidence_ordering_deterministic(
     assert categories1 == categories2
 
 
-def test_explanation_generation(base_detection: DetectionResult, fusion_engine: EvidenceFusionEngine) -> None:
+def test_explanation_generation(
+    base_detection: DetectionResult, fusion_engine: EvidenceFusionEngine
+) -> None:
     """Explanation narrative is derived from actual evidence present."""
-    ctx = EntityContext(host="srv-01", process_name="powershell.exe", pid=400, dst_ip="203.0.113.50")
+    ctx = EntityContext(
+        host="srv-01", process_name="powershell.exe", pid=400, dst_ip="203.0.113.50"
+    )
     prevalence = PrevalenceResult(dest_host_count=1, is_rare_destination=True)
 
     assessment = fusion_engine.fuse(
@@ -269,7 +300,9 @@ def test_explanation_generation(base_detection: DetectionResult, fusion_engine: 
     assert "No threat-intelligence verdict was available" in assessment.explanation
 
 
-def test_investigation_pivots(base_detection: DetectionResult, fusion_engine: EvidenceFusionEngine) -> None:
+def test_investigation_pivots(
+    base_detection: DetectionResult, fusion_engine: EvidenceFusionEngine
+) -> None:
     """Actionable investigation pivots are generated and bounded between 2 and 5 items."""
     ctx = EntityContext(
         host="srv-01",
@@ -294,7 +327,9 @@ def test_conflicting_evidence_coexistence(
 ) -> None:
     """Supporting and contradictory evidence coexist when both signals are present."""
     prevalence = PrevalenceResult(dest_host_count=1, is_rare_destination=True)
-    ti = ThreatIntelReputation(indicator="203.0.113.5", verdict=ThreatIntelVerdict.BENIGN, confidence=1.0)
+    ti = ThreatIntelReputation(
+        indicator="203.0.113.5", verdict=ThreatIntelVerdict.BENIGN, confidence=1.0
+    )
 
     assessment = fusion_engine.fuse(
         detection_result=base_detection, prevalence=prevalence, reputation=ti
@@ -307,7 +342,9 @@ def test_conflicting_evidence_coexistence(
     assert assessment.severity == Severity.HIGH
 
 
-def test_input_immutability(base_detection: DetectionResult, fusion_engine: EvidenceFusionEngine) -> None:
+def test_input_immutability(
+    base_detection: DetectionResult, fusion_engine: EvidenceFusionEngine
+) -> None:
     """Inputs to fuse() are not mutated."""
     orig_confidence = base_detection.confidence
     ctx = EntityContext(host="host-1", process_name="cmd.exe", pid=10)
@@ -347,7 +384,9 @@ def test_benign_scenario_reduces_suspicion(
 ) -> None:
     """Strong base beaconing confidence is reduced to INFORMATIONAL when strong contradictory evidence is present."""
     prevalence = PrevalenceResult(dest_host_count=150, is_environment_wide=True)
-    ti = ThreatIntelReputation(indicator="203.0.113.50", verdict=ThreatIntelVerdict.BENIGN, confidence=1.0)
+    ti = ThreatIntelReputation(
+        indicator="203.0.113.50", verdict=ThreatIntelVerdict.BENIGN, confidence=1.0
+    )
 
     assessment = fusion_engine.fuse(
         detection_result=base_detection, prevalence=prevalence, reputation=ti
@@ -361,9 +400,13 @@ def test_benign_scenario_reduces_suspicion(
 def test_suspicious_scenario_increases_suspicion(fusion_engine: EvidenceFusionEngine) -> None:
     """Multiple supporting contextual signals increase overall confidence."""
     det = DetectionResult(rule_id="DET-BEACON", event_id=uuid4(), matched=True, confidence=0.70)
-    ctx = EntityContext(host="pc-01", process_name="powershell.exe", pid=2000, dst_ip="203.0.113.99")
+    ctx = EntityContext(
+        host="pc-01", process_name="powershell.exe", pid=2000, dst_ip="203.0.113.99"
+    )
     prevalence = PrevalenceResult(dest_host_count=1, is_rare_destination=True)
-    ti = ThreatIntelReputation(indicator="203.0.113.99", verdict=ThreatIntelVerdict.MALICIOUS, confidence=1.0)
+    ti = ThreatIntelReputation(
+        indicator="203.0.113.99", verdict=ThreatIntelVerdict.MALICIOUS, confidence=1.0
+    )
 
     assessment = fusion_engine.fuse(
         detection_result=det, entity_context=ctx, prevalence=prevalence, reputation=ti

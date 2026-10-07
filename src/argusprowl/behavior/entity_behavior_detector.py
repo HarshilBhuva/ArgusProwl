@@ -88,8 +88,7 @@ class EntityBehaviorDetector(Detector):
         """
         if entity_type not in VALID_ENTITY_TYPES:
             raise ValueError(
-                f"Invalid entity_type: {entity_type}. "
-                f"Valid types: {sorted(VALID_ENTITY_TYPES)}"
+                f"Invalid entity_type: {entity_type}. Valid types: {sorted(VALID_ENTITY_TYPES)}"
             )
         if dimension_field not in VALID_DIMENSION_FIELDS:
             raise ValueError(
@@ -97,9 +96,7 @@ class EntityBehaviorDetector(Detector):
                 f"Valid fields: {sorted(VALID_DIMENSION_FIELDS)}"
             )
         if not 0.0 <= confidence <= 1.0:
-            raise ValueError(
-                f"Confidence must be between 0.0 and 1.0, got {confidence}"
-            )
+            raise ValueError(f"Confidence must be between 0.0 and 1.0, got {confidence}")
 
         self._name = name
         self._entity_type = entity_type
@@ -225,6 +222,7 @@ class EntityBehaviorDetector(Detector):
         """
         if self._metrics_collector is None:
             from argusprowl.metrics.metrics import Counter
+
             return Counter(name)
         try:
             return self._metrics_collector.get_counter(name)
@@ -314,7 +312,9 @@ class EntityBehaviorDetector(Detector):
             if is_rare and is_mature and not is_first_seen:
                 self._detections_count += 1
                 self._rare_count.increment()
-                return self._build_rare_result(event, entity_value, dimension_value, profile, value_count)
+                return self._build_rare_result(
+                    event, entity_value, dimension_value, profile, value_count
+                )
 
         if is_first_seen:
             self._detections_count += 1
@@ -371,12 +371,32 @@ class EntityBehaviorDetector(Detector):
         # Build evidence
         evidence = [
             {"field": "entity_type", "observed": self._entity_type, "condition": "equals"},
-            {"field": "entity_id", "observed": self._get_bounded_representation(entity_value), "condition": "equals"},
+            {
+                "field": "entity_id",
+                "observed": self._get_bounded_representation(entity_value),
+                "condition": "equals",
+            },
             {"field": "dimension", "observed": self._dimension_field, "condition": "equals"},
-            {"field": "first_value", "observed": self._get_bounded_representation(dimension_value), "condition": "equals"},
-            {"field": "first_seen_timestamp", "observed": event.timestamp.isoformat(), "condition": "equals"},
-            {"field": "profile_maturity", "observed": profile.maturity.value, "condition": "equals"},
-            {"field": "observation_count", "observed": profile.observation_count, "condition": "equals"},
+            {
+                "field": "first_value",
+                "observed": self._get_bounded_representation(dimension_value),
+                "condition": "equals",
+            },
+            {
+                "field": "first_seen_timestamp",
+                "observed": event.timestamp.isoformat(),
+                "condition": "equals",
+            },
+            {
+                "field": "profile_maturity",
+                "observed": profile.maturity.value,
+                "condition": "equals",
+            },
+            {
+                "field": "observation_count",
+                "observed": profile.observation_count,
+                "condition": "equals",
+            },
         ]
 
         # Build metadata
@@ -441,14 +461,34 @@ class EntityBehaviorDetector(Detector):
         # Build evidence
         evidence = [
             {"field": "entity_type", "observed": self._entity_type, "condition": "equals"},
-            {"field": "entity_id", "observed": self._get_bounded_representation(entity_value), "condition": "equals"},
+            {
+                "field": "entity_id",
+                "observed": self._get_bounded_representation(entity_value),
+                "condition": "equals",
+            },
             {"field": "dimension", "observed": self._dimension_field, "condition": "equals"},
-            {"field": "rare_value", "observed": self._get_bounded_representation(dimension_value), "condition": "equals"},
+            {
+                "field": "rare_value",
+                "observed": self._get_bounded_representation(dimension_value),
+                "condition": "equals",
+            },
             {"field": "value_count", "observed": value_count, "condition": "equals"},
             {"field": "rare_threshold", "observed": self._rare_threshold, "condition": "equals"},
-            {"field": "total_observations", "observed": profile.observation_count, "condition": "equals"},
-            {"field": "rare_min_observations", "observed": self._rare_min_observations, "condition": "equals"},
-            {"field": "profile_maturity", "observed": profile.maturity.value, "condition": "equals"},
+            {
+                "field": "total_observations",
+                "observed": profile.observation_count,
+                "condition": "equals",
+            },
+            {
+                "field": "rare_min_observations",
+                "observed": self._rare_min_observations,
+                "condition": "equals",
+            },
+            {
+                "field": "profile_maturity",
+                "observed": profile.maturity.value,
+                "condition": "equals",
+            },
         ]
 
         # Build metadata

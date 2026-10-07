@@ -154,8 +154,10 @@ class EntityInvestigationContext:
         for key, status in self.source_status:
             if key == source:
                 return status
-        raise ValueError(f"Unknown source '{source}'. Valid sources: "
-                         f"{', '.join(k for k, _ in self.source_status)}")
+        raise ValueError(
+            f"Unknown source '{source}'. Valid sources: "
+            f"{', '.join(k for k, _ in self.source_status)}"
+        )
 
 
 __all__ = [

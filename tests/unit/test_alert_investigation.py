@@ -112,7 +112,9 @@ def api_client_with_persistence(
 class TestAlertDetailEndpoint:
     """Tests for GET /api/v1/alerts/{alert_id}."""
 
-    def test_alert_detail_from_queue(self, api_client_with_alert_queue: TestClient, sample_alert: Alert) -> None:
+    def test_alert_detail_from_queue(
+        self, api_client_with_alert_queue: TestClient, sample_alert: Alert
+    ) -> None:
         """Alert detail is returned from the queue."""
         response = api_client_with_alert_queue.get(f"/api/v1/alerts/{sample_alert.alert_id}")
         assert response.status_code == 200
@@ -126,7 +128,9 @@ class TestAlertDetailEndpoint:
 
     def test_alert_detail_not_found(self, api_client_with_alert_queue: TestClient) -> None:
         """Unknown alert returns 404."""
-        response = api_client_with_alert_queue.get("/api/v1/alerts/00000000-0000-0000-0000-000000000000")
+        response = api_client_with_alert_queue.get(
+            "/api/v1/alerts/00000000-0000-0000-0000-000000000000"
+        )
         assert response.status_code == 404
         data = response.json()
         assert "detail" in data
@@ -136,10 +140,13 @@ class TestAlertDetailEndpoint:
         response = api_client_with_alert_queue.get("/api/v1/alerts/not-a-uuid")
         assert response.status_code == 404
 
-    def test_alert_detail_persistence_fallback(self, api_client_with_persistence: TestClient, sample_alert: Alert) -> None:
+    def test_alert_detail_persistence_fallback(
+        self, api_client_with_persistence: TestClient, sample_alert: Alert
+    ) -> None:
         """Alert detail falls back to persistence when not in queue."""
         # Remove from queue
         from argusprowl.alerting.alert_persistence import AlertPersistence
+
         ServiceContainer.get_instance().resolve(AlertPersistence)
         # Load from persistence
         response = api_client_with_persistence.get(f"/api/v1/alerts/{sample_alert.alert_id}")
@@ -157,9 +164,13 @@ class TestAlertDetailEndpoint:
 class TestLifecycleActions:
     """Tests for lifecycle POST endpoints."""
 
-    def test_acknowledge_alert(self, api_client_with_alert_queue: TestClient, sample_alert: Alert) -> None:
+    def test_acknowledge_alert(
+        self, api_client_with_alert_queue: TestClient, sample_alert: Alert
+    ) -> None:
         """Acknowledge action transitions OPEN -> ACKNOWLEDGED."""
-        response = api_client_with_alert_queue.post(f"/api/v1/alerts/{sample_alert.alert_id}/acknowledge")
+        response = api_client_with_alert_queue.post(
+            f"/api/v1/alerts/{sample_alert.alert_id}/acknowledge"
+        )
         assert response.status_code == 200
         data = response.json()
         assert data["previous_state"] == "OPEN"
@@ -171,7 +182,9 @@ class TestLifecycleActions:
         updated_data = detail_response.json()
         assert updated_data["lifecycle_state"] == "ACKNOWLEDGED"
 
-    def test_close_alert_from_open(self, api_client_with_alert_queue: TestClient, sample_alert: Alert) -> None:
+    def test_close_alert_from_open(
+        self, api_client_with_alert_queue: TestClient, sample_alert: Alert
+    ) -> None:
         """Close action transitions OPEN -> CLOSED."""
         response = api_client_with_alert_queue.post(f"/api/v1/alerts/{sample_alert.alert_id}/close")
         assert response.status_code == 200
@@ -184,20 +197,28 @@ class TestLifecycleActions:
     ) -> None:
         """Close action transitions ACKNOWLEDGED -> CLOSED."""
         # First acknowledge
-        ack_response = api_client_with_alert_queue.post(f"/api/v1/alerts/{sample_alert.alert_id}/acknowledge")
+        ack_response = api_client_with_alert_queue.post(
+            f"/api/v1/alerts/{sample_alert.alert_id}/acknowledge"
+        )
         assert ack_response.status_code == 200
 
         # Then close
-        close_response = api_client_with_alert_queue.post(f"/api/v1/alerts/{sample_alert.alert_id}/close")
+        close_response = api_client_with_alert_queue.post(
+            f"/api/v1/alerts/{sample_alert.alert_id}/close"
+        )
         assert close_response.status_code == 200
         data = close_response.json()
         assert data["previous_state"] == "ACKNOWLEDGED"
         assert data["current_state"] == "CLOSED"
 
-    def test_invalid_transition_rejected(self, api_client_with_alert_queue: TestClient, sample_alert: Alert) -> None:
+    def test_invalid_transition_rejected(
+        self, api_client_with_alert_queue: TestClient, sample_alert: Alert
+    ) -> None:
         """Invalid transition (CLOSED -> CLOSED) returns error."""
         # First close
-        close_response = api_client_with_alert_queue.post(f"/api/v1/alerts/{sample_alert.alert_id}/close")
+        close_response = api_client_with_alert_queue.post(
+            f"/api/v1/alerts/{sample_alert.alert_id}/close"
+        )
         assert close_response.status_code == 200
 
         # Try to close again (invalid)
@@ -224,11 +245,14 @@ class TestLifecycleActions:
         self, api_client_with_persistence: TestClient, sample_alert: Alert
     ) -> None:
         """Lifecycle changes are persisted when persistence is enabled."""
-        response = api_client_with_persistence.post(f"/api/v1/alerts/{sample_alert.alert_id}/acknowledge")
+        response = api_client_with_persistence.post(
+            f"/api/v1/alerts/{sample_alert.alert_id}/acknowledge"
+        )
         assert response.status_code == 200
 
         # Verify persistence was updated
         from argusprowl.alerting.alert_persistence import AlertPersistence
+
         persistence = ServiceContainer.get_instance().resolve(AlertPersistence)
         persisted_alert = persistence.load_alert(sample_alert.alert_id)
         assert persisted_alert is not None
@@ -241,12 +265,15 @@ class TestLifecycleActions:
         from argusprowl.alerting.alert_persistence import AlertPersistence
 
         persistence = ServiceContainer.get_instance().resolve(AlertPersistence)
-        with patch.object(persistence, 'update_lifecycle', return_value=False):
-            response = api_client_with_persistence.post(f"/api/v1/alerts/{sample_alert.alert_id}/acknowledge")
+        with patch.object(persistence, "update_lifecycle", return_value=False):
+            response = api_client_with_persistence.post(
+                f"/api/v1/alerts/{sample_alert.alert_id}/acknowledge"
+            )
             assert response.status_code == 503
 
         # Queue must NOT have been mutated
         from argusprowl.lifecycle.queue import AlertQueue
+
         queue = ServiceContainer.get_instance().resolve(AlertQueue)
         queued_alert = queue.get(sample_alert.alert_id)
         assert queued_alert is not None
@@ -259,7 +286,7 @@ class TestLifecycleActions:
         from argusprowl.alerting.alert_persistence import AlertPersistence
 
         persistence = ServiceContainer.get_instance().resolve(AlertPersistence)
-        with patch.object(persistence, 'update_lifecycle', return_value=False):
+        with patch.object(persistence, "update_lifecycle", return_value=False):
             api_client_with_persistence.post(f"/api/v1/alerts/{sample_alert.alert_id}/acknowledge")
 
         # GET should still see OPEN
@@ -272,12 +299,15 @@ class TestLifecycleActions:
         self, api_client_with_persistence: TestClient, sample_alert: Alert
     ) -> None:
         """When persistence succeeds, the queue is updated and GET reflects the new state."""
-        response = api_client_with_persistence.post(f"/api/v1/alerts/{sample_alert.alert_id}/acknowledge")
+        response = api_client_with_persistence.post(
+            f"/api/v1/alerts/{sample_alert.alert_id}/acknowledge"
+        )
         assert response.status_code == 200
 
         # Both queue and persistence must reflect ACKNOWLEDGED
         from argusprowl.alerting.alert_persistence import AlertPersistence
         from argusprowl.lifecycle.queue import AlertQueue
+
         queue = ServiceContainer.get_instance().resolve(AlertQueue)
         persistence = ServiceContainer.get_instance().resolve(AlertPersistence)
         assert queue.get(sample_alert.alert_id).lifecycle_state == AlertLifecycleState.ACKNOWLEDGED
@@ -292,11 +322,14 @@ class TestLifecycleActions:
         from argusprowl.alerting.alert_persistence import AlertPersistence
 
         persistence = ServiceContainer.get_instance().resolve(AlertPersistence)
-        with patch.object(persistence, 'update_lifecycle', return_value=False):
-            response = api_client_with_persistence.post(f"/api/v1/alerts/{sample_alert.alert_id}/close")
+        with patch.object(persistence, "update_lifecycle", return_value=False):
+            response = api_client_with_persistence.post(
+                f"/api/v1/alerts/{sample_alert.alert_id}/close"
+            )
             assert response.status_code == 503
 
         from argusprowl.lifecycle.queue import AlertQueue
+
         queue = ServiceContainer.get_instance().resolve(AlertQueue)
         assert queue.get(sample_alert.alert_id).lifecycle_state == AlertLifecycleState.OPEN
 
@@ -307,12 +340,15 @@ class TestLifecycleActions:
         from argusprowl.alerting.alert_persistence import AlertPersistence
 
         persistence = ServiceContainer.get_instance().resolve(AlertPersistence)
-        with patch.object(persistence, 'update_lifecycle', side_effect=Exception("DB Error")):
-            response = api_client_with_persistence.post(f"/api/v1/alerts/{sample_alert.alert_id}/acknowledge")
+        with patch.object(persistence, "update_lifecycle", side_effect=Exception("DB Error")):
+            response = api_client_with_persistence.post(
+                f"/api/v1/alerts/{sample_alert.alert_id}/acknowledge"
+            )
             assert response.status_code == 503
 
         # Queue must NOT have been mutated
         from argusprowl.lifecycle.queue import AlertQueue
+
         queue = ServiceContainer.get_instance().resolve(AlertQueue)
         queued_alert = queue.get(sample_alert.alert_id)
         assert queued_alert is not None
@@ -323,14 +359,19 @@ class TestLifecycleActions:
     ) -> None:
         """Invalid transition (CLOSED -> ACKNOWLEDGED) does not call persistence."""
         # First close
-        close_response = api_client_with_persistence.post(f"/api/v1/alerts/{sample_alert.alert_id}/close")
+        close_response = api_client_with_persistence.post(
+            f"/api/v1/alerts/{sample_alert.alert_id}/close"
+        )
         assert close_response.status_code == 200
 
         from argusprowl.alerting.alert_persistence import AlertPersistence
+
         persistence = ServiceContainer.get_instance().resolve(AlertPersistence)
-        with patch.object(persistence, 'update_lifecycle', return_value=True) as mock_update:
+        with patch.object(persistence, "update_lifecycle", return_value=True) as mock_update:
             # Try to acknowledge (invalid)
-            response = api_client_with_persistence.post(f"/api/v1/alerts/{sample_alert.alert_id}/acknowledge")
+            response = api_client_with_persistence.post(
+                f"/api/v1/alerts/{sample_alert.alert_id}/acknowledge"
+            )
             assert response.status_code == 500
             mock_update.assert_not_called()
 
@@ -339,11 +380,14 @@ class TestLifecycleActions:
     ) -> None:
         """After simulating a restart (queue cleared), GET finds the alert via persistence."""
         # Perform acknowledge (persist-first: persistence succeeds, queue updates)
-        response = api_client_with_persistence.post(f"/api/v1/alerts/{sample_alert.alert_id}/acknowledge")
+        response = api_client_with_persistence.post(
+            f"/api/v1/alerts/{sample_alert.alert_id}/acknowledge"
+        )
         assert response.status_code == 200
 
         # Simulate restart: clear the queue, but persistence still has the data
         from argusprowl.lifecycle.queue import AlertQueue
+
         queue = ServiceContainer.get_instance().resolve(AlertQueue)
         queue._alerts.clear()
 
@@ -361,6 +405,7 @@ class TestLifecycleActions:
         assert response.status_code == 200
 
         from argusprowl.lifecycle.queue import AlertQueue
+
         queue = ServiceContainer.get_instance().resolve(AlertQueue)
         queue._alerts.clear()
 
@@ -373,7 +418,9 @@ class TestLifecycleActions:
         self, api_client_with_alert_queue: TestClient, sample_alert: Alert
     ) -> None:
         """When persistence is disabled, lifecycle changes succeed without persistence status."""
-        response = api_client_with_alert_queue.post(f"/api/v1/alerts/{sample_alert.alert_id}/acknowledge")
+        response = api_client_with_alert_queue.post(
+            f"/api/v1/alerts/{sample_alert.alert_id}/acknowledge"
+        )
         assert response.status_code == 200
         data = response.json()
         assert data["previous_state"] == "OPEN"
@@ -381,6 +428,7 @@ class TestLifecycleActions:
 
         # Verify the queue was updated
         from argusprowl.lifecycle.queue import AlertQueue
+
         queue = ServiceContainer.get_instance().resolve(AlertQueue)
         updated = queue.get(sample_alert.alert_id)
         assert updated.lifecycle_state == AlertLifecycleState.ACKNOWLEDGED
@@ -397,13 +445,16 @@ class TestLifecycleActions:
         from argusprowl.alerting.alert_manager import AlertManager
 
         manager = ServiceContainer.get_instance().resolve(AlertManager)
-        with patch.object(manager, 'acknowledge_alert', side_effect=Exception("Queue error")):
-            response = api_client_with_persistence.post(f"/api/v1/alerts/{sample_alert.alert_id}/acknowledge")
+        with patch.object(manager, "acknowledge_alert", side_effect=Exception("Queue error")):
+            response = api_client_with_persistence.post(
+                f"/api/v1/alerts/{sample_alert.alert_id}/acknowledge"
+            )
             # Queue mutation failure should result in 500, not 200
             assert response.status_code == 500
 
         # Verify persistence WAS updated (despite queue failure)
         from argusprowl.alerting.alert_persistence import AlertPersistence
+
         persistence = ServiceContainer.get_instance().resolve(AlertPersistence)
         persisted = persistence.load_alert(sample_alert.alert_id)
         assert persisted is not None
@@ -411,6 +462,7 @@ class TestLifecycleActions:
 
         # Verify queue was NOT updated (mutation failed)
         from argusprowl.lifecycle.queue import AlertQueue
+
         queue = ServiceContainer.get_instance().resolve(AlertQueue)
         queued = queue.get(sample_alert.alert_id)
         assert queued is not None
@@ -425,23 +477,37 @@ class TestLifecycleActions:
 class TestResponseValidation:
     """Tests for response schema validation."""
 
-    def test_alert_detail_response_schema(self, api_client_with_alert_queue: TestClient, sample_alert: Alert) -> None:
+    def test_alert_detail_response_schema(
+        self, api_client_with_alert_queue: TestClient, sample_alert: Alert
+    ) -> None:
         """Alert detail response has all required fields."""
         response = api_client_with_alert_queue.get(f"/api/v1/alerts/{sample_alert.alert_id}")
         assert response.status_code == 200
         data = response.json()
 
         required_fields = [
-            "alert_id", "title", "description", "severity", "priority",
-            "lifecycle_state", "source", "created_at", "tags", "metadata",
+            "alert_id",
+            "title",
+            "description",
+            "severity",
+            "priority",
+            "lifecycle_state",
+            "source",
+            "created_at",
+            "tags",
+            "metadata",
             "schema_version",
         ]
         for field in required_fields:
             assert field in data, f"Missing field: {field}"
 
-    def test_lifecycle_response_schema(self, api_client_with_alert_queue: TestClient, sample_alert: Alert) -> None:
+    def test_lifecycle_response_schema(
+        self, api_client_with_alert_queue: TestClient, sample_alert: Alert
+    ) -> None:
         """Lifecycle action response has all required fields."""
-        response = api_client_with_alert_queue.post(f"/api/v1/alerts/{sample_alert.alert_id}/acknowledge")
+        response = api_client_with_alert_queue.post(
+            f"/api/v1/alerts/{sample_alert.alert_id}/acknowledge"
+        )
         assert response.status_code == 200
         data = response.json()
 
@@ -491,7 +557,9 @@ def mock_alert() -> dict:
     }
 
 
-def test_alert_detail_page_renders(api_client_with_alert_queue: TestClient, sample_alert: Alert) -> None:
+def test_alert_detail_page_renders(
+    api_client_with_alert_queue: TestClient, sample_alert: Alert
+) -> None:
     """Alert detail endpoint returns the expected data."""
     response = api_client_with_alert_queue.get(f"/api/v1/alerts/{sample_alert.alert_id}")
     assert response.status_code == 200

@@ -139,9 +139,7 @@ class TestHistoricalReplay:
         registry = FakeMappingRegistry()
         service = AttckReplayService(knowledge, registry)
 
-        alert = make_alert(
-            observations=[make_observation(version="14.0")]
-        )
+        alert = make_alert(observations=[make_observation(version="14.0")])
 
         result = service.replay(alert, mode=ReplayMode.HISTORICAL)
 
@@ -159,9 +157,7 @@ class TestHistoricalReplay:
         registry = FakeMappingRegistry()
         service = AttckReplayService(knowledge, registry)
 
-        alert = make_alert(
-            observations=[make_observation(version="14.0")]
-        )
+        alert = make_alert(observations=[make_observation(version="14.0")])
 
         result = service.replay(alert, mode=ReplayMode.HISTORICAL)
 
@@ -190,9 +186,7 @@ class TestHistoricalReplay:
         registry = FakeMappingRegistry()
         service = AttckReplayService(knowledge, registry)
 
-        alert = make_alert(
-            observations=[make_observation(version="")]
-        )
+        alert = make_alert(observations=[make_observation(version="")])
 
         result = service.replay(alert, mode=ReplayMode.HISTORICAL)
 
@@ -205,9 +199,7 @@ class TestHistoricalReplay:
         registry = FakeMappingRegistry()
         service = AttckReplayService(knowledge, registry)
 
-        alert = make_alert(
-            observations=[make_observation(version="invalid!")]
-        )
+        alert = make_alert(observations=[make_observation(version="invalid!")])
 
         result = service.replay(alert, mode=ReplayMode.HISTORICAL)
 
@@ -271,9 +263,7 @@ class TestHistoricalReplay:
         registry = FakeMappingRegistry()
         service = AttckReplayService(knowledge, registry)
 
-        alert = make_alert(
-            observations=[make_observation("T1046", "SUPPORTED", version="14.0")]
-        )
+        alert = make_alert(observations=[make_observation("T1046", "SUPPORTED", version="14.0")])
 
         result = service.replay(alert, mode=ReplayMode.HISTORICAL)
 
@@ -289,9 +279,7 @@ class TestHistoricalReplay:
         registry = FakeMappingRegistry()
         service = AttckReplayService(knowledge, registry)
 
-        alert = make_alert(
-            observations=[make_observation("T1046", "DIRECT", version="14.0")]
-        )
+        alert = make_alert(observations=[make_observation("T1046", "DIRECT", version="14.0")])
 
         result = service.replay(alert, mode=ReplayMode.HISTORICAL)
 
@@ -544,9 +532,7 @@ class TestAlertImmutability:
         registry = FakeMappingRegistry()
         service = AttckReplayService(knowledge, registry)
 
-        alert = make_alert(
-            metadata={"confidence": 0.95}
-        )
+        alert = make_alert(metadata={"confidence": 0.95})
         original_confidence = alert.metadata.get("confidence")
 
         service.replay(alert, mode=ReplayMode.HISTORICAL)
@@ -832,9 +818,7 @@ class TestSnapshotIntegrity:
         registry = FakeMappingRegistry()
         service = AttckReplayService(knowledge, registry)
 
-        alert = make_alert(
-            observations=["malformed", None, {"invalid": True}]
-        )
+        alert = make_alert(observations=["malformed", None, {"invalid": True}])
 
         result = service.replay(alert, mode=ReplayMode.HISTORICAL)
 
@@ -902,9 +886,7 @@ class TestSnapshotIntegrity:
         registry = FakeMappingRegistry()
         service = AttckReplayService(knowledge, registry)
 
-        alert = make_alert(
-            observations=[make_observation(version="invalid-version!")]
-        )
+        alert = make_alert(observations=[make_observation(version="invalid-version!")])
 
         result = service.replay(alert, mode=ReplayMode.HISTORICAL)
 
@@ -1114,9 +1096,7 @@ class TestBatchReplay:
         service = AttckReplayService(knowledge, registry)
 
         alerts = tuple(
-            make_alert(
-                observations=[make_observation("T1046", "DIRECT", version="14.0")]
-            )
+            make_alert(observations=[make_observation("T1046", "DIRECT", version="14.0")])
             for _ in range(5)
         )
 
@@ -1148,10 +1128,7 @@ class TestBatchReplay:
         )
         service = AttckReplayService(knowledge, registry)
 
-        alerts = tuple(
-            make_alert(source="port_scan")
-            for _ in range(3)
-        )
+        alerts = tuple(make_alert(source="port_scan") for _ in range(3))
 
         report = service.replay_batch(alerts, mode=ReplayMode.CURRENT_SEMANTIC)
 
@@ -1170,9 +1147,7 @@ class TestBatchReplay:
         service = AttckReplayService(knowledge, registry)
 
         alerts = tuple(
-            make_alert(
-                observations=[make_observation("T1046", "DIRECT", version="14.0")]
-            )
+            make_alert(observations=[make_observation("T1046", "DIRECT", version="14.0")])
             for _ in range(3)
         )
 
@@ -1303,9 +1278,7 @@ class TestIntegration:
         service = AttckReplayService(knowledge, registry)
 
         # Alert with historical observations from version 14.0
-        alert = make_alert(
-            observations=[make_observation("T1046", "DIRECT", version="14.0")]
-        )
+        alert = make_alert(observations=[make_observation("T1046", "DIRECT", version="14.0")])
 
         result = service.replay(alert, mode=ReplayMode.HISTORICAL)
 

@@ -126,6 +126,7 @@ def _matches_entity_key(alert: Alert, entity_key: str | None) -> bool:
     if entity_key is None:
         return True
     from argusprowl.correlation.entity_correlation_service import EntityCorrelationService
+
     return EntityCorrelationService._compute_entity_key(alert) == entity_key
 
 

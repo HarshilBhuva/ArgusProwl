@@ -1,9 +1,9 @@
-
 """End-to-end integration tests for the continuous processing pipeline.
 
 Proves that one NormalizedEvent entering the live runtime actually travels
 through the full detection, decision, deduplication, and alert-delivery path.
 """
+
 import socket
 import threading
 import time
@@ -47,7 +47,9 @@ def _free_port() -> int:
         return s.getsockname()[1]
 
 
-def _make_app(temp_dir: Path, app_name: str = "E2E Test App") -> tuple[Application, MockAlertProvider]:
+def _make_app(
+    temp_dir: Path, app_name: str = "E2E Test App"
+) -> tuple[Application, MockAlertProvider]:
     """Create and start an application with a mock alert provider wired in."""
     port = _free_port()
     cfg_file = temp_dir / "app_config.yaml"
@@ -286,7 +288,9 @@ def test_e2e_deduplication_invoked(temp_dir: Path):
 
     # Clear any pre-existing dedup state
     dedup_engine = app_instance.container.resolve(
-        __import__("argusprowl.deduplication.engine", fromlist=["AlertDeduplicationEngine"]).AlertDeduplicationEngine
+        __import__(
+            "argusprowl.deduplication.engine", fromlist=["AlertDeduplicationEngine"]
+        ).AlertDeduplicationEngine
     )
     dedup_engine.clear()
 
@@ -311,8 +315,12 @@ def test_e2e_deduplication_invoked(temp_dir: Path):
     # Send a duplicate of the long_connection alert; dedup should suppress it
     alert_manager.send_alert(long_conn_alerts[0])
     # Count again - should still be the same number since duplicate was suppressed
-    long_conn_alerts_after = [a for a in mock_provider.received_alerts if a.source == "long_connection"]
-    assert len(long_conn_alerts_after) == len(long_conn_alerts), "Duplicate alert was not suppressed by deduplication"
+    long_conn_alerts_after = [
+        a for a in mock_provider.received_alerts if a.source == "long_connection"
+    ]
+    assert len(long_conn_alerts_after) == len(long_conn_alerts), (
+        "Duplicate alert was not suppressed by deduplication"
+    )
 
 
 def test_e2e_processing_failure_does_not_kill_subsequent(temp_dir: Path):
@@ -528,7 +536,9 @@ def test_e2e_correlation_repeated_observations_produce_detection(temp_dir: Path)
 
     # Find correlation detection results
     corr_results = [r for r in detection_results if r.rule_id == "TH-CORR-ENDPOINT-001"]
-    assert len(corr_results) >= 1, "No correlation DetectionResult produced for repeated observations"
+    assert len(corr_results) >= 1, (
+        "No correlation DetectionResult produced for repeated observations"
+    )
 
     # Verify evidence structure
     result = corr_results[0]
@@ -540,6 +550,7 @@ def test_e2e_correlation_repeated_observations_produce_detection(temp_dir: Path)
     assert "process_id" in evidence_fields
     assert "observation_count" in evidence_fields
     assert result.metadata.get("observation_count", 0) >= 2
+
 
 def test_e2e_correlation_detector_invoked(temp_dir: Path):
     """CorrelationDetector is invoked for events with process attribution."""
@@ -619,7 +630,9 @@ def test_e2e_correlation_single_observation_no_detection(temp_dir: Path):
 
     # No correlation results should be produced for single observation
     corr_results = [r for r in detection_results if r.rule_id == "TH-CORR-ENDPOINT-001"]
-    assert len(corr_results) == 0, "Single observation should not produce correlation DetectionResult"
+    assert len(corr_results) == 0, (
+        "Single observation should not produce correlation DetectionResult"
+    )
 
 
 def test_e2e_correlation_no_match_without_process(temp_dir: Path):

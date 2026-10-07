@@ -110,9 +110,9 @@ class TestTrustModel:
             comment="This is a test annotation.",
         )
         # Verify no label field exists
-        assert not hasattr(annotation, 'label')
-        assert not hasattr(annotation, 'category')
-        assert not hasattr(annotation, 'severity')
+        assert not hasattr(annotation, "label")
+        assert not hasattr(annotation, "category")
+        assert not hasattr(annotation, "severity")
 
 
 # ── Lifecycle Tests ──────────────────────────────────────────────────────────
@@ -144,7 +144,7 @@ class TestLifecycle:
             comment="Original comment.",
         )
         # No edit method should exist
-        assert not hasattr(service, 'edit_annotation')
+        assert not hasattr(service, "edit_annotation")
         # Annotation should remain unchanged
         retrieved = service.get_annotation(annotation.annotation_id)
         assert retrieved is not None
@@ -575,10 +575,7 @@ class TestConcurrency:
             except Exception as exc:
                 errors.append(exc)
 
-        threads = [
-            threading.Thread(target=tombstone, args=(a.annotation_id,))
-            for a in annotations
-        ]
+        threads = [threading.Thread(target=tombstone, args=(a.annotation_id,)) for a in annotations]
         for t in threads:
             t.start()
         for t in threads:
@@ -587,9 +584,7 @@ class TestConcurrency:
         # Only one should succeed
         active = service.get_annotations_by_target("entity:user:admin")
         assert len(active) == 0
-        tombstoned = service.get_annotations_by_target(
-            "entity:user:admin", include_tombstoned=True
-        )
+        tombstoned = service.get_annotations_by_target("entity:user:admin", include_tombstoned=True)
         assert len(tombstoned) == 10
 
     def test_duplicate_annotation_ids(self, service: AnalystAnnotationService):
@@ -683,6 +678,7 @@ class TestEdgeCases:
     def test_nonexistent_annotation(self, service: AnalystAnnotationService):
         """Non-existent annotation should return None."""
         from uuid import uuid4
+
         assert service.get_annotation(uuid4()) is None
 
     def test_invalid_annotation_id(self, service: AnalystAnnotationService):
@@ -992,6 +988,7 @@ class TestExactBoundarySemantics:
         from argusprowl.behavior.analyst_annotation_persistence import (
             AnalystAnnotationPersistence,
         )
+
         persistence = AnalystAnnotationPersistence(
             db_path=db_path,
             max_total_annotations=10000,
@@ -1024,6 +1021,7 @@ class TestExactBoundarySemantics:
         from argusprowl.behavior.analyst_annotation_persistence import (
             AnalystAnnotationPersistence,
         )
+
         persistence = AnalystAnnotationPersistence(
             db_path=db_path,
             max_total_annotations=10000,
@@ -1289,12 +1287,12 @@ class TestDataContract:
             author="analyst1",
             comment="Comment.",
         )
-        assert hasattr(annotation, 'annotation_id')
-        assert hasattr(annotation, 'target_key')
-        assert hasattr(annotation, 'author')
-        assert hasattr(annotation, 'created_at')
-        assert hasattr(annotation, 'comment')
-        assert hasattr(annotation, 'tombstoned')
+        assert hasattr(annotation, "annotation_id")
+        assert hasattr(annotation, "target_key")
+        assert hasattr(annotation, "author")
+        assert hasattr(annotation, "created_at")
+        assert hasattr(annotation, "comment")
+        assert hasattr(annotation, "tombstoned")
 
     def test_immutable_identity(self, service: AnalystAnnotationService):
         """Annotation identity should be immutable."""
@@ -1315,7 +1313,7 @@ class TestDataContract:
             comment="Comment.",
         )
         assert annotation.created_at.tzinfo is not None
-        assert annotation.created_at.tzname() == 'UTC'
+        assert annotation.created_at.tzname() == "UTC"
 
     def test_deterministic_serialization(self, service: AnalystAnnotationService):
         """Serialization should be deterministic."""

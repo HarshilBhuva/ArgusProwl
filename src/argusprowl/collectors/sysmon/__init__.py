@@ -7,4 +7,12 @@ from argusprowl.collectors.sysmon.events import ReplaySysmonEventSource, SysmonR
 from argusprowl.collectors.sysmon.parser import SysmonParser
 from argusprowl.collectors.sysmon.source import WindowsEventLogSource
 
-__all__ = ["ReplaySysmonEventSource", "SysmonBookmarkStore", "SysmonCollector", "SysmonCollectorConfig", "SysmonParser", "SysmonRawRecord", "WindowsEventLogSource"]
+__all__ = [
+    "ReplaySysmonEventSource",
+    "SysmonBookmarkStore",
+    "SysmonCollector",
+    "SysmonCollectorConfig",
+    "SysmonParser",
+    "SysmonRawRecord",
+    "WindowsEventLogSource",
+]

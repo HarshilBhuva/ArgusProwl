@@ -18,6 +18,7 @@ from argusprowl.models.normalized_event import NormalizedEvent
 @dataclass
 class SequenceStep:
     """A single step in an ordered sequence."""
+
     step_index: int  # 0-based index in the sequence
     event: NormalizedEvent
     timestamp: Any
@@ -26,6 +27,7 @@ class SequenceStep:
 @dataclass
 class SequenceProgress:
     """Tracks progress of an in-progress sequence."""
+
     steps: list[SequenceStep] = field(default_factory=list)
     started_at: Any = None
     last_event_time: Any = None
@@ -36,11 +38,13 @@ class SequenceProgress:
 
     def add_step(self, event: NormalizedEvent, timestamp: Any) -> None:
         """Add a completed step to the sequence."""
-        self.steps.append(SequenceStep(
-            step_index=len(self.steps),
-            event=event,
-            timestamp=timestamp,
-        ))
+        self.steps.append(
+            SequenceStep(
+                step_index=len(self.steps),
+                event=event,
+                timestamp=timestamp,
+            )
+        )
         self.last_event_time = timestamp
 
     def get_contributing_event_ids(self, limit: int = 50) -> tuple[Any, ...]:
@@ -52,10 +56,7 @@ class SequenceProgress:
         Returns:
             Tuple of event IDs in order.
         """
-        return tuple(
-            step.event.event_id
-            for step in self.steps[:limit]
-        )
+        return tuple(step.event.event_id for step in self.steps[:limit])
 
     def get_sequence_timespan(self) -> float:
         """Return the timespan of the sequence in seconds."""
@@ -156,7 +157,9 @@ class OrderedSequenceState:
             else:
                 break
 
-    def try_advance(self, event: NormalizedEvent, step_conditions: list[dict[str, Any]]) -> tuple[bool, SequenceProgress | None]:
+    def try_advance(
+        self, event: NormalizedEvent, step_conditions: list[dict[str, Any]]
+    ) -> tuple[bool, SequenceProgress | None]:
         """Try to advance this group's sequence with a new event.
 
         Args:
@@ -234,7 +237,9 @@ class OrderedSequenceState:
 
         return True
 
-    def check_and_clear_trigger(self, event: NormalizedEvent) -> tuple[bool, SequenceProgress | None]:
+    def check_and_clear_trigger(
+        self, event: NormalizedEvent
+    ) -> tuple[bool, SequenceProgress | None]:
         """Check if this event completed a sequence and clear the triggered state.
 
         Args:
@@ -266,10 +271,7 @@ class OrderedSequenceState:
         with self._lock:
             if self._completed_sequence is None:
                 return ()
-            return tuple(
-                step.event.event_id
-                for step in self._completed_sequence.steps[:limit]
-            )
+            return tuple(step.event.event_id for step in self._completed_sequence.steps[:limit])
 
     def get_sequence_timespan(self) -> float:
         """Return the timespan of the completed sequence in seconds."""

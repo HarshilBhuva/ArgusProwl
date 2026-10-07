@@ -73,9 +73,13 @@ class Alert:
         if self.schema_version < 1:
             raise ValueError("Alert schema_version must be positive.")
         if self.detector_confidence is not None and not 0.0 <= self.detector_confidence <= 1.0:
-            raise ValueError(f"detector_confidence must be between 0.0 and 1.0, got {self.detector_confidence}")
+            raise ValueError(
+                f"detector_confidence must be between 0.0 and 1.0, got {self.detector_confidence}"
+            )
         if self.contextual_confidence is not None and not 0.0 <= self.contextual_confidence <= 1.0:
-            raise ValueError(f"contextual_confidence must be between 0.0 and 1.0, got {self.contextual_confidence}")
+            raise ValueError(
+                f"contextual_confidence must be between 0.0 and 1.0, got {self.contextual_confidence}"
+            )
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize alert to dictionary."""
@@ -100,7 +104,9 @@ class Alert:
             "investigation_pivots": list(self.investigation_pivots),
             "entity_context": dict(self.entity_context) if self.entity_context else None,
             "incident_id": str(self.incident_id) if self.incident_id else None,
-            "detection_source_event_id": str(self.detection_source_event_id) if self.detection_source_event_id else None,
+            "detection_source_event_id": str(self.detection_source_event_id)
+            if self.detection_source_event_id
+            else None,
             "contributing_event_ids": [str(eid) for eid in self.contributing_event_ids],
         }
 
@@ -118,7 +124,9 @@ class Alert:
                 tags=tuple(data.get("tags", [])),
                 metadata=dict(data.get("metadata", {})),
                 schema_version=int(data.get("schema_version", 2)),
-                assessment_id=UUID(str(data["assessment_id"])) if data.get("assessment_id") else None,
+                assessment_id=UUID(str(data["assessment_id"]))
+                if data.get("assessment_id")
+                else None,
                 detector_confidence=(
                     float(data["detector_confidence"])
                     if "detector_confidence" in data and data["detector_confidence"] is not None
@@ -151,8 +159,7 @@ class Alert:
                     else None
                 ),
                 contributing_event_ids=tuple(
-                    UUID(str(eid))
-                    for eid in data.get("contributing_event_ids", ())
+                    UUID(str(eid)) for eid in data.get("contributing_event_ids", ())
                 ),
             )
         except (KeyError, ValueError, TypeError) as exc:

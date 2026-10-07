@@ -28,6 +28,7 @@ from argusprowl.models.alert import Alert
 # Fixtures
 # ---------------------------------------------------------------------------
 
+
 def make_alert(
     *,
     title: str = "Test Alert",
@@ -110,14 +111,17 @@ def alerts_with_incidents(
     alert1 = de.process_detection_result(result1, assessment=assessment1)
 
     result2, assessment2 = _detection_result(
-        host="host1", process_name="svchost.exe", dst_ip="10.0.0.2",
+        host="host1",
+        process_name="svchost.exe",
+        dst_ip="10.0.0.2",
         event_id=uuid4(),
     )
     alert2 = de.process_detection_result(result2, assessment=assessment2)
 
     # Second entity: host2
     result3, assessment3 = _detection_result(
-        host="host2", dst_ip="10.0.0.1",
+        host="host2",
+        dst_ip="10.0.0.1",
         event_id=uuid4(),
     )
     alert3 = de.process_detection_result(result3, assessment=assessment3)
@@ -182,7 +186,9 @@ def _detection_result(
             host=host,
             process_name=process_name,
             dst_ip=dst_ip,
-        ) if entity_context else None,
+        )
+        if entity_context
+        else None,
     )
 
     return (
@@ -202,6 +208,7 @@ def _detection_result(
 # ---------------------------------------------------------------------------
 # Entity Queries
 # ---------------------------------------------------------------------------
+
 
 class TestListByEntity:
     """Tests for AlertQueue.list_by_entity()."""
@@ -230,10 +237,7 @@ class TestListByEntity:
 
     def test_multiple_alerts_same_entity(self, queue_with_ecs: AlertQueue) -> None:
         """Multiple alerts with same entity should all be returned."""
-        alerts = [
-            make_alert(host="host1", dst_ip="10.0.0.1", title=f"Alert{i}")
-            for i in range(5)
-        ]
+        alerts = [make_alert(host="host1", dst_ip="10.0.0.1", title=f"Alert{i}") for i in range(5)]
         for alert in alerts:
             queue_with_ecs.enqueue(alert)
 
@@ -258,10 +262,7 @@ class TestListByEntity:
 
     def test_deterministic_results(self, queue_with_ecs: AlertQueue) -> None:
         """Repeated calls should return identical results."""
-        alerts = [
-            make_alert(host="host1", dst_ip="10.0.0.1", title=f"Alert{i}")
-            for i in range(3)
-        ]
+        alerts = [make_alert(host="host1", dst_ip="10.0.0.1", title=f"Alert{i}") for i in range(3)]
         for alert in alerts:
             queue_with_ecs.enqueue(alert)
 
@@ -309,10 +310,7 @@ class TestListByEntity:
 
     def test_sort_disabled(self, queue_with_ecs: AlertQueue) -> None:
         """list_by_entity(sort=False) should return in insertion order."""
-        alerts = [
-            make_alert(host="host1", title=f"Alert{i}")
-            for i in range(3)
-        ]
+        alerts = [make_alert(host="host1", title=f"Alert{i}") for i in range(3)]
         for alert in alerts:
             queue_with_ecs.enqueue(alert)
 
@@ -452,10 +450,13 @@ class TestEntityKeyConsistency:
 # Incident Queries
 # ---------------------------------------------------------------------------
 
+
 class TestListByIncident:
     """Tests for AlertQueue.list_by_incident()."""
 
-    def test_matching_incident(self, queue_with_ecs: AlertQueue, incident_service: IncidentService) -> None:
+    def test_matching_incident(
+        self, queue_with_ecs: AlertQueue, incident_service: IncidentService
+    ) -> None:
         """list_by_incident should return alerts belonging to the incident."""
         alert1 = make_alert(host="host1", title="Alert1", incident_id=uuid4())
         alert2 = make_alert(host="host1", title="Alert2", incident_id=alert1.incident_id)
@@ -481,8 +482,7 @@ class TestListByIncident:
         """Multiple alerts with same incident_id should all be returned."""
         incident_id = uuid4()
         alerts = [
-            make_alert(host="host1", title=f"Alert{i}", incident_id=incident_id)
-            for i in range(5)
+            make_alert(host="host1", title=f"Alert{i}", incident_id=incident_id) for i in range(5)
         ]
         for alert in alerts:
             queue_with_ecs.enqueue(alert)
@@ -522,8 +522,7 @@ class TestListByIncident:
         """Repeated calls should return identical results."""
         incident_id = uuid4()
         alerts = [
-            make_alert(host="host1", title=f"Alert{i}", incident_id=incident_id)
-            for i in range(3)
+            make_alert(host="host1", title=f"Alert{i}", incident_id=incident_id) for i in range(3)
         ]
         for alert in alerts:
             queue_with_ecs.enqueue(alert)
@@ -575,8 +574,7 @@ class TestListByIncident:
         """list_by_incident(sort=False) should return in insertion order."""
         incident_id = uuid4()
         alerts = [
-            make_alert(host="host1", title=f"Alert{i}", incident_id=incident_id)
-            for i in range(3)
+            make_alert(host="host1", title=f"Alert{i}", incident_id=incident_id) for i in range(3)
         ]
         for alert in alerts:
             queue_with_ecs.enqueue(alert)
@@ -588,6 +586,7 @@ class TestListByIncident:
 # ---------------------------------------------------------------------------
 # Integration with DecisionEngine
 # ---------------------------------------------------------------------------
+
 
 class TestIntegrationWithDecisionEngine:
     """Tests verifying entity/incident queries work with DecisionEngine-created alerts."""
@@ -609,9 +608,7 @@ class TestIntegrationWithDecisionEngine:
         result1, assessment1 = _detection_result(host="host1", dst_ip="10.0.0.1")
         alert1 = de.process_detection_result(result1, assessment=assessment1)
 
-        result2, assessment2 = _detection_result(
-            host="host1", dst_ip="10.0.0.1", event_id=uuid4()
-        )
+        result2, assessment2 = _detection_result(host="host1", dst_ip="10.0.0.1", event_id=uuid4())
         # Clear deduplication to allow second alert through
         de._deduplication.clear()
         alert2 = de.process_detection_result(result2, assessment=assessment2)
@@ -646,16 +643,12 @@ class TestIntegrationWithDecisionEngine:
         result1, assessment1 = _detection_result(host="host1", dst_ip="10.0.0.1")
         alert1 = de.process_detection_result(result1, assessment=assessment1)
 
-        result2, assessment2 = _detection_result(
-            host="host1", dst_ip="10.0.0.1", event_id=uuid4()
-        )
+        result2, assessment2 = _detection_result(host="host1", dst_ip="10.0.0.1", event_id=uuid4())
         # Clear deduplication to allow second alert through
         de._deduplication.clear()
         alert2 = de.process_detection_result(result2, assessment=assessment2)
 
-        result3, assessment3 = _detection_result(
-            host="host2", dst_ip="10.0.0.1", event_id=uuid4()
-        )
+        result3, assessment3 = _detection_result(host="host2", dst_ip="10.0.0.1", event_id=uuid4())
         de._deduplication.clear()
         alert3 = de.process_detection_result(result3, assessment=assessment3)
 
@@ -681,6 +674,7 @@ class TestIntegrationWithDecisionEngine:
 # ---------------------------------------------------------------------------
 # Backward Compatibility
 # ---------------------------------------------------------------------------
+
 
 class TestBackwardCompatibility:
     """Tests for backward compatibility."""
@@ -709,7 +703,9 @@ class TestBackwardCompatibility:
         # Lifecycle operations
         updated = queue_with_ecs.acknowledge(alert.alert_id)
         assert updated.lifecycle_state == AlertLifecycleState.ACKNOWLEDGED
-        assert queue_with_ecs.get(alert.alert_id).lifecycle_state == AlertLifecycleState.ACKNOWLEDGED
+        assert (
+            queue_with_ecs.get(alert.alert_id).lifecycle_state == AlertLifecycleState.ACKNOWLEDGED
+        )
 
     def test_existing_filtering_unchanged(self, queue_with_ecs: AlertQueue) -> None:
         """Existing filtering should continue to work."""
@@ -741,6 +737,7 @@ class TestBackwardCompatibility:
 # ---------------------------------------------------------------------------
 # Immutability
 # ---------------------------------------------------------------------------
+
 
 class TestImmutability:
     """Tests verifying immutability invariants."""
@@ -786,6 +783,7 @@ class TestImmutability:
 # Bounded Queue Behavior
 # ---------------------------------------------------------------------------
 
+
 class TestBoundedQueueBehavior:
     """Tests for bounded queue behavior with new queries."""
 
@@ -821,6 +819,7 @@ class TestBoundedQueueBehavior:
 # ---------------------------------------------------------------------------
 # Thread Safety
 # ---------------------------------------------------------------------------
+
 
 class TestThreadSafety:
     """Tests for thread-safe snapshot behavior."""
@@ -861,6 +860,7 @@ class TestThreadSafety:
 # ---------------------------------------------------------------------------
 # Edge Cases
 # ---------------------------------------------------------------------------
+
 
 class TestEdgeCases:
     """Edge case tests."""

@@ -78,9 +78,7 @@ class CollectorManager:
             try:
                 collector.stop()
             except Exception as exc:
-                self._logger.warning(
-                    "Error stopping collector '%s' during removal: %s", name, exc
-                )
+                self._logger.warning("Error stopping collector '%s' during removal: %s", name, exc)
         self._registry.unregister(name)
         self._logger.info("Collector '%s' removed from manager.", name)
 
@@ -96,9 +94,7 @@ class CollectorManager:
             Dict mapping collector names to ``None`` (success) or the
             :class:`Exception` that was raised.
         """
-        return self._apply_to_all(
-            self._safe_start, states={CollectorState.STOPPED}, label="start"
-        )
+        return self._apply_to_all(self._safe_start, states={CollectorState.STOPPED}, label="start")
 
     def stop_all(self) -> dict[str, Exception | None]:
         """Stop every active collector.
@@ -122,9 +118,7 @@ class CollectorManager:
         Returns:
             Dict mapping collector names to ``None`` (success) or exception.
         """
-        return self._apply_to_all(
-            self._safe_pause, states={CollectorState.RUNNING}, label="pause"
-        )
+        return self._apply_to_all(self._safe_pause, states={CollectorState.RUNNING}, label="pause")
 
     def resume_all(self) -> dict[str, Exception | None]:
         """Resume every PAUSED collector.
@@ -132,9 +126,7 @@ class CollectorManager:
         Returns:
             Dict mapping collector names to ``None`` (success) or exception.
         """
-        return self._apply_to_all(
-            self._safe_resume, states={CollectorState.PAUSED}, label="resume"
-        )
+        return self._apply_to_all(self._safe_resume, states={CollectorState.PAUSED}, label="resume")
 
     # ------------------------------------------------------------------ individual lifecycle
 
@@ -198,10 +190,7 @@ class CollectorManager:
         Returns:
             Dict mapping collector names to :class:`~app.models.collector_health.CollectorHealth`.
         """
-        return {
-            name: collector.health()
-            for name, collector in self._registry.get_all().items()
-        }
+        return {name: collector.health() for name, collector in self._registry.get_all().items()}
 
     def status_all(self) -> dict[str, dict[str, Any]]:
         """Return serializable status dicts for all registered collectors.
@@ -209,10 +198,7 @@ class CollectorManager:
         Returns:
             Dict mapping collector names to plain status dicts.
         """
-        return {
-            name: collector.status()
-            for name, collector in self._registry.get_all().items()
-        }
+        return {name: collector.status() for name, collector in self._registry.get_all().items()}
 
     def get_collector(self, name: str) -> BaseCollector:
         """Return a collector by name.
@@ -282,9 +268,7 @@ class CollectorManager:
                 results[name] = None
             except Exception as exc:
                 results[name] = exc
-                self._logger.error(
-                    "Collector '%s' failed during '%s': %s", name, label, exc
-                )
+                self._logger.error("Collector '%s' failed during '%s': %s", name, label, exc)
 
         if self._metrics_collector is not None:
             self._update_aggregate_metrics()

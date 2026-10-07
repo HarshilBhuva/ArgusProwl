@@ -114,8 +114,8 @@ class LongConnectionDetector(BaseDetector):
                 f"Long connection detected due to abnormal duration and data transfer. "
                 f"Observed {duration_minutes:.1f} minutes connection duration with "
                 f"{total_mb:.2f} MB transferred, exceeding thresholds of "
-                f"{self._min_duration_seconds/60:.1f} minutes and "
-                f"{self._min_bytes_transferred/(1024*1024):.2f} MB."
+                f"{self._min_duration_seconds / 60:.1f} minutes and "
+                f"{self._min_bytes_transferred / (1024 * 1024):.2f} MB."
             )
 
             evidence = [
