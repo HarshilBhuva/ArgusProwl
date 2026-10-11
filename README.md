@@ -1,12 +1,90 @@
-# Argusprowl
-
-**Modular, host-based cybersecurity threat detection platform for Python 3.13+.**
+# ArgusProwl
 
 ![Python](https://img.shields.io/badge/Python-3.13%2B-blue)
 ![License](https://img.shields.io/badge/License-MIT-yellow)
 ![Status](https://img.shields.io/badge/Status-Alpha-orange)
 
-Argusprowl is a production-grade, object-oriented threat detection platform built with **Clean Architecture**, **SOLID principles**, and **full dependency injection**. It ingests heterogeneous telemetry, normalizes it into a common event model, runs configurable rule-based and statistical detections, enriches findings with MITRE ATT&CK knowledge, correlates related events into incidents, and emits structured alerts.
+ArgusProwl is a full-stack threat hunting and SOC analysis interface. It maps security observables to the MITRE ATT&CK® framework and provides analysts with a streamlined, alert-based investigation workflow.
+
+Beyond its functional capabilities, this project serves as a showcase of modern software architecture, strict Dependency Injection (DI), zero-friction containerization, and rigorous DevSecOps practices.
+
+---
+
+## 🛠️ Technology Stack & Architecture
+
+ArgusProwl is built using a modern, decoupled stack focused on maintainability and security.
+
+| Domain | Technologies Used |
+|---|---|
+| **Backend API** | Python 3.13, FastAPI, Strict Dependency Injection, `uv` package manager |
+| **Frontend UI** | Node.js, React, TypeScript |
+| **Core Services** | Alert Lifecycle Management, IOC Investigation, Evidence Search, Rule Evaluation |
+| **Threat Intel** | MITRE ATT&CK STIX 2.1 Engine (Native JSON parsing) |
+| **DevSecOps** | GitHub Actions, Docker (Multi-stage), Trivy, Bandit, Ruff, Pytest (2,500+ tests) |
+
+---
+
+## 🚀 Engineering Highlights
+
+This repository demonstrates advanced software engineering patterns designed for security, scalability, and an elite developer experience:
+
+* **Enterprise-Grade Dependency Injection:** The backend logic is entirely decoupled using a rigorous DI container. This allows the API routing layer to remain completely stateless while core services (Alerts, IOCs, Rules) are easily mocked, leading to a massive, highly resilient **2,500+ unit and integration test suite**.
+* **Zero-Friction, Unified Deployment:** The Node.js frontend and Python backend are compiled via a multi-stage Dockerfile into a single, immutable container. FastAPI directly serves the statically compiled React assets, entirely eliminating CORS complexity and proxy overhead.
+* **Idempotent Threat Intel Initialization:** MITRE ATT&CK STIX 2.1 bundles are integrated as immutable build artifacts. A custom Bash entrypoint intelligently seeds the attached Docker volumes on first boot without overwriting user data, ensuring the platform is instantly armed with threat intel.
+* **Strict DevSecOps Pipeline:** The CI/CD pipeline enforces extreme code quality and supply-chain security: 
+  * Static Application Security Testing (SAST) via **Bandit**.
+  * Container vulnerability scanning via **Trivy**, configured to fail the build on critical/high CVEs.
+  * Deterministic dependency resolution via `uv`.
+
+### 🧠 Internal System Architecture
+
+The following diagram illustrates the decoupled, service-oriented architecture operating inside the unified Docker container.
+
+```mermaid
+flowchart TB
+    %% Styling
+    classDef frontend fill:#0f172a,stroke:#3b82f6,stroke-width:2px,color:#fff
+    classDef backend fill:#1e1e1e,stroke:#10b981,stroke-width:2px,color:#fff
+    classDef service fill:#334155,stroke:#f59e0b,stroke-width:2px,color:#fff
+    classDef storage fill:#171717,stroke:#94a3b8,stroke-width:2px,color:#fff
+
+    User((Security Analyst))
+
+    subgraph "ArgusProwl Unified Container"
+        direction TB
+        
+        React[React SPA\nStatic Assets]:::frontend
+        FastAPI[FastAPI Router\nREST API]:::backend
+        
+        subgraph "Dependency Injection Container"
+            direction LR
+            Alerts[Alert Lifecycle Service]:::service
+            IOC[IOC Investigation Service]:::service
+            Evidence[Evidence Search Service]:::service
+            Rules[Rules Management Service]:::service
+        end
+        
+        ATTACK[ATT&CK Knowledge Service\nSTIX 2.1 Engine]:::service
+        DataVolume[(/app/data\nIdempotent Snapshot)]:::storage
+        
+        %% Routing
+        FastAPI -->|Route: /| React
+        FastAPI -->|Route: /api/v1/*| Alerts
+        FastAPI -->|Route: /api/v1/*| IOC
+        FastAPI -->|Route: /api/v1/*| Evidence
+        FastAPI -->|Route: /api/v1/*| Rules
+        
+        %% Intel Lookups
+        Alerts -.->|Enrichment| ATTACK
+        IOC -.->|Mapping| ATTACK
+        Rules -.->|Coverage| ATTACK
+        
+        %% Data persistence
+        ATTACK <-->|Read/Validate| DataVolume
+    end
+
+    User -->|Web UI / API Calls| FastAPI
+```
 
 ---
 
