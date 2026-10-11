@@ -223,7 +223,7 @@ class TestLifecycleActions:
 
         # Try to close again (invalid)
         response = api_client_with_alert_queue.post(f"/api/v1/alerts/{sample_alert.alert_id}/close")
-        assert response.status_code == 500
+        assert response.status_code == 409
         data = response.json()
         assert "detail" in data
 
