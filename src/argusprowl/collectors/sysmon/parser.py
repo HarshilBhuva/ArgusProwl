@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from typing import Any
-from defusedxml import ElementTree as ET
+
+from defusedxml import ElementTree
 from defusedxml.common import DefusedXmlException
 
 from argusprowl.collectors.sysmon.events import SysmonRawRecord
@@ -39,8 +40,8 @@ class SysmonParser(Parser):
     def parse(self, raw_data: str | SysmonRawRecord) -> NormalizedEvent:
         record = raw_data if isinstance(raw_data, SysmonRawRecord) else SysmonRawRecord(raw_data)
         try:
-            root = ET.fromstring(record.xml)
-        except (ET.ParseError, DefusedXmlException) as exc:
+            root = ElementTree.fromstring(record.xml)
+        except (ElementTree.ParseError, DefusedXmlException) as exc:
             raise ParserError("Malformed Sysmon XML") from exc
         system = root.find(f"{_NS}System")
         if system is None:
@@ -107,7 +108,7 @@ class SysmonParser(Parser):
             raise ParserError("Invalid Sysmon event field", {"event_id": event_id}) from exc
 
     @staticmethod
-    def _text(element: ET.Element | None) -> str | None:
+    def _text(element: ElementTree.Element | None) -> str | None:
         return element.text.strip() if element is not None and element.text else None
 
     @staticmethod
@@ -131,7 +132,7 @@ class SysmonParser(Parser):
         return int(value) if value and value.isdigit() else None
 
     @staticmethod
-    def _timestamp(element: ET.Element | None) -> datetime:
+    def _timestamp(element: ElementTree.Element | None) -> datetime:
         value = element.get("SystemTime") if element is not None else None
         if not value:
             return datetime.now(UTC)
