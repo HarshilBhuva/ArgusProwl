@@ -3,7 +3,8 @@
 import os
 import subprocess
 from collections.abc import Iterable
-from defusedxml import ElementTree as ET
+
+from defusedxml import ElementTree
 from defusedxml.common import DefusedXmlException
 
 from argusprowl.collectors.sysmon.events import (
@@ -65,14 +66,14 @@ class WindowsEventLogSource(SysmonEventSource):
                 raise StaleBookmarkError("Windows Event Log bookmark is stale or unavailable")
             raise SysmonSourceError("Windows Event Log query failed")
         try:
-            root = ET.fromstring(completed.stdout)
-        except (ET.ParseError, DefusedXmlException) as exc:
+            root = ElementTree.fromstring(completed.stdout)
+        except (ElementTree.ParseError, DefusedXmlException) as exc:
             raise SysmonSourceError("Windows Event Log returned malformed XML") from exc
         records = []
         for event in root.findall(f"{_NS}Event"):
             record_text = event.findtext(f"{_NS}System/{_NS}EventRecordID")
             record_id = int(record_text) if record_text and record_text.isdigit() else None
             records.append(
-                SysmonRawRecord(xml=ET.tostring(event, encoding="unicode"), record_id=record_id)
+                SysmonRawRecord(xml=ElementTree.tostring(event, encoding="unicode"), record_id=record_id)
             )
         return tuple(records)
