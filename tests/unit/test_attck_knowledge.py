@@ -1164,6 +1164,24 @@ class TestVersionExtraction:
         svc.import_snapshot(json.dumps(bundle).encode())
         assert svc.get_version() == "14.0"
 
+    def test_version_from_matrix(self, temp_dir: Path) -> None:
+        """Official ATT&CK bundles expose the release on x-mitre-matrix."""
+        bundle = _minimal_bundle(version="")
+        bundle["objects"].append(
+            {
+                "type": "x-mitre-matrix",
+                "id": "x-mitre-matrix--enterprise",
+                "name": "Enterprise ATT&CK",
+                "x_mitre_attack_spec_version": "18.1",
+            }
+        )
+        svc = AttckKnowledgeService(
+            snapshot_path=temp_dir / "snapshot.json",
+            enabled=True,
+        )
+        svc.import_snapshot(json.dumps(bundle).encode())
+        assert svc.get_version() == "18.1"
+
     def test_version_fallback_to_spec_version(self, temp_dir: Path) -> None:
         """STIX spec_version is NEVER treated as ATT&CK version."""
         bundle = {
