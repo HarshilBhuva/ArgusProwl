@@ -11,7 +11,11 @@ from fastapi.testclient import TestClient
 
 from argusprowl.api.app import create_api_app
 from argusprowl.dependency_injection.container import ServiceContainer
-from argusprowl.services.telemetry_evidence_service import TelemetryEvidenceService
+from argusprowl.services.telemetry_evidence_service import (
+    EvidenceDetailResult,
+    EvidenceSearchResult,
+    TelemetryEvidenceService,
+)
 
 
 @pytest.fixture
@@ -31,33 +35,33 @@ class TestSearchEvidence:
     def test_search_returns_result(
         self, api_client: TestClient, evidence_service: TelemetryEvidenceService
     ) -> None:
-        evidence_service.search.return_value = {
-            "records": [],
-            "events": {},
-            "status": "ok",
-            "reason": None,
-            "truncated": False,
-            "total_count": 0,
-            "returned_count": 0,
-        }
+        evidence_service.search.return_value = EvidenceSearchResult(
+            records=(),
+            events={},
+            status="AVAILABLE",
+            reason=None,
+            truncated=False,
+            total_count=0,
+            returned_count=0,
+        )
         response = api_client.get("/api/v1/evidence")
         assert response.status_code == 200
         data = response.json()
         assert data["records"] == []
-        assert data["status"] == "ok"
+        assert data["status"] == "AVAILABLE"
 
     def test_search_with_params(
         self, api_client: TestClient, evidence_service: TelemetryEvidenceService
     ) -> None:
-        evidence_service.search.return_value = {
-            "records": [],
-            "events": {},
-            "status": "ok",
-            "reason": None,
-            "truncated": False,
-            "total_count": 0,
-            "returned_count": 0,
-        }
+        evidence_service.search.return_value = EvidenceSearchResult(
+            records=(),
+            events={},
+            status="AVAILABLE",
+            reason=None,
+            truncated=False,
+            total_count=0,
+            returned_count=0,
+        )
         response = api_client.get("/api/v1/evidence?entity_type=host&entity_id=server-01")
         assert response.status_code == 200
         evidence_service.search.assert_called_once()
@@ -75,17 +79,19 @@ class TestEvidenceDetail:
     def test_detail_returns_result(
         self, api_client: TestClient, evidence_service: TelemetryEvidenceService
     ) -> None:
-        evidence_service.get_detail.return_value = {
-            "event_id": "test-event-id",
-            "status": "AVAILABLE",
-            "reason": None,
-            "event": None,
-            "record": None,
-        }
-        response = api_client.get("/api/v1/evidence/test-event-id")
+        from uuid import UUID
+
+        evidence_service.get_detail.return_value = EvidenceDetailResult(
+            event_id=UUID("00000000-0000-4000-8000-000000000001"),
+            status="AVAILABLE",
+            reason=None,
+            event=None,
+            record=None,
+        )
+        response = api_client.get("/api/v1/evidence/00000000-0000-4000-8000-000000000001")
         assert response.status_code == 200
         data = response.json()
-        assert data["event_id"] == "test-event-id"
+        assert data["event_id"] == "00000000-0000-4000-8000-000000000001"
         assert data["status"] == "AVAILABLE"
 
     def test_service_missing_returns_503(self) -> None:
