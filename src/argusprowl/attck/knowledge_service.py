@@ -13,8 +13,9 @@ Security bounds enforced on import:
 - Maximum description length: 4,096 characters
 
 ATT&CK version semantics:
-- The authoritative ATT&CK version is extracted from the x-mitre-collection
-  object's ``x_mitre_version`` field.
+- The authoritative ATT&CK version is extracted from version metadata on an
+  x-mitre-matrix or x-mitre-collection object. Matrix spec-version metadata is
+  preferred when present.
 - STIX ``spec_version`` (e.g. "2.1") is NEVER treated as an ATT&CK version.
 - If no authoritative version is present, import is rejected with
   ``ValidationError`` — the service never silently returns "unknown".
@@ -666,10 +667,23 @@ class AttckKnowledgeService:
         """
         versions: set[str] = set()
         for obj in data.get("objects", []):
-            if not isinstance(obj, dict) or obj.get("type") != "x-mitre-collection":
+            if not isinstance(obj, dict):
                 continue
 
-            version = obj.get("x_mitre_version")
+            obj_type = obj.get("type")
+            if obj_type == "x-mitre-collection":
+                version = obj.get("x_mitre_version")
+            elif obj_type == "x-mitre-matrix":
+                # Official Enterprise ATT&CK bundles publish the ATT&CK
+                # release in x_mitre_attack_spec_version on the matrix.
+                version = obj.get("x_mitre_attack_spec_version") or obj.get(
+                    "x_mitre_version"
+                )
+            else:
+                continue
+
+            # Missing/blank/non-string values do not count as authoritative
+            # versions. A supplied string that is malformed is rejected below.
             if not isinstance(version, str) or not version.strip():
                 continue
             if not _ATTCK_VERSION_PATTERN.fullmatch(version):
