@@ -87,13 +87,13 @@ def test_parser_handles_unknown_missing_and_malformed_events() -> None:
 
 
 def test_parser_rejects_doctype_and_external_entities() -> None:
-    malicious_xml = \"\"\"<!DOCTYPE Event [
+    malicious_xml = """<!DOCTYPE Event [
       <!ENTITY xxe SYSTEM "file:///etc/passwd">
     ]>
     <Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event">
       <System><EventID>1</EventID></System>
       <EventData><Data Name="Image">&xxe;</Data></EventData>
-    </Event>\"\"\"
+    </Event>"""
     with pytest.raises(ParserError, match="Malformed Sysmon XML"):
         SysmonParser().parse(malicious_xml)
 
