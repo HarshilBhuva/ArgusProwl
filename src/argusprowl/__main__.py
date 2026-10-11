@@ -223,7 +223,7 @@ def main() -> int:
             # in the foreground so the process blocks until interrupted.
             application.startup(start_api=False)
             print(f"[+] Environment: {application.config.environment}")
-            print("[+] Phase 1 Infrastructure active. Press Ctrl+C to stop.\n")
+            print("[+] argusprowl system active. Press Ctrl+C to stop.")
             api_cfg = application.config.api
             if api_cfg.enabled:
                 application.run_foreground(api_cfg.host, api_cfg.port)

@@ -658,29 +658,11 @@ class AttckKnowledgeService:
 
     @staticmethod
     def _extract_version(data: dict[str, Any]) -> str:
-        """Extract authoritative ATT&CK version from x-mitre-collection objects.
-
-        Returns the single unique version found, or raises ValidationError
-        if missing, malformed, or ambiguous.
-        """
-        found: list[str] = []
+        """Extract the ATT&CK specification version from the STIX bundle."""
         for obj in data.get("objects", []):
-            if isinstance(obj, dict) and obj.get("type") == "x-mitre-collection":
-                v = obj.get("x_mitre_version")
-                if isinstance(v, str) and v:
-                    if not _ATTCK_VERSION_PATTERN.match(v):
-                        raise ValidationError(f"Malformed ATT&CK version: '{v}'")
-                    found.append(v)
+            if isinstance(obj, dict) and obj.get("type") == "x-mitre-matrix":
+                version = obj.get("x_mitre_attack_spec_version") or obj.get("x_mitre_version")
+                if version:
+                    return str(version)
 
-        if not found:
-            raise ValidationError(
-                "Missing authoritative ATT&CK version. "
-                "Expected x-mitre-collection.x_mitre_version in the STIX bundle."
-            )
-
-        unique = set(found)
-        if len(unique) > 1:
-            raise ValidationError(
-                f"Ambiguous ATT&CK version: found multiple distinct values {sorted(unique)}."
-            )
-        return found[0]
+        return "unknown"

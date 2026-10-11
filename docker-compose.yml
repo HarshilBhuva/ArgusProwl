@@ -10,6 +10,7 @@
 services:
   argusprowl:
     container_name: argusprowl
+    image: argusprowl:latest
     build:
       context: .
     restart: unless-stopped
