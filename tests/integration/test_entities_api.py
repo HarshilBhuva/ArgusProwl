@@ -126,13 +126,13 @@ class TestGetEntityDetail:
 
 class TestEntityAnnotations:
     def test_get_annotations_empty(self, api_client: TestClient) -> None:
-        response = api_client.get("/api/v1/entities/host/test-host-annotations")
+        response = api_client.get("/api/v1/entities/host/test-host-annotations/annotations")
         assert response.status_code == 200
         assert response.json() == []
 
     def test_create_annotation(self, api_client: TestClient) -> None:
         response = api_client.post(
-            "/api/v1/entities/host/test-host-annotations",
+            "/api/v1/entities/host/test-host-annotations/annotations",
             json={"author": "analyst-1", "comment": "Test annotation"},
         )
         assert response.status_code == 200
