@@ -1298,6 +1298,12 @@ async def get_entity_detail(
     has_correlation_support = entity_type in _SUPPORTED_CORRELATION_TYPES
 
     if not has_correlation_support:
+        # Unsupported correlation does not imply the identity exists. Return
+        # the explanatory detail shape only when behavior or annotations
+        # provide independent evidence that this entity is known.
+        if not behavior and not annotations:
+            raise HTTPException(status_code=404, detail="Entity not found")
+
         return EntityDetailResponse(
             entity_type=entity_type,
             entity_id=entity_id,
@@ -1369,6 +1375,12 @@ async def get_entity_detail(
                 observed_keys_set.add(key)
 
     sorted_observed_keys = sorted(observed_keys_set)
+
+    # An entity may be known through behavioral profiles, annotations, or
+    # observed alert context. If none of those sources knows it, don't return
+    # an empty shell that makes a nonexistent entity look valid.
+    if not behavior and not annotations and not sorted_observed_keys:
+        raise HTTPException(status_code=404, detail="Entity not found")
 
     # Search alerts per observed correlation key using AlertSearchService
     alerts_by_key: dict[str, list[AlertResponse]] = {}
