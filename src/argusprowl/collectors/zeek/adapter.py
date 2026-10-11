@@ -110,7 +110,8 @@ class ZeekTelemetryAdapter:
         try:
             return str(ip_address(str(value).strip()))
         except (TypeError, ValueError):
-            return "0.0.0.0"
+            # Sentinel output for an invalid event field, not a socket bind.
+            return "0.0.0.0"  # nosec B104
 
     @staticmethod
     def _coerce_port(value: Any) -> int:
