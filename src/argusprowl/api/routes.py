@@ -865,7 +865,10 @@ async def acknowledge_alert(alert_id: str) -> LifecycleActionResponse:
         # Raises ValueError for invalid transitions (e.g. ACKNOWLEDGED -> ACKNOWLEDGED).
         from argusprowl.lifecycle.transition import transition_lifecycle
 
-        updated_alert = transition_lifecycle(existing_alert, AlertLifecycleState.ACKNOWLEDGED)
+        try:
+            updated_alert = transition_lifecycle(existing_alert, AlertLifecycleState.ACKNOWLEDGED)
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail="Invalid alert lifecycle transition") from exc
 
         # Persist first so a failed HTTP request never leaves an unexplained
         # in-memory mutation behind a failed request.
@@ -953,7 +956,10 @@ async def close_alert(alert_id: str) -> LifecycleActionResponse:
         # Raises ValueError for invalid transitions (e.g. CLOSED -> CLOSED).
         from argusprowl.lifecycle.transition import transition_lifecycle
 
-        updated_alert = transition_lifecycle(existing_alert, AlertLifecycleState.CLOSED)
+        try:
+            updated_alert = transition_lifecycle(existing_alert, AlertLifecycleState.CLOSED)
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail="Invalid alert lifecycle transition") from exc
 
         # Persist first so a failed HTTP request never leaves an unexplained
         # in-memory mutation behind a failed request.
