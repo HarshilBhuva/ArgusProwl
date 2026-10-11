@@ -171,6 +171,18 @@ def test_parser_handles_unknown_optional_and_invalid_records() -> None:
         parser.parse(_xml(4624, data={"IpPort": "invalid"}))
 
 
+def test_parser_rejects_doctype_and_external_entities() -> None:
+    malicious_xml = """<!DOCTYPE Event [
+      <!ENTITY xxe SYSTEM "file:///etc/passwd">
+    ]>
+    <Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event">
+      <System><EventID>4624</EventID></System>
+      <EventData><Data Name="SubjectUserName">&xxe;</Data></EventData>
+    </Event>"""
+    with pytest.raises(ParserError, match="Malformed Windows Event Log XML"):
+        WindowsEventParser().parse(malicious_xml)
+
+
 def test_bookmarks_are_atomic_and_per_channel(tmp_path: Path) -> None:
     path = tmp_path / "windows-bookmarks.json"
     store = WindowsEventBookmarkStore(path)

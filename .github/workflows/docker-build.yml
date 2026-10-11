@@ -50,6 +50,17 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      - name: Scan image for high and critical vulnerabilities
+        # Pinned to the verified v0.36.0 action commit for supply-chain integrity.
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: "argusprowl:ci"
+          format: "table"
+          exit-code: "1"
+          ignore-unfixed: true
+          vuln-type: "os,library"
+          severity: "CRITICAL,HIGH"
+
       - name: Boot image and check API health
         run: |
           docker run -d --name argusprowl-ci -p 8080:8080 \

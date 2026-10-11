@@ -1,7 +1,10 @@
 """Safe, side-effect-free parser for standard Windows Event Log XML."""
 
 from datetime import UTC, datetime
-from xml.etree import ElementTree as ET
+from xml.etree.ElementTree import Element
+
+from defusedxml import ElementTree
+from defusedxml.common import DefusedXmlException
 
 from argusprowl.collectors.windows_event_log.events import WindowsEventRawRecord
 from argusprowl.constants.event_type import EventType
@@ -39,8 +42,8 @@ class WindowsEventParser(Parser):
             else WindowsEventRawRecord(raw_data, "Security")
         )
         try:
-            root = ET.fromstring(record.xml)
-        except ET.ParseError as exc:
+            root = ElementTree.fromstring(record.xml)
+        except (ElementTree.ParseError, DefusedXmlException) as exc:
             raise ParserError("Malformed Windows Event Log XML") from exc
         system = root.find(f"{_NS}System")
         if system is None:
@@ -101,7 +104,7 @@ class WindowsEventParser(Parser):
         )
 
     @staticmethod
-    def _text(element: ET.Element | None) -> str | None:
+    def _text(element: Element | None) -> str | None:
         return element.text.strip() if element is not None and element.text else None
 
     @staticmethod
@@ -111,7 +114,8 @@ class WindowsEventParser(Parser):
     @classmethod
     def _ip(cls, value: str | None) -> str | None:
         value = cls._empty(value)
-        return None if value in {None, "-", "::", "0.0.0.0"} else value
+        # "0.0.0.0" is an event-field sentinel here, not a bind address.
+        return None if value in {None, "-", "::", "0.0.0.0"} else value  # nosec B104
 
     @staticmethod
     def _port(value: str | None) -> int | None:
@@ -122,7 +126,7 @@ class WindowsEventParser(Parser):
         return int(value) if value and value.isdigit() else None
 
     @staticmethod
-    def _timestamp(element: ET.Element | None) -> datetime:
+    def _timestamp(element: Element | None) -> datetime:
         value = element.get("SystemTime") if element is not None else None
         if not value:
             return datetime.now(UTC)

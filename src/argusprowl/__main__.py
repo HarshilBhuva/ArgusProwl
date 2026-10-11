@@ -9,6 +9,7 @@ import argparse
 import sys
 import time
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import argusprowl
 from argusprowl.attck.knowledge_service import AttckKnowledgeService
@@ -17,6 +18,27 @@ from argusprowl.constants.exit_codes import ExitCode
 from argusprowl.constants.paths import ProjectPath
 from argusprowl.core.application import Application
 from argusprowl.exceptions.exceptions import ThreatHunterError
+
+
+def _validate_stix_url(url: str) -> str:
+    """Require an absolute HTTPS URL without embedded credentials."""
+    try:
+        parsed = urlsplit(url)
+        # Accessing .port also validates malformed/out-of-range port values.
+        _ = parsed.port
+    except ValueError as exc:
+        raise ValueError("STIX download URL is malformed.") from exc
+
+    if (
+        parsed.scheme.lower() != "https"
+        or not parsed.hostname
+        or parsed.username is not None
+        or parsed.password is not None
+    ):
+        raise ValueError(
+            "STIX download URL must be an absolute HTTPS URL without embedded credentials."
+        )
+    return url
 
 
 def create_parser() -> argparse.ArgumentParser:
@@ -167,7 +189,9 @@ def main() -> int:
                 import urllib.request
 
                 print(f"    Downloading from: {args.stix_url}")
-                with urllib.request.urlopen(args.stix_url) as response:
+                validated_url = _validate_stix_url(args.stix_url)
+                # Bandit B310 is suppressed only after HTTPS/host validation above.
+                with urllib.request.urlopen(validated_url) as response:  # nosec B310
                     stix_data = response.read()
                 source_desc = f"URL: {args.stix_url}"
             elif args.version:
@@ -176,7 +200,9 @@ def main() -> int:
 
                 stix_url = "https://raw.githubusercontent.com/mitre/cti/master/enterprise-attack/enterprise-attack.json"
                 print(f"    Downloading from: {stix_url}")
-                with urllib.request.urlopen(stix_url) as response:
+                validated_url = _validate_stix_url(stix_url)
+                # Bandit B310 is suppressed only after HTTPS/host validation above.
+                with urllib.request.urlopen(validated_url) as response:  # nosec B310
                     stix_data = response.read()
                 source_desc = f"ATT&CK version {args.version}"
             else:
