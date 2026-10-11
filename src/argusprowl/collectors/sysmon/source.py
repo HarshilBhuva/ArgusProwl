@@ -3,7 +3,8 @@
 import os
 import subprocess
 from collections.abc import Iterable
-from xml.etree import ElementTree as ET
+from defusedxml import ElementTree as ET
+from defusedxml.common import DefusedXmlException
 
 from argusprowl.collectors.sysmon.events import (
     StaleBookmarkError,
@@ -65,7 +66,7 @@ class WindowsEventLogSource(SysmonEventSource):
             raise SysmonSourceError("Windows Event Log query failed")
         try:
             root = ET.fromstring(completed.stdout)
-        except ET.ParseError as exc:
+        except (ET.ParseError, DefusedXmlException) as exc:
             raise SysmonSourceError("Windows Event Log returned malformed XML") from exc
         records = []
         for event in root.findall(f"{_NS}Event"):
