@@ -8,8 +8,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from argusprowl.api.app import create_api_app
-from argusprowl.dependency_injection.container import ServiceContainer
 from argusprowl.detection.detection_manager import DetectionManager
+from argusprowl.dependency_injection.container import ServiceContainer
 
 
 
