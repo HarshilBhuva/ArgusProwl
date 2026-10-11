@@ -22,7 +22,9 @@ from argusprowl.behavior.entity_behavior_service import EntityBehaviorService
 from argusprowl.collectors.manager import CollectorManager
 from argusprowl.collectors.registry import CollectorRegistry
 from argusprowl.config.config_manager import ConfigManager
+from argusprowl.constants.attck import AttckKnowledgeStatus
 from argusprowl.constants.log_names import LogName
+from argusprowl.constants.paths import ProjectPath
 from argusprowl.correlation.correlator import EndpointCorrelator
 from argusprowl.correlation.entity_correlation_service import EntityCorrelationService
 from argusprowl.decision_engine.decision_engine import DecisionEngine
@@ -518,15 +520,40 @@ class Application:
             from argusprowl.attck.knowledge_service import AttckKnowledgeService
             from argusprowl.attck.mapping_registry import AttckMappingRegistry
 
-            self._container.register_singleton(
-                AttckKnowledgeService,
-                lambda: AttckKnowledgeService(
-                    snapshot_path=attck_cfg.snapshot_path,
-                    previous_snapshot_path=attck_cfg.previous_snapshot_path or None,
-                    enabled=attck_cfg.enabled,
-                ),
+            # Resolve relative paths against the project root, not the caller's CWD.
+            snapshot_path = Path(attck_cfg.snapshot_path)
+            if not snapshot_path.is_absolute():
+                snapshot_path = ProjectPath.ROOT / snapshot_path
+
+            previous_snapshot_path = (
+                Path(attck_cfg.previous_snapshot_path)
+                if attck_cfg.previous_snapshot_path
+                else None
             )
-            knowledge_service = self._container.resolve(AttckKnowledgeService)
+            if previous_snapshot_path is not None and not previous_snapshot_path.is_absolute():
+                previous_snapshot_path = ProjectPath.ROOT / previous_snapshot_path
+
+            knowledge_service = AttckKnowledgeService(
+                snapshot_path=snapshot_path,
+                previous_snapshot_path=previous_snapshot_path,
+                enabled=attck_cfg.enabled,
+            )
+
+            # The source repository ships an authoritative ATT&CK snapshot for
+            # offline use. Seed only an EMPTY store; never overwrite a corrupt
+            # current snapshot or replace a previous known-good recovery path.
+            if knowledge_service.get_status() == AttckKnowledgeStatus.EMPTY:
+                bundled_snapshot = (
+                    ProjectPath.ROOT / "assets" / "attck" / "enterprise-attack-18.1.json"
+                )
+                if bundled_snapshot.is_file():
+                    self._logger.info(
+                        "No ATT&CK snapshot found; importing bundled snapshot from %s",
+                        bundled_snapshot,
+                    )
+                    knowledge_service.import_snapshot(bundled_snapshot)
+
+            self._container.register_singleton(AttckKnowledgeService, knowledge_service)
             self._container.register_singleton(
                 AttckMappingRegistry,
                 lambda: AttckMappingRegistry(knowledge_service=knowledge_service),
