@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from typing import Any
-from xml.etree import ElementTree as ET
+from defusedxml import ElementTree as ET
+from defusedxml.common import DefusedXmlException
 
 from argusprowl.collectors.sysmon.events import SysmonRawRecord
 from argusprowl.constants.event_type import EventType
@@ -39,7 +40,7 @@ class SysmonParser(Parser):
         record = raw_data if isinstance(raw_data, SysmonRawRecord) else SysmonRawRecord(raw_data)
         try:
             root = ET.fromstring(record.xml)
-        except ET.ParseError as exc:
+        except (ET.ParseError, DefusedXmlException) as exc:
             raise ParserError("Malformed Sysmon XML") from exc
         system = root.find(f"{_NS}System")
         if system is None:
