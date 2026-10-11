@@ -1,7 +1,8 @@
 """Safe, side-effect-free parser for standard Windows Event Log XML."""
 
 from datetime import UTC, datetime
-from xml.etree import ElementTree as ET
+from defusedxml import ElementTree as ET
+from defusedxml.common import DefusedXmlException
 
 from argusprowl.collectors.windows_event_log.events import WindowsEventRawRecord
 from argusprowl.constants.event_type import EventType
@@ -40,7 +41,7 @@ class WindowsEventParser(Parser):
         )
         try:
             root = ET.fromstring(record.xml)
-        except ET.ParseError as exc:
+        except (ET.ParseError, DefusedXmlException) as exc:
             raise ParserError("Malformed Windows Event Log XML") from exc
         system = root.find(f"{_NS}System")
         if system is None:
