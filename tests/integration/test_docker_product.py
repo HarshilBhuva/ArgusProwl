@@ -284,15 +284,12 @@ def _free_port() -> int:
 
 
 def _wait_for_http(port: int, timeout: float = 30.0) -> bool:
+    """Wait for the API health endpoint, not merely an open TCP port."""
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
-        try:
-            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-                s.settimeout(1)
-                s.connect(("127.0.0.1", port))
-                return True
-        except OSError:
-            time.sleep(0.5)
+        if _curl(port, "/health", timeout=3) == 200:
+            return True
+        time.sleep(0.5)
     return False
 
 
