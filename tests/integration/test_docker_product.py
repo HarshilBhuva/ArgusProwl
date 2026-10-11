@@ -269,7 +269,8 @@ def _run_container(tag: str, port: int) -> subprocess.Popen:
             "TH_API__PORT=8080",
             tag,
         ],
-        capture_output=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
         text=True,
     )
 
