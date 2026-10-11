@@ -53,6 +53,7 @@ class TestIocLookup:
         mock_result.reason = None
         mock_result.truncated = False
         mock_result.inspected_alert_count = 0
+        mock_result.observation_note = "first observed in retained alert evidence"
         ioc_service.investigate.return_value = mock_result
 
         response = api_client.get("/api/v1/iocs/example.com")
@@ -84,6 +85,7 @@ class TestIocLookup:
         mock_result.reason = None
         mock_result.truncated = False
         mock_result.inspected_alert_count = 0
+        mock_result.observation_note = "first observed in retained alert evidence"
         ioc_service.investigate.return_value = mock_result
 
         response = api_client.get("/api/v1/iocs/192.168.1.1")
@@ -116,6 +118,7 @@ class TestIocLookup:
         mock_result.reason = None
         mock_result.truncated = False
         mock_result.inspected_alert_count = 0
+        mock_result.observation_note = "first observed in retained alert evidence"
         ioc_service.investigate.return_value = mock_result
 
         response = api_client.get("/api/v1/iocs/sub.example.com")
