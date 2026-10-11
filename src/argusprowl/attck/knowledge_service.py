@@ -81,7 +81,6 @@ _MAX_DESCRIPTION_LEN: int = 4_096
 # one or two components to be conservative.
 _ATTCK_VERSION_PATTERN: re.Pattern[str] = re.compile(r"^\d+(\.\d+){1,2}$")
 
-
 class AttckKnowledgeService:
     """Read-only ATT&CK knowledge service with validated local snapshots.
 
@@ -196,7 +195,7 @@ class AttckKnowledgeService:
         parsed = self._parse_json(raw_bytes)
         techniques, tactics = self._validate_and_extract(parsed)
         integrity = hashlib.sha256(raw_bytes).hexdigest()
-        version = self._extract_version(parsed)
+        version = self._extract_version(parsed, integrity_hash=integrity)
 
         # Only commit after full validation succeeds
         self._techniques = techniques
@@ -258,7 +257,7 @@ class AttckKnowledgeService:
         parsed = self._parse_json(raw_bytes)
         techniques, tactics = self._validate_and_extract(parsed)
         integrity = hashlib.sha256(raw_bytes).hexdigest()
-        version = self._extract_version(parsed)
+        version = self._extract_version(parsed, integrity_hash=integrity)
 
         # Write to temp file in the same directory (same filesystem for rename)
         self._snapshot_path.parent.mkdir(parents=True, exist_ok=True)
@@ -662,37 +661,38 @@ class AttckKnowledgeService:
         return ""
 
     @staticmethod
-    def _extract_version(data: dict[str, Any]) -> str:
-        """Extract and validate the authoritative ATT&CK collection version.
+    def _extract_version(
+        data: dict[str, Any], *, integrity_hash: str | None = None
+    ) -> str:
+        """Extract the ATT&CK release from its authoritative collection object.
 
-        STIX ``spec_version`` describes the STIX specification, not ATT&CK.
-        A missing, malformed, or ambiguous ATT&CK version is rejected so an
-        invalid snapshot can never be accepted with a misleading fallback.
+        The collection's x_mitre_version identifies the ATT&CK release.
+        A matrix object's x_mitre_version can describe that object itself
+        (for example, "1.0"), so it is only a fallback for older bundles
+        that have no collection metadata. STIX spec_version is unrelated.
         """
-        versions: set[str] = set()
+        collection_versions: set[str] = set()
+        matrix_versions: set[str] = set()
+
         for obj in data.get("objects", []):
             if not isinstance(obj, dict):
                 continue
-
             obj_type = obj.get("type")
-            if obj_type == "x-mitre-collection":
-                version = obj.get("x_mitre_version")
-            elif obj_type == "x-mitre-matrix":
-                # x_mitre_version is the ATT&CK object/release version.
-                # x_mitre_attack_spec_version is a separate schema-compatibility
-                # version (for example, 3.3.0), so it is deliberately ignored.
-                version = obj.get("x_mitre_version")
-            else:
+            if obj_type not in {"x-mitre-collection", "x-mitre-matrix"}:
                 continue
 
-            # Missing/blank/non-string values do not count as authoritative
-            # versions. A supplied string that is malformed is rejected below.
+            version = obj.get("x_mitre_version")
             if not isinstance(version, str) or not version.strip():
                 continue
             if not _ATTCK_VERSION_PATTERN.fullmatch(version):
                 raise ValidationError(f"Malformed ATT&CK version: {version!r}")
-            versions.add(version)
 
+            if obj_type == "x-mitre-collection":
+                collection_versions.add(version)
+            else:
+                matrix_versions.add(version)
+
+        versions = collection_versions or matrix_versions
         if not versions:
             raise ValidationError("Missing authoritative ATT&CK version.")
         if len(versions) > 1:

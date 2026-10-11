@@ -539,19 +539,16 @@ class Application:
                 enabled=attck_cfg.enabled,
             )
 
-            # The source repository ships an authoritative ATT&CK snapshot for
-            # offline use. Seed only an EMPTY store; never overwrite a corrupt
-            # current snapshot or replace a previous known-good recovery path.
+            # ATT&CK data is an operator-installed local prerequisite, not a
+            # bundled application asset. Core detection remains independent
+            # when ATT&CK is disabled.
             if knowledge_service.get_status() == AttckKnowledgeStatus.EMPTY:
-                bundled_snapshot = (
-                    ProjectPath.ROOT / "assets" / "attck" / "enterprise-attack-18.1.json"
+                raise RuntimeError(
+                    "ATT&CK enrichment is enabled, but no local snapshot is installed. "
+                    "Run `.venv/bin/python scripts/download_attck_snapshot.py` "
+                    "from the project root, or set attck.snapshot_path to an "
+                    "already imported snapshot."
                 )
-                if bundled_snapshot.is_file():
-                    self._logger.info(
-                        "No ATT&CK snapshot found; importing bundled snapshot from %s",
-                        bundled_snapshot,
-                    )
-                    knowledge_service.import_snapshot(bundled_snapshot)
 
             self._container.register_singleton(AttckKnowledgeService, knowledge_service)
             self._container.register_singleton(

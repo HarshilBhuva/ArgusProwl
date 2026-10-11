@@ -54,9 +54,6 @@ jobs:
       - name: Lint (ruff) - check
         run: uv run ruff check src tests
 
-      - name: Lint (ruff) - fix
-        run: uv run ruff check src tests --fix --unsafe-fixes
-
       - name: Run full test suite
         run: uv run pytest -q --maxfail=1
 

@@ -56,11 +56,14 @@ def main():
         elif args.version:
             print(f"Downloading ATT&CK version {args.version} STIX bundle...")
             # Using the official URL pattern
-            stix_url = "https://raw.githubusercontent.com/mitre/cti/master/enterprise-attack/enterprise-attack.json"
+            stix_url = (
+                f"https://raw.githubusercontent.com/mitre-attack/attack-stix-data/"
+                f"v{args.version}/enterprise-attack/enterprise-attack-{args.version}.json"
+            )
             print(f"Downloading from: {stix_url}")
             with urllib.request.urlopen(stix_url) as response:
                 stix_data = response.read()
-            source_desc = f"ATT&CK version {args.version} (from latest)"
+            source_desc = f"ATT&CK version {args.version} (version-tagged upstream artifact)"
         else:
             print(
                 "[!] No STIX source specified. Use --stix-path, --stix-url, or --version.",

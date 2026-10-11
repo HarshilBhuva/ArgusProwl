@@ -42,11 +42,10 @@ FROM python:3.13-slim AS runtime
 
 WORKDIR /app
 
-# Backend source, config, detection rules, package metadata, and the
-# bundled offline ATT&CK reference snapshot used to bootstrap first startup.
+# Backend source, config, rules, and package metadata. ATT&CK data is
+# downloaded separately by the operator when optional enrichment is enabled.
 COPY src/ ./src/
 COPY config/ ./config/
-COPY assets/attck/enterprise-attack-18.1.json ./assets/attck/enterprise-attack-18.1.json
 COPY pyproject.toml uv.lock ./
 
 # Remove the base image's package installer/build backend from the runtime image.

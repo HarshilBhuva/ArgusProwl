@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "A production-grade, modular, host-based cybersecurity threat detection platform."
 readme = "README.md"
 requires-python = ">=3.13"
-license = "MIT"
+license = "Apache-2.0"
 authors = [
     {name = "Harshil Bhuva"},
 ]

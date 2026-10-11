@@ -3,77 +3,83 @@ __pycache__/
 *.py[cod]
 *.pyo
 *.pyd
-*$py.class
 *.egg-info/
 .eggs/
-
-# Virtual envs
 .venv/
 venv/
 env/
+build/
+dist/
+pip-wheel-metadata/
 
-# Testing
+# Tests and analysis
 .pytest_cache/
 .coverage
 coverage.xml
 htmlcov/
-tests/fixtures/
-
-# Tooling
 .mypy_cache/
 .ruff_cache/
 .pyre/
 .pytype/
-.obsidian/
-.vscode/
-.idea/
-.claude/
-.remember/
 
-# Build
-build/
-dist/
+# Frontend dependencies and build output
 node_modules/
-pip-wheel-metadata/
-graphify-out/
+frontend/node_modules/
+frontend/dist/
+frontend/playwright-report/
+frontend/test-results/
+*.tsbuildinfo
 
-# Environment
+# Environment and secrets
 .env
 .env.*
 !.env.example
 secrets/
+*.pem
+*.key
+*.p12
+*.pfx
 
-# Databases & Infrastructure Data
+# Local databases and runtime state
 *.db
 *.sqlite
 *.sqlite3
+*.duckdb
+/data/
+/store/
+/metadata/
+/metadata_dropped/
+/preprocessed_configs/
 /clickhouse/
 /vector/
-store/
-metadata/
-metadata_dropped/
-preprocessed_configs/
-
-# Logs & Runs
-logs/*
+/logs/*
 !logs/.gitkeep
-scripts/logs/*
+/scripts/logs/*
 !scripts/logs/.gitkeep
-*.log
-runs/*
+/runs/*
 !runs/.gitkeep
-tmp/*
+/tmp/*
 !tmp/.gitkeep
 
-# Data & Models (Keep trained models (.pkl or .joblib) as tracking artifacts if desired, though normally lfs. Usually we want at least models/.gitkeep. We track trained models if small enough based on requirement)
+# Captures and model artifacts
+*.pcap
+*.pcapng
+*.joblib
+*.pkl
 data/*
 !data/.gitkeep
-!models/c2_tls_detector.joblib
-!models/tls_c2_detector_model.pkl
-# Ignore large PCAPs
-data/raw_pcaps/*
+models/*
+!models/.gitkeep
 
-# Internal Docs & Scripts
+# Editors and operating systems
+.DS_Store
+.idea/
+.vscode/
+.obsidian/
+.claude/
+.remember/
+
+# Internal working material
 docs-internal/
 frontend/docs-internal/
 project.txt
@@ -84,35 +90,9 @@ pack_for_chatgpt.py
 test.txt
 test.py
 test_extractor.py
-h path
-h
-
-# Misc
-.DS_Store
 context_graph.json
+graphify-out/
 
-# python
-__pycache__/
-*.py[cod]
-*.egg-info/
-.venv/
-.pytest_cache/
-.ruff_cache/
-# frontend
-frontend/node_modules/
-frontend/dist/
-frontend/playwright-report/
-frontend/test-results/
-*.tsbuildinfo
-# runtime / data / models
-/data/
-/store/
-/metadata*/
-/preprocessed_configs/
-/logs/
-/runs/
-/tmp/
-*.db
-*.pkl
-*.joblib
-.env
+# Temporary audit backups
+*.pre-community-cleanup
+*.pre-attck-version-fix

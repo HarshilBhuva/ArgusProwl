@@ -1,7 +1,7 @@
 # ArgusProwl
 
 ![Python](https://img.shields.io/badge/Python-3.13%2B-blue)
-![License](https://img.shields.io/badge/License-MIT-yellow)
+![License](https://img.shields.io/badge/License-Apache--2.0-blue)
 ![Status](https://img.shields.io/badge/Status-Alpha-orange)
 
 ArgusProwl is a full-stack threat hunting and SOC analysis interface. It maps security observables to the MITRE ATT&CK® framework and provides analysts with a streamlined, alert-based investigation workflow.
@@ -30,8 +30,8 @@ This repository demonstrates advanced software engineering patterns designed for
 
 * **Enterprise-Grade Dependency Injection:** The backend logic is entirely decoupled using a rigorous DI container. This allows the API routing layer to remain completely stateless while core services (Alerts, IOCs, Rules) are easily mocked, leading to a massive, highly resilient **2,500+ unit and integration test suite**.
 * **Zero-Friction, Unified Deployment:** The Node.js frontend and Python backend are compiled via a multi-stage Dockerfile into a single, immutable container. FastAPI directly serves the statically compiled React assets, entirely eliminating CORS complexity and proxy overhead.
-* **Idempotent Threat Intel Initialization:** MITRE ATT&CK STIX 2.1 bundles are integrated as immutable build artifacts. A custom Bash entrypoint intelligently seeds the attached Docker volumes on first boot without overwriting user data, ensuring the platform is instantly armed with threat intel.
-* **Strict DevSecOps Pipeline:** The CI/CD pipeline enforces extreme code quality and supply-chain security: 
+* **Optional ATT&CK enrichment:** Enterprise ATT&CK data is installed locally by the operator and is not bundled in the source repository or Docker image.
+* **Strict DevSecOps Pipeline:** The CI/CD pipeline enforces extreme code quality and supply-chain security:
   * Static Application Security Testing (SAST) via **Bandit**.
   * Container vulnerability scanning via **Trivy**, configured to fail the build on critical/high CVEs.
   * Deterministic dependency resolution via `uv`.
@@ -52,10 +52,10 @@ flowchart TB
 
     subgraph "ArgusProwl Unified Container"
         direction TB
-        
+
         React[React SPA\nStatic Assets]:::frontend
         FastAPI[FastAPI Router\nREST API]:::backend
-        
+
         subgraph "Dependency Injection Container"
             direction LR
             Alerts[Alert Lifecycle Service]:::service
@@ -63,22 +63,22 @@ flowchart TB
             Evidence[Evidence Search Service]:::service
             Rules[Rules Management Service]:::service
         end
-        
+
         ATTACK[ATT&CK Knowledge Service\nSTIX 2.1 Engine]:::service
         DataVolume[(/app/data\nIdempotent Snapshot)]:::storage
-        
+
         %% Routing
         FastAPI -->|Route: /| React
         FastAPI -->|Route: /api/v1/*| Alerts
         FastAPI -->|Route: /api/v1/*| IOC
         FastAPI -->|Route: /api/v1/*| Evidence
         FastAPI -->|Route: /api/v1/*| Rules
-        
+
         %% Intel Lookups
         Alerts -.->|Enrichment| ATTACK
         IOC -.->|Mapping| ATTACK
         Rules -.->|Coverage| ATTACK
-        
+
         %% Data persistence
         ATTACK <-->|Read/Validate| DataVolume
     end
@@ -273,6 +273,18 @@ argusprowl/
 
 ---
 
+## Optional MITRE ATT&CK dataset
+
+ATT&CK enrichment is optional. The dataset is not distributed in this repository or in the Docker image. To install the pinned Enterprise ATT&CK v18.1 snapshot, run from the project root after setting up the Python environment:
+
+```bash
+.venv/bin/python scripts/download_attck_snapshot.py
+```
+
+The installer downloads the version-tagged upstream artifact, checks its SHA-256 and collection metadata, then imports it to the configured `attck.snapshot_path` (default: `data/attck_snapshot.json`). Keep local data under `data/`; it is ignored by Git. If ATT&CK enrichment is enabled without an installed snapshot, startup reports the installation command rather than silently downloading data.
+
+MITRE ATT&CK is a trademark of The MITRE Corporation. ATT&CK data and related materials are subject to MITRE's terms: https://attack.mitre.org/terms-of-use/ . Review those terms and any applicable attribution requirements before redistributing ATT&CK-derived content.
+
 ## License
 
-MIT
+Apache-2.0. See [LICENSE](LICENSE) for the full license text.

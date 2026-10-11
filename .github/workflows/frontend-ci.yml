@@ -40,7 +40,6 @@ jobs:
 
       - name: Type check
         run: npx tsc --noEmit -p tsconfig.app.json
-        continue-on-error: true # enable as a hard gate once the project is warning-clean
 
       - name: Unit tests (vitest)
         run: npx vitest run
