@@ -658,11 +658,28 @@ class AttckKnowledgeService:
 
     @staticmethod
     def _extract_version(data: dict[str, Any]) -> str:
-        """Extract the ATT&CK specification version from the STIX bundle."""
-        for obj in data.get("objects", []):
-            if isinstance(obj, dict) and obj.get("type") == "x-mitre-matrix":
-                version = obj.get("x_mitre_attack_spec_version") or obj.get("x_mitre_version")
-                if version:
-                    return str(version)
+        """Extract and validate the authoritative ATT&CK collection version.
 
-        return "unknown"
+        STIX ``spec_version`` describes the STIX specification, not ATT&CK.
+        A missing, malformed, or ambiguous ATT&CK version is rejected so an
+        invalid snapshot can never be accepted with a misleading fallback.
+        """
+        versions: set[str] = set()
+        for obj in data.get("objects", []):
+            if not isinstance(obj, dict) or obj.get("type") != "x-mitre-collection":
+                continue
+
+            version = obj.get("x_mitre_version")
+            if not isinstance(version, str) or not version.strip():
+                continue
+            if not _ATTCK_VERSION_PATTERN.fullmatch(version):
+                raise ValidationError(f"Malformed ATT&CK version: {version!r}")
+            versions.add(version)
+
+        if not versions:
+            raise ValidationError("Missing authoritative ATT&CK version.")
+        if len(versions) > 1:
+            raise ValidationError(
+                f"Ambiguous ATT&CK version: found {', '.join(sorted(versions))}."
+            )
+        return next(iter(versions))
