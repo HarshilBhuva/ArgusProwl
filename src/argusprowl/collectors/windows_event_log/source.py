@@ -4,7 +4,8 @@ import os
 import re
 import subprocess
 from collections.abc import Iterable
-from defusedxml import ElementTree as ET
+
+from defusedxml import ElementTree
 from defusedxml.common import DefusedXmlException
 
 from argusprowl.collectors.windows_event_log.events import (
@@ -79,15 +80,15 @@ class WindowsNativeEventSource(WindowsEventSource):
                 "Windows Event Log channel is unavailable or access is denied"
             )
         try:
-            root = ET.fromstring(completed.stdout)
-        except (ET.ParseError, DefusedXmlException) as exc:
+            root = ElementTree.fromstring(completed.stdout)
+        except (ElementTree.ParseError, DefusedXmlException) as exc:
             raise WindowsEventSourceError("Windows Event Log returned malformed XML") from exc
         output = []
         for event in root.findall(f"{_NS}Event"):
             text = event.findtext(f"{_NS}System/{_NS}EventRecordID")
             output.append(
                 WindowsEventRawRecord(
-                    ET.tostring(event, encoding="unicode"),
+                    ElementTree.tostring(event, encoding="unicode"),
                     channel,
                     int(text) if text and text.isdigit() else None,
                 )
