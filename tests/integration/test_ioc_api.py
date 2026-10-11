@@ -11,19 +11,13 @@ from fastapi.testclient import TestClient
 
 from argusprowl.api.app import create_api_app
 from argusprowl.dependency_injection.container import ServiceContainer
-from argusprowl.services.alert_search_service import AlertSearchService
 from argusprowl.services.ioc_investigation_service import IocInvestigationService
 
 
 @pytest.fixture
 def ioc_service() -> IocInvestigationService:
-    """Create a mocked IOC service using its current constructor contract."""
-    mock_search = MagicMock(spec=AlertSearchService)
-    mock_intelligence = MagicMock()
-    return IocInvestigationService(
-        alert_search_service=mock_search,
-        intelligence_service=mock_intelligence,
-    )
+    """Provide a mocked IOC service for API contract tests."""
+    return MagicMock(spec=IocInvestigationService)
 
 
 @pytest.fixture
