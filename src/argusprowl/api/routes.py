@@ -6,6 +6,7 @@ The API layer MUST NOT implement detection, correlation, or security decisions.
 
 from __future__ import annotations
 
+import contextlib
 import logging
 from datetime import UTC, datetime
 from typing import Any
@@ -2110,15 +2111,11 @@ async def get_attck_investigation(
 
         alert = None
         if container.is_registered(AlertQueue):
-            try:
+            with contextlib.suppress(Exception):
                 alert = container.resolve(AlertQueue).get(parsed)
-            except Exception:
-                pass
         if alert is None and container.is_registered(AlertPersistence):
-            try:
+            with contextlib.suppress(Exception):
                 alert = container.resolve(AlertPersistence).load_alert(parsed)
-            except Exception:
-                pass
         if alert is not None:
             alerts.append(alert)
         else:

@@ -165,6 +165,7 @@ def main() -> int:
                 source_desc = f"local file: {args.stix_path}"
             elif args.stix_url:
                 import urllib.request
+
                 print(f"    Downloading from: {args.stix_url}")
                 with urllib.request.urlopen(args.stix_url) as response:
                     stix_data = response.read()
@@ -172,14 +173,17 @@ def main() -> int:
             elif args.version:
                 print(f"    Downloading ATT&CK version {args.version} STIX bundle...")
                 import urllib.request
+
                 stix_url = "https://raw.githubusercontent.com/mitre/cti/master/enterprise-attack/enterprise-attack.json"
                 print(f"    Downloading from: {stix_url}")
                 with urllib.request.urlopen(stix_url) as response:
                     stix_data = response.read()
                 source_desc = f"ATT&CK version {args.version}"
             else:
-                print("[!] No STIX source specified. Use --stix-path, --stix-url, or --version.",
-                      file=sys.stderr)
+                print(
+                    "[!] No STIX source specified. Use --stix-path, --stix-url, or --version.",
+                    file=sys.stderr,
+                )
                 return ExitCode.CONFIG_ERROR
 
             # Create the knowledge service and import

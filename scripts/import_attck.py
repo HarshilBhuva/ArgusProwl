@@ -18,6 +18,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
 import urllib.request
+
 from argusprowl.attck.knowledge_service import AttckKnowledgeService
 from argusprowl.config.config_manager import ConfigManager
 from argusprowl.constants.paths import ProjectPath
@@ -98,7 +99,9 @@ Examples:
 
     # Determine snapshot path
     snapshot_path = Path(args.output) if args.output else Path(attck_cfg.snapshot_path)
-    previous_path = Path(attck_cfg.previous_snapshot_path) if attck_cfg.previous_snapshot_path else None
+    previous_path = (
+        Path(attck_cfg.previous_snapshot_path) if attck_cfg.previous_snapshot_path else None
+    )
 
     print(f"\nImporting ATT&CK snapshot to: {snapshot_path}")
     print(f"Snapshot size: {len(data):,} bytes ({len(data) / 1024 / 1024:.2f} MB)")

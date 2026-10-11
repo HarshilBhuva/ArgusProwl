@@ -3,14 +3,15 @@
 
 import argparse
 import sys
-from pathlib import Path
 import urllib.request
+from pathlib import Path
 
 # Adjust path for ArgusProwl imports if running from scripts directory
 sys.path.append(str(Path(__file__).resolve().parent.parent / "src"))
 
 from argusprowl.attck.knowledge_service import AttckKnowledgeService
 from argusprowl.config.config_manager import ConfigManager
+
 
 def main():
     """Main entry point for the import-snapshot script."""
@@ -89,6 +90,7 @@ def main():
     except Exception as exc:
         print(f"[!] Error: {exc}", file=sys.stderr)
         return 1
+
 
 if __name__ == "__main__":
     sys.exit(main())
