@@ -13,9 +13,10 @@ Security bounds enforced on import:
 - Maximum description length: 4,096 characters
 
 ATT&CK version semantics:
-- The authoritative ATT&CK version is extracted from version metadata on an
-  x-mitre-matrix or x-mitre-collection object. Matrix spec-version metadata is
-  preferred when present.
+- The authoritative ATT&CK release is extracted from the object's
+  ``x_mitre_version`` field on an x-mitre-matrix or x-mitre-collection.
+- ``x_mitre_attack_spec_version`` describes the ATT&CK data specification,
+  not the ATT&CK release, and must never be used as a release fallback.
 - STIX ``spec_version`` (e.g. "2.1") is NEVER treated as an ATT&CK version.
 - If no authoritative version is present, import is rejected with
   ``ValidationError`` — the service never silently returns "unknown".
@@ -674,11 +675,10 @@ class AttckKnowledgeService:
             if obj_type == "x-mitre-collection":
                 version = obj.get("x_mitre_version")
             elif obj_type == "x-mitre-matrix":
-                # Official Enterprise ATT&CK bundles publish the ATT&CK
-                # release in x_mitre_attack_spec_version on the matrix.
-                version = obj.get("x_mitre_attack_spec_version") or obj.get(
-                    "x_mitre_version"
-                )
+                # x_mitre_version is the ATT&CK object/release version.
+                # x_mitre_attack_spec_version is a separate schema-compatibility
+                # version (for example, 3.3.0), so it is deliberately ignored.
+                version = obj.get("x_mitre_version")
             else:
                 continue
 
