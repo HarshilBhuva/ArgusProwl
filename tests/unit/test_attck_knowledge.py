@@ -1165,14 +1165,15 @@ class TestVersionExtraction:
         assert svc.get_version() == "14.0"
 
     def test_version_from_matrix(self, temp_dir: Path) -> None:
-        """Official ATT&CK bundles expose the release on x-mitre-matrix."""
+        """Read ATT&CK release from x_mitre_version, not the spec version."""
         bundle = _minimal_bundle(version="")
         bundle["objects"].append(
             {
                 "type": "x-mitre-matrix",
                 "id": "x-mitre-matrix--enterprise",
                 "name": "Enterprise ATT&CK",
-                "x_mitre_attack_spec_version": "18.1",
+                "x_mitre_version": "18.1",
+                "x_mitre_attack_spec_version": "3.3.0",
             }
         )
         svc = AttckKnowledgeService(
