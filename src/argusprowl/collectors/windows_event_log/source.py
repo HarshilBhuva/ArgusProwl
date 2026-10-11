@@ -4,7 +4,8 @@ import os
 import re
 import subprocess
 from collections.abc import Iterable
-from xml.etree import ElementTree as ET
+from defusedxml import ElementTree as ET
+from defusedxml.common import DefusedXmlException
 
 from argusprowl.collectors.windows_event_log.events import (
     StaleWindowsBookmarkError,
@@ -79,7 +80,7 @@ class WindowsNativeEventSource(WindowsEventSource):
             )
         try:
             root = ET.fromstring(completed.stdout)
-        except ET.ParseError as exc:
+        except (ET.ParseError, DefusedXmlException) as exc:
             raise WindowsEventSourceError("Windows Event Log returned malformed XML") from exc
         output = []
         for event in root.findall(f"{_NS}Event"):
