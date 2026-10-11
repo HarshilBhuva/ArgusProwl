@@ -2000,14 +2000,16 @@ async def get_evidence_detail(event_id: str) -> dict[str, Any]:
     from argusprowl.dependency_injection.container import ServiceContainer
     from argusprowl.services.telemetry_evidence_service import TelemetryEvidenceService
 
+    container = ServiceContainer.get_instance()
+    if not container.is_registered(TelemetryEvidenceService):
+        raise HTTPException(status_code=503, detail="Telemetry evidence service not available")
+
+    # Dependency availability takes precedence over ID validation so clients
+    # get a service-unavailable response when the evidence backend is offline.
     try:
         parsed_id = uuid.UUID(event_id)
     except (ValueError, AttributeError) as err:
         raise HTTPException(status_code=404, detail="Event not found") from err
-
-    container = ServiceContainer.get_instance()
-    if not container.is_registered(TelemetryEvidenceService):
-        raise HTTPException(status_code=503, detail="Telemetry evidence service not available")
 
     service = container.resolve(TelemetryEvidenceService)
     detail = service.get_detail(parsed_id)
