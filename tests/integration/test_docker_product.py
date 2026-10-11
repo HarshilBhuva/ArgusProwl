@@ -391,7 +391,24 @@ def test_docker_container_boots_and_serves(docker_image):
     container_id = proc.stdout.strip()
 
     try:
-        assert _wait_for_http(port), "container never became ready"
+        if not _wait_for_http(port, timeout=60.0):
+            logs = subprocess.run(
+                ["docker", "logs", container_id],
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            state = subprocess.run(
+                ["docker", "inspect", "--format", "{{.State.Status}} {{.State.ExitCode}}", container_id],
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            raise AssertionError(
+                "container never became ready "
+                f"(state={state.stdout.strip()!r}); "
+                f"stdout/stderr:\\n{logs.stdout}\\n{logs.stderr}"
+            )
 
         # /health returns 200
         assert _curl(port, "/health") == 200
