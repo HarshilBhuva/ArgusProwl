@@ -117,7 +117,8 @@ class SysmonParser(Parser):
     @classmethod
     def _ip(cls, value: str | None) -> str | None:
         value = cls._empty(value)
-        return None if value in {None, "::", "0.0.0.0", "-"} else value
+        # "0.0.0.0" is an event-field sentinel here, not a bind address.
+        return None if value in {None, "::", "0.0.0.0", "-"} else value  # nosec B104
 
     @staticmethod
     def _port(value: str | None) -> int | None:
