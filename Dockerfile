@@ -35,7 +35,9 @@ COPY pyproject.toml uv.lock ./
 # stage resets PATH so it is not discoverable at runtime.
 RUN python -m venv /app/.venv \
  && /app/.venv/bin/pip install --no-cache-dir uv==${UV_VERSION} \
- && /app/.venv/bin/uv sync --frozen --no-dev --no-install-project --python /app/.venv/bin/python
+ && /app/.venv/bin/uv sync --frozen --no-dev --no-install-project --python /app/.venv/bin/python \
+ # Remove build-only tooling and packages not declared by the application lockfile. \
+ && /app/.venv/bin/uv pip uninstall --python /app/.venv/bin/python uv pip setuptools msgpack urllib3
 
 # --- Stage 3: Runtime (Python 3.13, non-root, no uv, no Node) ---
 FROM python:3.13-slim AS runtime
@@ -48,6 +50,10 @@ COPY src/ ./src/
 COPY config/ ./config/
 COPY assets/attck/enterprise-attack-18.1.json ./assets/attck/enterprise-attack-18.1.json
 COPY pyproject.toml uv.lock ./
+
+# Remove the base image's package installer/build backend from the runtime image.
+# The application environment is already prepared in the dedicated builder stage.
+RUN python -m pip uninstall -y pip setuptools msgpack urllib3
 
 # Create system user
 RUN addgroup --system user && adduser --system --group user
