@@ -63,6 +63,30 @@ jobs:
       - name: Validate config (no external services)
         run: uv run python -m argusprowl validate-config
 
+  security-scan:
+    name: Bandit static security analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+        with:
+          enable-cache: false
+
+      - name: Run Bandit security scan
+        # -ll reports medium/high severity findings; low-severity noise is excluded.
+        run: uvx --from bandit==1.9.4 bandit -r src/ -ll
+
   integration:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
