@@ -539,11 +539,11 @@ class AttckKnowledgeService:
             raise ValidationError(
                 f"Technique '{technique_id}' has invalid 'description' (must be a string)."
             )
+        # Some official ATT&CK releases contain descriptions slightly above
+        # the service's storage bound. Preserve the useful prefix rather than
+        # rejecting the entire bundle; the stored model remains size-bounded.
         if len(description) > _MAX_DESCRIPTION_LEN:
-            raise ValidationError(
-                f"Technique description too long for {technique_id}: "
-                f"{len(description)} > {_MAX_DESCRIPTION_LEN}",
-            )
+            description = description[:_MAX_DESCRIPTION_LEN]
 
         # Validate kill_chain_phases structure
         tactic: str | None = None
