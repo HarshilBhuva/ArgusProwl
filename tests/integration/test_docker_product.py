@@ -255,8 +255,9 @@ def docker_image() -> str:
     yield tag
 
 
-def _run_container(tag: str, port: int) -> subprocess.Popen:
-    return subprocess.Popen(
+def _run_container(tag: str, port: int) -> subprocess.CompletedProcess[str]:
+    """Start a detached container and capture its container ID."""
+    return subprocess.run(
         [
             "docker",
             "run",
@@ -269,9 +270,10 @@ def _run_container(tag: str, port: int) -> subprocess.Popen:
             "TH_API__PORT=8080",
             tag,
         ],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        capture_output=True,
         text=True,
+        check=True,
+        timeout=30,
     )
 
 
@@ -390,7 +392,6 @@ def test_docker_container_boots_and_serves(docker_image):
     port = _free_port()
     proc = _run_container(docker_image, port)
     container_id = proc.stdout.strip()
-    proc.wait(timeout=10)
 
     try:
         assert _wait_for_http(port), "container never became ready"
