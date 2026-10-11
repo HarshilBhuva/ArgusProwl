@@ -1273,6 +1273,11 @@ async def get_entity_detail(
 
     container = ServiceContainer.get_instance()
 
+    # The behavioral query service is required to determine entity existence.
+    # Distinguish a missing backend (503) from an unknown entity (404).
+    if not container.is_registered(AnalystBehaviorQueryService):
+        raise HTTPException(status_code=503, detail="Behavior query service not available")
+
     # 1. Behavior
     behavior: list[dict[str, Any]] = []
     if container.is_registered(AnalystBehaviorQueryService):
