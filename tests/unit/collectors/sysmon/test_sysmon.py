@@ -86,6 +86,18 @@ def test_parser_handles_unknown_missing_and_malformed_events() -> None:
         parser.parse(_xml(1, data={"SourcePort": "bad"}))
 
 
+def test_parser_rejects_doctype_and_external_entities() -> None:
+    malicious_xml = \"\"\"<!DOCTYPE Event [
+      <!ENTITY xxe SYSTEM "file:///etc/passwd">
+    ]>
+    <Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event">
+      <System><EventID>1</EventID></System>
+      <EventData><Data Name="Image">&xxe;</Data></EventData>
+    </Event>\"\"\"
+    with pytest.raises(ParserError, match="Malformed Sysmon XML"):
+        SysmonParser().parse(malicious_xml)
+
+
 def test_bookmark_is_atomic_and_restart_safe(tmp_path: Path) -> None:
     path = tmp_path / "sysmon.json"
     store = SysmonBookmarkStore(path)
