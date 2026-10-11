@@ -8,6 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from argusprowl.api.app import create_api_app
+from argusprowl.alerting.alert_manager import AlertManager
 from argusprowl.constants.severity import Severity
 from argusprowl.dependency_injection.container import ServiceContainer
 from argusprowl.lifecycle.queue import AlertQueue
@@ -35,6 +36,10 @@ def sample_alert(alert_queue: AlertQueue) -> Alert:
 def api_client(alert_queue: AlertQueue, sample_alert: Alert) -> TestClient:
     container = ServiceContainer.get_instance()
     container.register_singleton(AlertQueue, lambda: alert_queue)
+    container.register_singleton(
+        AlertManager,
+        lambda: AlertManager(alert_queue=alert_queue),
+    )
     app = create_api_app()
     return TestClient(app)
 
