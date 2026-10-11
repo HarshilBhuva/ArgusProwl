@@ -172,13 +172,13 @@ def test_parser_handles_unknown_optional_and_invalid_records() -> None:
 
 
 def test_parser_rejects_doctype_and_external_entities() -> None:
-    malicious_xml = \"\"\"<!DOCTYPE Event [
+    malicious_xml = """<!DOCTYPE Event [
       <!ENTITY xxe SYSTEM "file:///etc/passwd">
     ]>
     <Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event">
       <System><EventID>4624</EventID></System>
       <EventData><Data Name="SubjectUserName">&xxe;</Data></EventData>
-    </Event>\"\"\"
+    </Event>"""
     with pytest.raises(ParserError, match="Malformed Windows Event Log XML"):
         WindowsEventParser().parse(malicious_xml)
 
