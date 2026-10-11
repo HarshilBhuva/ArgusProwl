@@ -10,29 +10,19 @@ import pytest
 from fastapi.testclient import TestClient
 
 from argusprowl.api.app import create_api_app
-from argusprowl.behavior.analyst_annotation_service import AnalystAnnotationService
-from argusprowl.behavior.analyst_behavior_query_service import AnalystBehaviorQueryService
-from argusprowl.correlation.entity_correlation_service import EntityCorrelationService
 from argusprowl.dependency_injection.container import ServiceContainer
-from argusprowl.incident.incident_service import IncidentService
 from argusprowl.services.alert_search_service import AlertSearchService
 from argusprowl.services.ioc_investigation_service import IocInvestigationService
 
 
 @pytest.fixture
 def ioc_service() -> IocInvestigationService:
-    """Create a mocked IOC service with correct constructor signature."""
+    """Create a mocked IOC service using its current constructor contract."""
     mock_search = MagicMock(spec=AlertSearchService)
-    mock_incident = MagicMock(spec=IncidentService)
-    mock_annotation = MagicMock(spec=AnalystAnnotationService)
-    mock_behavior = MagicMock(spec=AnalystBehaviorQueryService)
-    mock_ecs = MagicMock(spec=EntityCorrelationService)
+    mock_intelligence = MagicMock()
     return IocInvestigationService(
         alert_search_service=mock_search,
-        incident_service=mock_incident,
-        annotation_service=mock_annotation,
-        behavior_query_service=mock_behavior,
-        entity_correlation_service=mock_ecs,
+        intelligence_service=mock_intelligence,
     )
 
 
