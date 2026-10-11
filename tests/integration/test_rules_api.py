@@ -12,7 +12,6 @@ from argusprowl.dependency_injection.container import ServiceContainer
 from argusprowl.detection.detection_manager import DetectionManager
 
 
-
 @pytest.fixture(autouse=True)
 def register_detection_manager(reset_singletons: None) -> None:
     """Bind the backend required by rules endpoints for each isolated test."""
