@@ -325,9 +325,9 @@ def test_docker_image_has_frontend_assets(docker_image):
             "--rm",
             "--entrypoint",
             "sh",
+            docker_image,
             "-c",
             "ls /app/static/index.html /app/static/assets/",
-            docker_image,
         ],
         capture_output=True,
         text=True,
@@ -345,12 +345,12 @@ def test_docker_image_has_no_node_or_uv(docker_image):
             "--rm",
             "--entrypoint",
             "sh",
+            docker_image,
             "-c",
             "command -v node && exit 1 || true; "
             "command -v npm  && exit 1 || true; "
             "command -v uv   && exit 1 || true; "
             "true",
-            docker_image,
         ],
         capture_output=True,
         text=True,
@@ -371,10 +371,10 @@ def test_docker_image_data_and_logs_writable(docker_image):
             "--rm",
             "--entrypoint",
             "sh",
+            docker_image,
             "-c",
             "touch /app/data/.write_test && rm /app/data/.write_test && "
             "touch /app/logs/.write_test && rm /app/logs/.write_test",
-            docker_image,
         ],
         capture_output=True,
         text=True,
