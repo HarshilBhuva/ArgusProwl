@@ -1,6 +1,7 @@
 """Safe, side-effect-free parser for standard Windows Event Log XML."""
 
 from datetime import UTC, datetime
+from xml.etree.ElementTree import Element
 
 from defusedxml import ElementTree
 from defusedxml.common import DefusedXmlException
@@ -103,7 +104,7 @@ class WindowsEventParser(Parser):
         )
 
     @staticmethod
-    def _text(element: ElementTree.Element | None) -> str | None:
+    def _text(element: Element | None) -> str | None:
         return element.text.strip() if element is not None and element.text else None
 
     @staticmethod
@@ -125,7 +126,7 @@ class WindowsEventParser(Parser):
         return int(value) if value and value.isdigit() else None
 
     @staticmethod
-    def _timestamp(element: ElementTree.Element | None) -> datetime:
+    def _timestamp(element: Element | None) -> datetime:
         value = element.get("SystemTime") if element is not None else None
         if not value:
             return datetime.now(UTC)
