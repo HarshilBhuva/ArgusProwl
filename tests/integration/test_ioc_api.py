@@ -10,30 +10,14 @@ import pytest
 from fastapi.testclient import TestClient
 
 from argusprowl.api.app import create_api_app
-from argusprowl.behavior.analyst_annotation_service import AnalystAnnotationService
-from argusprowl.behavior.analyst_behavior_query_service import AnalystBehaviorQueryService
-from argusprowl.correlation.entity_correlation_service import EntityCorrelationService
 from argusprowl.dependency_injection.container import ServiceContainer
-from argusprowl.incident.incident_service import IncidentService
-from argusprowl.services.alert_search_service import AlertSearchService
 from argusprowl.services.ioc_investigation_service import IocInvestigationService
 
 
 @pytest.fixture
 def ioc_service() -> IocInvestigationService:
-    """Create a mocked IOC service with correct constructor signature."""
-    mock_search = MagicMock(spec=AlertSearchService)
-    mock_incident = MagicMock(spec=IncidentService)
-    mock_annotation = MagicMock(spec=AnalystAnnotationService)
-    mock_behavior = MagicMock(spec=AnalystBehaviorQueryService)
-    mock_ecs = MagicMock(spec=EntityCorrelationService)
-    return IocInvestigationService(
-        alert_search_service=mock_search,
-        incident_service=mock_incident,
-        annotation_service=mock_annotation,
-        behavior_query_service=mock_behavior,
-        entity_correlation_service=mock_ecs,
-    )
+    """Provide a mocked IOC service for API contract tests."""
+    return MagicMock(spec=IocInvestigationService)
 
 
 @pytest.fixture
@@ -69,6 +53,7 @@ class TestIocLookup:
         mock_result.reason = None
         mock_result.truncated = False
         mock_result.inspected_alert_count = 0
+        mock_result.observation_note = "first observed in retained alert evidence"
         ioc_service.investigate.return_value = mock_result
 
         response = api_client.get("/api/v1/iocs/example.com")
@@ -100,6 +85,7 @@ class TestIocLookup:
         mock_result.reason = None
         mock_result.truncated = False
         mock_result.inspected_alert_count = 0
+        mock_result.observation_note = "first observed in retained alert evidence"
         ioc_service.investigate.return_value = mock_result
 
         response = api_client.get("/api/v1/iocs/192.168.1.1")
@@ -132,6 +118,7 @@ class TestIocLookup:
         mock_result.reason = None
         mock_result.truncated = False
         mock_result.inspected_alert_count = 0
+        mock_result.observation_note = "first observed in retained alert evidence"
         ioc_service.investigate.return_value = mock_result
 
         response = api_client.get("/api/v1/iocs/sub.example.com")

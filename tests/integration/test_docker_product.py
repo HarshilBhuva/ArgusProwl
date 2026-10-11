@@ -255,8 +255,9 @@ def docker_image() -> str:
     yield tag
 
 
-def _run_container(tag: str, port: int) -> subprocess.Popen:
-    return subprocess.Popen(
+def _run_container(tag: str, port: int) -> subprocess.CompletedProcess[str]:
+    """Start a detached container and capture its container ID."""
+    return subprocess.run(
         [
             "docker",
             "run",
@@ -271,6 +272,8 @@ def _run_container(tag: str, port: int) -> subprocess.Popen:
         ],
         capture_output=True,
         text=True,
+        check=True,
+        timeout=30,
     )
 
 
@@ -281,15 +284,12 @@ def _free_port() -> int:
 
 
 def _wait_for_http(port: int, timeout: float = 30.0) -> bool:
+    """Wait for the API health endpoint, not merely an open TCP port."""
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
-        try:
-            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-                s.settimeout(1)
-                s.connect(("127.0.0.1", port))
-                return True
-        except OSError:
-            time.sleep(0.5)
+        if _curl(port, "/health", timeout=3) == 200:
+            return True
+        time.sleep(0.5)
     return False
 
 
@@ -324,9 +324,9 @@ def test_docker_image_has_frontend_assets(docker_image):
             "--rm",
             "--entrypoint",
             "sh",
+            docker_image,
             "-c",
             "ls /app/static/index.html /app/static/assets/",
-            docker_image,
         ],
         capture_output=True,
         text=True,
@@ -344,12 +344,12 @@ def test_docker_image_has_no_node_or_uv(docker_image):
             "--rm",
             "--entrypoint",
             "sh",
+            docker_image,
             "-c",
             "command -v node && exit 1 || true; "
             "command -v npm  && exit 1 || true; "
             "command -v uv   && exit 1 || true; "
             "true",
-            docker_image,
         ],
         capture_output=True,
         text=True,
@@ -370,10 +370,10 @@ def test_docker_image_data_and_logs_writable(docker_image):
             "--rm",
             "--entrypoint",
             "sh",
+            docker_image,
             "-c",
             "touch /app/data/.write_test && rm /app/data/.write_test && "
             "touch /app/logs/.write_test && rm /app/logs/.write_test",
-            docker_image,
         ],
         capture_output=True,
         text=True,
@@ -389,10 +389,26 @@ def test_docker_container_boots_and_serves(docker_image):
     port = _free_port()
     proc = _run_container(docker_image, port)
     container_id = proc.stdout.strip()
-    proc.wait(timeout=10)
 
     try:
-        assert _wait_for_http(port), "container never became ready"
+        if not _wait_for_http(port, timeout=60.0):
+            logs = subprocess.run(
+                ["docker", "logs", container_id],
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            state = subprocess.run(
+                ["docker", "inspect", "--format", "{{.State.Status}} {{.State.ExitCode}}", container_id],
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            raise AssertionError(
+                "container never became ready "
+                f"(state={state.stdout.strip()!r}); "
+                f"stdout/stderr:\\n{logs.stdout}\\n{logs.stderr}"
+            )
 
         # /health returns 200
         assert _curl(port, "/health") == 200

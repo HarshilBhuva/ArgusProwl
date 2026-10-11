@@ -778,16 +778,21 @@ class TestSecurityBounds:
             svc.import_snapshot(json.dumps(bundle).encode())
 
     def test_technique_description_length_bound(self, temp_dir: Path) -> None:
-        """Technique descriptions longer than 4096 chars are rejected."""
+        """Overlong technique descriptions are truncated to the configured bound."""
+        from argusprowl.attck.knowledge_service import _MAX_DESCRIPTION_LEN
+
         bundle = _minimal_bundle(
-            techniques=[_technique(description="X" * 4097)],
+            techniques=[_technique(description="X" * (_MAX_DESCRIPTION_LEN + 1))],
         )
         svc = AttckKnowledgeService(
             snapshot_path=temp_dir / "snapshot.json",
             enabled=True,
         )
-        with pytest.raises(ValidationError, match="too long"):
-            svc.import_snapshot(json.dumps(bundle).encode())
+        svc.import_snapshot(json.dumps(bundle).encode())
+
+        technique = svc.get_technique("T1046")
+        assert technique is not None
+        assert len(technique.description) == _MAX_DESCRIPTION_LEN
 
     def test_tactic_name_length_bound(self, temp_dir: Path) -> None:
         """Tactic names longer than 256 chars are rejected."""
@@ -1163,6 +1168,25 @@ class TestVersionExtraction:
         )
         svc.import_snapshot(json.dumps(bundle).encode())
         assert svc.get_version() == "14.0"
+
+    def test_version_from_matrix(self, temp_dir: Path) -> None:
+        """Read ATT&CK release from x_mitre_version, not the spec version."""
+        bundle = _minimal_bundle(version="")
+        bundle["objects"].append(
+            {
+                "type": "x-mitre-matrix",
+                "id": "x-mitre-matrix--enterprise",
+                "name": "Enterprise ATT&CK",
+                "x_mitre_version": "18.1",
+                "x_mitre_attack_spec_version": "3.3.0",
+            }
+        )
+        svc = AttckKnowledgeService(
+            snapshot_path=temp_dir / "snapshot.json",
+            enabled=True,
+        )
+        svc.import_snapshot(json.dumps(bundle).encode())
+        assert svc.get_version() == "18.1"
 
     def test_version_fallback_to_spec_version(self, temp_dir: Path) -> None:
         """STIX spec_version is NEVER treated as ATT&CK version."""

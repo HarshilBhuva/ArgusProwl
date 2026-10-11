@@ -865,7 +865,10 @@ async def acknowledge_alert(alert_id: str) -> LifecycleActionResponse:
         # Raises ValueError for invalid transitions (e.g. ACKNOWLEDGED -> ACKNOWLEDGED).
         from argusprowl.lifecycle.transition import transition_lifecycle
 
-        updated_alert = transition_lifecycle(existing_alert, AlertLifecycleState.ACKNOWLEDGED)
+        try:
+            updated_alert = transition_lifecycle(existing_alert, AlertLifecycleState.ACKNOWLEDGED)
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail="Invalid alert lifecycle transition") from exc
 
         # Persist first so a failed HTTP request never leaves an unexplained
         # in-memory mutation behind a failed request.
@@ -953,7 +956,10 @@ async def close_alert(alert_id: str) -> LifecycleActionResponse:
         # Raises ValueError for invalid transitions (e.g. CLOSED -> CLOSED).
         from argusprowl.lifecycle.transition import transition_lifecycle
 
-        updated_alert = transition_lifecycle(existing_alert, AlertLifecycleState.CLOSED)
+        try:
+            updated_alert = transition_lifecycle(existing_alert, AlertLifecycleState.CLOSED)
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail="Invalid alert lifecycle transition") from exc
 
         # Persist first so a failed HTTP request never leaves an unexplained
         # in-memory mutation behind a failed request.
@@ -1267,6 +1273,11 @@ async def get_entity_detail(
 
     container = ServiceContainer.get_instance()
 
+    # The behavioral query service is required to determine entity existence.
+    # Distinguish a missing backend (503) from an unknown entity (404).
+    if not container.is_registered(AnalystBehaviorQueryService):
+        raise HTTPException(status_code=503, detail="Behavior query service not available")
+
     # 1. Behavior
     behavior: list[dict[str, Any]] = []
     if container.is_registered(AnalystBehaviorQueryService):
@@ -1292,6 +1303,12 @@ async def get_entity_detail(
     has_correlation_support = entity_type in _SUPPORTED_CORRELATION_TYPES
 
     if not has_correlation_support:
+        # Unsupported correlation does not imply the identity exists. Return
+        # the explanatory detail shape only when behavior or annotations
+        # provide independent evidence that this entity is known.
+        if not behavior and not annotations:
+            raise HTTPException(status_code=404, detail="Entity not found")
+
         return EntityDetailResponse(
             entity_type=entity_type,
             entity_id=entity_id,
@@ -1363,6 +1380,12 @@ async def get_entity_detail(
                 observed_keys_set.add(key)
 
     sorted_observed_keys = sorted(observed_keys_set)
+
+    # An entity may be known through behavioral profiles, annotations, or
+    # observed alert context. If none of those sources knows it, don't return
+    # an empty shell that makes a nonexistent entity look valid.
+    if not behavior and not annotations and not sorted_observed_keys:
+        raise HTTPException(status_code=404, detail="Entity not found")
 
     # Search alerts per observed correlation key using AlertSearchService
     alerts_by_key: dict[str, list[AlertResponse]] = {}
@@ -1977,14 +2000,16 @@ async def get_evidence_detail(event_id: str) -> dict[str, Any]:
     from argusprowl.dependency_injection.container import ServiceContainer
     from argusprowl.services.telemetry_evidence_service import TelemetryEvidenceService
 
+    container = ServiceContainer.get_instance()
+    if not container.is_registered(TelemetryEvidenceService):
+        raise HTTPException(status_code=503, detail="Telemetry evidence service not available")
+
+    # Dependency availability takes precedence over ID validation so clients
+    # get a service-unavailable response when the evidence backend is offline.
     try:
         parsed_id = uuid.UUID(event_id)
     except (ValueError, AttributeError) as err:
         raise HTTPException(status_code=404, detail="Event not found") from err
-
-    container = ServiceContainer.get_instance()
-    if not container.is_registered(TelemetryEvidenceService):
-        raise HTTPException(status_code=503, detail="Telemetry evidence service not available")
 
     service = container.resolve(TelemetryEvidenceService)
     detail = service.get_detail(parsed_id)

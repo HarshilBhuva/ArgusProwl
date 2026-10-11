@@ -24,6 +24,7 @@ def sample_alert() -> Alert:
         description="Test Description",
         severity=Severity.HIGH,
         source="test-detector",
+        entity_context={"host": "test-host"},
     )
 
 
@@ -99,14 +100,15 @@ class TestListEntities:
 
 class TestGetEntityDetail:
     def test_returns_entity_detail(self, api_client: TestClient) -> None:
-        response = api_client.get("/api/v1/entities/host/test-host")
+        response = api_client.get("/api/v1/entities/hostname/test-host")
         assert response.status_code == 200
         data = response.json()
-        assert data["entity_type"] == "host"
+        assert data["entity_type"] == "hostname"
         assert data["entity_id"] == "test-host"
+        assert data["observed_correlation_keys"] == ["test-host:*"]
 
     def test_missing_entity_returns_404(self, api_client: TestClient) -> None:
-        response = api_client.get("/api/v1/entities/host/nonexistent-entity-id")
+        response = api_client.get("/api/v1/entities/hostname/nonexistent-entity-id")
         assert response.status_code == 404
 
     def test_service_missing_returns_503(self) -> None:
@@ -124,13 +126,13 @@ class TestGetEntityDetail:
 
 class TestEntityAnnotations:
     def test_get_annotations_empty(self, api_client: TestClient) -> None:
-        response = api_client.get("/api/v1/entities/host/test-host-annotations")
+        response = api_client.get("/api/v1/entities/host/test-host-annotations/annotations")
         assert response.status_code == 200
         assert response.json() == []
 
     def test_create_annotation(self, api_client: TestClient) -> None:
         response = api_client.post(
-            "/api/v1/entities/host/test-host-annotations",
+            "/api/v1/entities/host/test-host-annotations/annotations",
             json={"author": "analyst-1", "comment": "Test annotation"},
         )
         assert response.status_code == 200

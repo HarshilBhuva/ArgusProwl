@@ -42,9 +42,11 @@ FROM python:3.13-slim AS runtime
 
 WORKDIR /app
 
-# Backend source, config, detection rules, package metadata.
+# Backend source, config, detection rules, package metadata, and the
+# bundled offline ATT&CK reference snapshot used to bootstrap first startup.
 COPY src/ ./src/
 COPY config/ ./config/
+COPY assets/attck/enterprise-attack-18.1.json ./assets/attck/enterprise-attack-18.1.json
 COPY pyproject.toml uv.lock ./
 
 # Create system user

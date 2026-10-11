@@ -223,7 +223,7 @@ class TestLifecycleActions:
 
         # Try to close again (invalid)
         response = api_client_with_alert_queue.post(f"/api/v1/alerts/{sample_alert.alert_id}/close")
-        assert response.status_code == 500
+        assert response.status_code == 409
         data = response.json()
         assert "detail" in data
 
@@ -372,7 +372,7 @@ class TestLifecycleActions:
             response = api_client_with_persistence.post(
                 f"/api/v1/alerts/{sample_alert.alert_id}/acknowledge"
             )
-            assert response.status_code == 500
+            assert response.status_code == 409
             mock_update.assert_not_called()
 
     def test_restart_recovery_finds_persisted_state(

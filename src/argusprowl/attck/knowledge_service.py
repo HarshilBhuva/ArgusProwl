@@ -13,8 +13,10 @@ Security bounds enforced on import:
 - Maximum description length: 4,096 characters
 
 ATT&CK version semantics:
-- The authoritative ATT&CK version is extracted from the x-mitre-collection
-  object's ``x_mitre_version`` field.
+- The authoritative ATT&CK release is extracted from the object's
+  ``x_mitre_version`` field on an x-mitre-matrix or x-mitre-collection.
+- ``x_mitre_attack_spec_version`` describes the ATT&CK data specification,
+  not the ATT&CK release, and must never be used as a release fallback.
 - STIX ``spec_version`` (e.g. "2.1") is NEVER treated as an ATT&CK version.
 - If no authoritative version is present, import is rejected with
   ``ValidationError`` — the service never silently returns "unknown".
@@ -537,6 +539,9 @@ class AttckKnowledgeService:
             raise ValidationError(
                 f"Technique '{technique_id}' has invalid 'description' (must be a string)."
             )
+        # Some official ATT&CK releases contain descriptions slightly above
+        # the service's storage bound. Preserve the useful prefix rather than
+        # rejecting the entire bundle; the stored model remains size-bounded.
         if len(description) > _MAX_DESCRIPTION_LEN:
             description = description[:_MAX_DESCRIPTION_LEN]
 
@@ -658,11 +663,40 @@ class AttckKnowledgeService:
 
     @staticmethod
     def _extract_version(data: dict[str, Any]) -> str:
-        """Extract the ATT&CK specification version from the STIX bundle."""
-        for obj in data.get("objects", []):
-            if isinstance(obj, dict) and obj.get("type") == "x-mitre-matrix":
-                version = obj.get("x_mitre_attack_spec_version") or obj.get("x_mitre_version")
-                if version:
-                    return str(version)
+        """Extract and validate the authoritative ATT&CK collection version.
 
-        return "unknown"
+        STIX ``spec_version`` describes the STIX specification, not ATT&CK.
+        A missing, malformed, or ambiguous ATT&CK version is rejected so an
+        invalid snapshot can never be accepted with a misleading fallback.
+        """
+        versions: set[str] = set()
+        for obj in data.get("objects", []):
+            if not isinstance(obj, dict):
+                continue
+
+            obj_type = obj.get("type")
+            if obj_type == "x-mitre-collection":
+                version = obj.get("x_mitre_version")
+            elif obj_type == "x-mitre-matrix":
+                # x_mitre_version is the ATT&CK object/release version.
+                # x_mitre_attack_spec_version is a separate schema-compatibility
+                # version (for example, 3.3.0), so it is deliberately ignored.
+                version = obj.get("x_mitre_version")
+            else:
+                continue
+
+            # Missing/blank/non-string values do not count as authoritative
+            # versions. A supplied string that is malformed is rejected below.
+            if not isinstance(version, str) or not version.strip():
+                continue
+            if not _ATTCK_VERSION_PATTERN.fullmatch(version):
+                raise ValidationError(f"Malformed ATT&CK version: {version!r}")
+            versions.add(version)
+
+        if not versions:
+            raise ValidationError("Missing authoritative ATT&CK version.")
+        if len(versions) > 1:
+            raise ValidationError(
+                f"Ambiguous ATT&CK version: found {', '.join(sorted(versions))}."
+            )
+        return next(iter(versions))
