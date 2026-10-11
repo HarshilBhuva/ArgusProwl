@@ -7,8 +7,8 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-from argusprowl.api.app import create_api_app
 from argusprowl.alerting.alert_manager import AlertManager
+from argusprowl.api.app import create_api_app
 from argusprowl.constants.severity import Severity
 from argusprowl.dependency_injection.container import ServiceContainer
 from argusprowl.lifecycle.queue import AlertQueue
