@@ -19,6 +19,10 @@
 
 **Bring security telemetry, existing security tools, and investigation evidence into one analyst workflow.**
 
+<p align="center">
+  <img src="docs/assets/argusprowl-product-overview.svg" alt="ArgusProwl product overview: telemetry to evidence-led analyst investigation" width="100%" />
+</p>
+
 ArgusProwl is an open-source-first threat-hunting and analyst-assistance suite with a FastAPI backend and React interface. It normalizes supported telemetry, correlates observations, manages evidence, and helps analysts investigate findings. It includes configurable native hunting rules, but it is not intended to replace specialist EDR, NDR, IDS, SIEM, or SOAR products.
 
 [Quick start](#quick-start) · [Capabilities](#capabilities) · [Architecture](#architecture) · [Release readiness](docs/productization.md) · [Detection evaluation](docs/detection-evaluation.md) · [Product principles](docs/product-principles.md) · [Open-source integrations](docs/open-source-ecosystem.md) · [Security](#security-and-operational-boundaries) · [Development](#development)
