@@ -107,7 +107,8 @@ jobs:
             --output .tmp/rust-python-benchmark/report.json \
             --packethawk-bin .tmp/PacketHawk/target/release/packethawk \
             --repeats "$BENCH_REPEATS" \
-            --stress-packets "$BENCH_STRESS_PACKETS"
+            --stress-packets "$BENCH_STRESS_PACKETS" \
+            --profile-capture ctu-idseval-6-malicious-malware-1
 
       - name: Publish benchmark summary
         if: always()
