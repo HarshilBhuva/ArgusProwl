@@ -6,7 +6,7 @@ The real-PCAP benchmark measures end-to-end behavior, but elapsed time alone doe
 
 ## CI workflow
 
-The Rust/Python real-PCAP benchmark profiles `malicious-malware-1` by default after its ordinary unprofiled repetitions. The artifact JSON contains:
+The Rust/Python real-PCAP benchmark profiles `ctu-idseval-6-malicious-malware-1` by default after its ordinary unprofiled repetitions. The CLI validates the selected value against the exact capture IDs in `CAPTURES`, preventing a silent no-op caused by a short alias. The artifact JSON contains:
 
 - `profiles[capture].profile_cumulative_top_50`: top functions ranked by cumulative time, including time in callees.
 - `profiles[capture].profile_self_time_top_50`: top functions ranked by time spent in the function body, excluding callees.
