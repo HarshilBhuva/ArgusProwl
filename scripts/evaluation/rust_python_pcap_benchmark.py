@@ -30,6 +30,7 @@ from typing import Any
 from ctu_idseval import CAPTURES, CTUIDSEvalRunner, EvaluationError
 
 PACKETHAWK_COMMIT = "1166dd76767f533a04a20c749632122f0e119b17"
+DEFAULT_PROFILE_CAPTURE = "ctu-idseval-6-malicious-malware-1"
 PACKET_LIMIT = 512 * 1024 * 1024
 PACKET_RECORD_LIMIT = 16 * 1024 * 1024
 
