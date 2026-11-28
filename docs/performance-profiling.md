@@ -26,7 +26,7 @@ uv run python scripts/evaluation/rust_python_pcap_benchmark.py \
   --packethawk-bin .tmp/PacketHawk/target/release/packethawk \
   --repeats 1 \
   --stress-packets 262144 \
-  --profile-capture malicious-malware-1
+  --profile-capture ctu-idseval-6-malicious-malware-1
 ```
 
 Inspect the JSON profile sections before changing hot paths. Optimization acceptance requires semantic equivalence tests and a repeat of the same unprofiled real-PCAP and derived saturation workloads. Rust should be introduced only for a measured hotspot where an equivalent implementation demonstrates a material end-to-end benefit without weakening correctness, bounded-state behavior, or maintainability.
