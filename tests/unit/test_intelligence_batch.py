@@ -5,7 +5,7 @@ from unittest.mock import Mock
 from uuid import uuid4
 
 from argusprowl.intelligence.service import ContextualIntelligenceService
-from argusprowl.models.context import EntityContext, PrevalenceResult, ThreatIntelReputation
+from argusprowl.models.context import EntityContext, PrevalenceResult
 from argusprowl.models.detection_result import DetectionResult
 
 
@@ -47,8 +47,11 @@ def test_evaluate_many_reuses_only_identical_context_lookups() -> None:
     )
 
     results = service.evaluate_many(
-        [_result("RULE-A", "same.example"), _result("RULE-B", "same.example"),
-         _result("RULE-C", "other.example")],
+        [
+            _result("RULE-A", "same.example"),
+            _result("RULE-B", "same.example"),
+            _result("RULE-C", "other.example"),
+        ],
         _event(),
     )
 
@@ -57,7 +60,9 @@ def test_evaluate_many_reuses_only_identical_context_lookups() -> None:
     assert provider.lookup_domain.call_count == 2
     assert fusion.fuse.call_count == 3
     assert [call.kwargs["detection_result"].rule_id for call in fusion.fuse.call_args_list] == [
-        "RULE-A", "RULE-B", "RULE-C"
+        "RULE-A",
+        "RULE-B",
+        "RULE-C",
     ]
     assert fusion.fuse.call_args_list[0].kwargs["entity_context"] == EntityContext(
         domain="same.example"
