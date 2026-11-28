@@ -12,11 +12,11 @@ import argparse
 import cProfile
 import hashlib
 import io
-import pstats
 import json
 import math
 import os
 import platform
+import pstats
 import re
 import resource
 import statistics
@@ -600,6 +600,14 @@ def main() -> None:
                 profile=True,
             )
         print(f"[{capture}] completed: {capture_result['pcap_bytes']} PCAP bytes", flush=True)
+
+    profile_result = report.get("profiles", {}).get(args.profile_capture)
+    required_profile_fields = ("profile_cumulative_top_50", "profile_self_time_top_50")
+    if profile_result is None or any(not profile_result.get(field) for field in required_profile_fields):
+        raise EvaluationError(
+            f"Requested cProfile data was not captured for {args.profile_capture}; "
+            "refusing to publish a benchmark report without both profile summaries"
+        )
 
     print("Generating derived PacketHawk and ArgusProwl saturation fixtures...", flush=True)
     first_pcap = next(runner.pcap_root.rglob(f"{CAPTURES[0]}.pcap"))
