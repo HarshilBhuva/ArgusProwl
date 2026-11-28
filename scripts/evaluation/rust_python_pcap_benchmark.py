@@ -9,11 +9,14 @@ as separate pipeline measurements, never as an apples-to-apples detector contest
 from __future__ import annotations
 
 import argparse
+import cProfile
 import hashlib
+import io
 import json
 import math
 import os
 import platform
+import pstats
 import re
 import resource
 import statistics
@@ -27,6 +30,7 @@ from typing import Any
 from ctu_idseval import CAPTURES, CTUIDSEvalRunner, EvaluationError
 
 PACKETHAWK_COMMIT = "1166dd76767f533a04a20c749632122f0e119b17"
+DEFAULT_PROFILE_CAPTURE = "ctu-idseval-6-malicious-malware-1"
 PACKET_LIMIT = 512 * 1024 * 1024
 PACKET_RECORD_LIMIT = 16 * 1024 * 1024
 
@@ -65,6 +69,19 @@ def summarize(values: list[float]) -> dict[str, float | None]:
     }
 
 
+def format_profile(profiler: cProfile.Profile) -> dict[str, str]:
+    """Return cumulative-time and self-time summaries from an isolated profile."""
+    summaries: dict[str, str] = {}
+    for key, sort_key in (
+        ("profile_cumulative_top_50", "cumulative"),
+        ("profile_self_time_top_50", "tottime"),
+    ):
+        output = io.StringIO()
+        pstats.Stats(profiler, stream=output).strip_dirs().sort_stats(sort_key).print_stats(50)
+        summaries[key] = output.getvalue()
+    return summaries
+
+
 def run_timed(command: list[str], timeout: int = 900) -> tuple[subprocess.CompletedProcess[str], dict[str, float]]:
     """Run a child process and collect its own CPU and peak-RSS counters."""
     timed = ["/usr/bin/time", "-f", "__PERF__%e,%U,%S,%M", *command]
@@ -90,6 +107,7 @@ def run_python_worker(args: argparse.Namespace) -> None:
     timings = {"app_startup_ms": 0.0, "event_processing_ms": 0.0}
     original_startup = Application.startup
     original_process = Application._process_event
+    profiler = cProfile.Profile() if args.profile else None
 
     def timed_startup(app: Application, *pos: Any, **kw: Any) -> Any:
         started = time.perf_counter()
@@ -114,7 +132,12 @@ def run_python_worker(args: argparse.Namespace) -> None:
         runner.reference_root = Path(args.reference_root)
         runner.generated_root = Path(args.worker_workspace) / "generated"
         runner.prepared_log = Path(args.conn_log)
+        if profiler is not None:
+            profiler.enable()
         result = runner._evaluate_capture(args.capture)
+        if profiler is not None:
+            profiler.disable()
+            result.update(format_profile(profiler))
         usage = resource.getrusage(resource.RUSAGE_SELF)
         elapsed_ms = (time.perf_counter() - started) * 1000
         result.update({
@@ -260,6 +283,8 @@ def run_python_pipeline(
     pcap_root: Path,
     reference_root: Path,
     workspace: Path,
+    *,
+    profile: bool = False,
 ) -> dict[str, Any]:
     command = [
         sys.executable, str(script), "--python-worker",
@@ -269,6 +294,8 @@ def run_python_pipeline(
         "--reference-root", str(reference_root),
         "--worker-workspace", str(workspace),
     ]
+    if profile:
+        command.append("--profile")
     completed = subprocess.run(command, capture_output=True, text=True, timeout=1800, check=False)
     if completed.returncode:
         raise EvaluationError(f"ArgusProwl worker failed for {capture}: {completed.stderr[-4000:]}")
@@ -435,6 +462,8 @@ def main() -> None:
     parser.add_argument("--repeats", type=int, default=2)
     parser.add_argument("--stress-packets", type=int, default=262144)
     parser.add_argument("--python-worker", action="store_true")
+    parser.add_argument("--profile", action="store_true", help="Collect cProfile data for a Python replay worker")
+    parser.add_argument("--profile-capture", default="malicious-malware-1", help="Capture to profile separately after normal timing runs")
     parser.add_argument("--python-stress-worker", action="store_true")
     parser.add_argument("--stress-events", type=int, default=0)
     parser.add_argument("--capture")
@@ -562,7 +591,23 @@ def main() -> None:
                 "end_to_end_ms_including_zeek": round(zeek_ms + python_result["worker_wall_ms"], 3),
             })
         report["captures"].append(capture_result)
+        if capture == args.profile_capture:
+            print(f"[{capture}] separate cProfile replay (excluded from benchmark timings)...", flush=True)
+            profile_workspace = workspace / "python-profiles" / capture
+            report.setdefault("profiles", {})[capture] = run_python_pipeline(
+                Path(__file__).resolve(), capture, conn_log,
+                runner.pcap_root, runner.reference_root, profile_workspace,
+                profile=True,
+            )
         print(f"[{capture}] completed: {capture_result['pcap_bytes']} PCAP bytes", flush=True)
+
+    profile_result = report.get("profiles", {}).get(args.profile_capture)
+    required_profile_fields = ("profile_cumulative_top_50", "profile_self_time_top_50")
+    if profile_result is None or any(not profile_result.get(field) for field in required_profile_fields):
+        raise EvaluationError(
+            f"Requested cProfile data was not captured for {args.profile_capture}; "
+            "refusing to publish a benchmark report without both profile summaries"
+        )
 
     print("Generating derived PacketHawk and ArgusProwl saturation fixtures...", flush=True)
     first_pcap = next(runner.pcap_root.rglob(f"{CAPTURES[0]}.pcap"))
