@@ -1036,11 +1036,10 @@ class Application:
 
                 if self._container.is_registered(TelemetryEvidenceService):
                     evidence_service = self._container.resolve(TelemetryEvidenceService)
-            for result in detection_results:
-                # Enrich with contextual intelligence
-                assessment = intelligence_service.evaluate(result, event)
+            assessments = intelligence_service.evaluate_many(detection_results, event)
 
-                # Process detection result with contextual assessment, event=event
+            for result, assessment in zip(detection_results, assessments, strict=True):
+                # Process detection result with its own contextual assessment.
                 alert = decision_engine.process_detection_result(result, assessment=assessment)
                 if alert is not None:
                     recovery_payload = None
