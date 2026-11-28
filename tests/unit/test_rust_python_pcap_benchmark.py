@@ -10,6 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "evaluation"))
 
 from rust_python_pcap_benchmark import (
+    DEFAULT_PROFILE_CAPTURE,
     create_python_stress_log,
     create_saturation_pcap,
     find_template,
@@ -40,6 +41,13 @@ def _write_classic_pcap(path: Path, packet_count: int = 1) -> bytes:
         )
     )
     return bytes(frame)
+
+
+def test_default_profile_capture_matches_a_real_ctu_capture_id():
+    from ctu_idseval import CAPTURES
+
+    assert DEFAULT_PROFILE_CAPTURE == "ctu-idseval-6-malicious-malware-1"
+    assert DEFAULT_PROFILE_CAPTURE in CAPTURES
 
 
 def test_percentile_and_summary_are_deterministic():
