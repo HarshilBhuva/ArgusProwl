@@ -129,46 +129,66 @@ class ContextualIntelligenceService:
         detection_result: DetectionResult,
         event: NormalizedEvent | None = None,
     ) -> ContextualAssessment:
-        """Evaluate detection result with contextual signals into ContextualAssessment.
+        """Evaluate one detection using the shared batch implementation."""
+        return self.evaluate_many([detection_result], event)[0]
 
-        Args:
-            detection_result: The raw detection result to evaluate.
-            event: Optional normalized event associated with the detection.
+    def evaluate_many(
+        self,
+        detection_results: list[DetectionResult],
+        event: NormalizedEvent | None = None,
+    ) -> list[ContextualAssessment]:
+        """Evaluate detections while reusing identical context lookups per event.
 
-        Returns:
-            A ContextualAssessment instance.
+        Entity-specific prevalence and reputation lookups are shared only when
+        the complete immutable EntityContext is equal. Evidence fusion remains
+        per detection, so each result retains its own evidence and assessment.
+        The caches are local to this call: no stale cross-event intelligence is
+        retained and no mutable provider state is cached.
         """
-        entity_ctx = self.extract_entity_context(detection_result, event)
+        if not detection_results:
+            return []
 
-        # Prevalence lookup — use the event timestamp so historical telemetry
-        # is queried against the correct sliding-window position rather than
-        # ``datetime.now()``, which would prune all past observations.
-        prevalence_res: PrevalenceResult | None = None
-        if entity_ctx.dst_ip or entity_ctx.domain:
-            prevalence_res = self.prevalence_tracker.get_prevalence(
-                dst_ip=entity_ctx.dst_ip,
-                dst_port=entity_ctx.dst_port,
-                domain=entity_ctx.domain,
-                process_name=entity_ctx.process_name,
-                timestamp=event.timestamp if event else None,
+        prevalence_cache: dict[EntityContext, PrevalenceResult | None] = {}
+        reputation_cache: dict[tuple[str | None, str | None], ThreatIntelReputation | None] = {}
+        assessments: list[ContextualAssessment] = []
+
+        for detection_result in detection_results:
+            entity_ctx = self.extract_entity_context(detection_result, event)
+
+            if entity_ctx not in prevalence_cache:
+                prevalence_res: PrevalenceResult | None = None
+                if entity_ctx.dst_ip or entity_ctx.domain:
+                    prevalence_res = self.prevalence_tracker.get_prevalence(
+                        dst_ip=entity_ctx.dst_ip,
+                        dst_port=entity_ctx.dst_port,
+                        domain=entity_ctx.domain,
+                        process_name=entity_ctx.process_name,
+                        timestamp=event.timestamp if event else None,
+                    )
+                prevalence_cache[entity_ctx] = prevalence_res
+
+            reputation_key = (entity_ctx.domain, entity_ctx.dst_ip)
+            if reputation_key not in reputation_cache:
+                reputation: ThreatIntelReputation | None = None
+                if entity_ctx.domain:
+                    reputation = self.threat_intel_provider.lookup_domain(entity_ctx.domain)
+                    if (
+                        reputation is None or reputation.verdict == ThreatIntelVerdict.UNKNOWN
+                    ) and entity_ctx.dst_ip:
+                        ip_rep = self.threat_intel_provider.lookup_ip(entity_ctx.dst_ip)
+                        if ip_rep.verdict != ThreatIntelVerdict.UNKNOWN:
+                            reputation = ip_rep
+                elif entity_ctx.dst_ip:
+                    reputation = self.threat_intel_provider.lookup_ip(entity_ctx.dst_ip)
+                reputation_cache[reputation_key] = reputation
+
+            assessments.append(
+                self.fusion_engine.fuse(
+                    detection_result=detection_result,
+                    entity_context=entity_ctx,
+                    prevalence=prevalence_cache[entity_ctx],
+                    reputation=reputation_cache[reputation_key],
+                )
             )
 
-        # Threat intelligence lookup
-        reputation: ThreatIntelReputation | None = None
-        if entity_ctx.domain:
-            reputation = self.threat_intel_provider.lookup_domain(entity_ctx.domain)
-            if (
-                reputation is None or reputation.verdict == ThreatIntelVerdict.UNKNOWN
-            ) and entity_ctx.dst_ip:
-                ip_rep = self.threat_intel_provider.lookup_ip(entity_ctx.dst_ip)
-                if ip_rep.verdict != ThreatIntelVerdict.UNKNOWN:
-                    reputation = ip_rep
-        elif entity_ctx.dst_ip:
-            reputation = self.threat_intel_provider.lookup_ip(entity_ctx.dst_ip)
-
-        return self.fusion_engine.fuse(
-            detection_result=detection_result,
-            entity_context=entity_ctx,
-            prevalence=prevalence_res,
-            reputation=reputation,
-        )
+        return assessments
