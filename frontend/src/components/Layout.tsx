@@ -49,7 +49,7 @@ export function Sidebar() {
       </div>
       <NavItems className="flex flex-col gap-0.5" />
       <div className="mt-auto pt-8 px-2">
-        <p className="text-[10px] font-mono text-muted-foreground/50">System v0.1.0-B</p>
+        <p className="text-[10px] font-mono text-muted-foreground/50">SINGLE-NODE BETA</p>
       </div>
     </aside>
   );
@@ -62,7 +62,7 @@ export function Header() {
         <div className="flex items-center gap-3">
           <p className="text-xs font-semibold text-foreground uppercase tracking-wider">Operations Dashboard</p>
           <div className="h-3 w-px bg-border" />
-          <p className="text-[10px] text-muted-foreground font-mono uppercase">System Active</p>
+          <p className="text-[10px] text-muted-foreground font-mono uppercase">THREAT HUNTING WORKSPACE</p>
         </div>
       </div>
     </header>

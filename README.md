@@ -19,9 +19,13 @@
 
 **Bring security telemetry, existing security tools, and investigation evidence into one analyst workflow.**
 
+<p align="center">
+  <img src="docs/assets/argusprowl-product-overview.svg" alt="ArgusProwl product overview: telemetry to evidence-led analyst investigation" width="100%" />
+</p>
+
 ArgusProwl is an open-source-first threat-hunting and analyst-assistance suite with a FastAPI backend and React interface. It normalizes supported telemetry, correlates observations, manages evidence, and helps analysts investigate findings. It includes configurable native hunting rules, but it is not intended to replace specialist EDR, NDR, IDS, SIEM, or SOAR products.
 
-[Quick start](#quick-start) · [Capabilities](#capabilities) · [Architecture](#architecture) · [Product principles](docs/product-principles.md) · [Open-source integrations](docs/open-source-ecosystem.md) · [Security](#security-and-operational-boundaries) · [Development](#development)
+[Quick start](#quick-start) · [Capabilities](#capabilities) · [Architecture](#architecture) · [Release readiness](docs/productization.md) · [Detection evaluation](docs/detection-evaluation.md) · [Product principles](docs/product-principles.md) · [Open-source integrations](docs/open-source-ecosystem.md) · [Security](#security-and-operational-boundaries) · [Development](#development)
 
 </div>
 
@@ -65,6 +69,19 @@ See [Product principles and architectural boundaries](docs/product-principles.md
 ### Important deployment distinction
 
 The standard Docker Compose deployment packages the **web application and API** in one container. It does not bundle a host sensor, packet-capture service, log forwarder, message broker, or external telemetry data lake. Configure and deploy telemetry sources separately; collectors are not all enabled by default.
+
+## Engineering highlights
+
+ArgusProwl focuses on the parts of a hunt that must remain explainable and operationally safe:
+
+- **Evidence provenance:** detections retain source-event and contributing-event references so analysts can trace why a finding exists.
+- **Bounded processing:** ingestion buffers, alert queues, and temporal state have explicit limits and observable pressure/loss behavior.
+- **Recoverable alert evidence:** an outbox and reconciliation path recover available telemetry evidence after partial alert/evidence commits, with idempotent replay.
+- **Entity pivots:** indexed SQLite projections connect hosts, users, processes, IPs, domains, files, and hashes back to source evidence.
+- **Access controls:** named credentials, viewer/analyst/admin roles, revocation, deny-by-default authorization, and audit records support a controlled analyst workflow.
+- **Open-source-first integrations:** the core remains useful without proprietary model weights or bundled infrastructure services.
+
+These are implementation boundaries, not claims of perfect detection. See [release readiness](docs/productization.md) and the [per-capture evaluation](docs/detection-evaluation.md) before interpreting detection metrics.
 
 ## Architecture
 
@@ -290,9 +307,9 @@ uv.lock                   Locked Python dependencies
 | [Security and API access](docs/security.md) | Bootstrap, credentials, roles, sessions, revocation, and audit trail |
 | [Persistence guarantees](docs/persistence-guarantees.md) | Durable records, retention, backups, and recovery boundaries |
 | [Replay](docs/replay.md) | Offline replay semantics and validation |
-| [Testing](docs/testing.md) | Unit, integration, replay, and regression test expectations |
+| [Testing](docs/testing.md) | Unit, integration, replay, and regression test expectations |\n| [Detection evaluation](docs/detection-evaluation.md) | Dataset provenance, matching semantics, per-capture metrics, and limitations |\n| [Real telemetry validation](docs/real-telemetry-validation.md) | Reproducible Zeek PCAP acceptance path |
 | [PostgreSQL storage](docs/postgresql-storage.md) | PostgreSQL adapter and integration notes |
-| [Productization](docs/productization.md) | Product scope and deployment considerations |
+| [Productization](docs/productization.md) | Current Beta posture, verification evidence, and Stable-release gates |
 | [Contributing](CONTRIBUTING.md) | Contribution workflow and repository standards |
 
 ## Project maturity

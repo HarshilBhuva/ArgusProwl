@@ -26,7 +26,7 @@ export function DashboardPage() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">Operations Dashboard</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Backend health, selected metrics, and recent alerts from the Phase 7.0 API.
+          Live service health, processing metrics, and recent security findings.
         </p>
       </div>
 
