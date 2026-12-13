@@ -5,7 +5,7 @@
 
 <div align="center">
 
-<img src="frontend/src/assets/argusprowl_owl_logo_same_style.svg" width="132" alt="ArgusProwl owl mark" />
+<img src="frontend/src/assets/argusprowl_logo.png" width="168" alt="ArgusProwl cyber owl logo" />
 
 # ArgusProwl
 
